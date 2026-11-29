@@ -1,7 +1,7 @@
 {
   "name": "zenvis-frontend",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.5.alpha",
   "scripts": {
     "server:dev": "vite --mode development",
     "server:pro": "vite --mode production",

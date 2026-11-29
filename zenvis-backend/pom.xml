@@ -10,7 +10,7 @@
     </parent>
     <groupId>com.coolxer</groupId>
     <artifactId>zenvis-backend</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>1.1.5.alpha</version>
     <name>zenvis-backend</name>
     <description>zenvis-backend project for Spring Boot</description>
 

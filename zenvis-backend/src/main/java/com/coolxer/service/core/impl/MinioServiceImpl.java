@@ -6,6 +6,7 @@ import com.coolxer.configuration.minio.MinioBucketDomain;
 import com.coolxer.configuration.minio.MinioProperties;
 import com.coolxer.model.core.vo.MinioObjectInfo;
 import com.coolxer.service.core.MinioService;
+import com.coolxer.utils.StorageObjectKey;
 import io.minio.*;
 import io.minio.messages.Bucket;
 import io.minio.messages.Item;
@@ -433,10 +434,56 @@ public class MinioServiceImpl implements MinioService {
      * 如 path="docs/reports", filename="test.txt" → "docs/reports/test.txt"
      */
     private String buildObjectName(String originalFilename, String path) {
-        if (StringUtils.isBlank(path)) {
-            return originalFilename;
+        String safeFileName = sanitizeUploadFileName(originalFilename);
+        String objectName = safeFileName;
+        if (StringUtils.isNotBlank(path)) {
+            if (path.contains("\\") || path.contains("..") || path.startsWith("/")) {
+                throw new ApiException(ResultCodeEnum.FILE_NAME_INVALID.getCode(), "上传路径不合法");
+            }
+            String normalizedPath = path.replaceAll("/+", "/").replaceAll("^/+|/+$", "");
+            if (!normalizedPath.isEmpty()) {
+                for (String segment : normalizedPath.split("/")) {
+                    try {
+                        StorageObjectKey.segment(segment, "上传路径");
+                    } catch (IllegalArgumentException e) {
+                        throw new ApiException(ResultCodeEnum.FILE_NAME_INVALID.getCode(), "上传路径不合法");
+                    }
+                }
+                objectName = normalizedPath + "/" + safeFileName;
+            }
         }
-        String normalizedPath = path.replaceAll("/+", "/").replaceAll("^/+|/+$", "");
-        return normalizedPath + "/" + originalFilename;
+        try {
+            StorageObjectKey.validate(objectName);
+        } catch (IllegalArgumentException e) {
+            throw new ApiException(ResultCodeEnum.FILE_NAME_INVALID.getCode(), "对象键不合法");
+        }
+        return objectName;
+    }
+
+    /**
+     * 清洗上传文件名。普通文件名只保留最后一段；安全的多级相对路径（如 RAG 目录上传）
+     * 逐段清洗后保留层级，任何越级、绝对路径或异常段都回退为单个文件名。
+     */
+    private String sanitizeUploadFileName(String originalFilename) {
+        String name = StringUtils.defaultIfBlank(originalFilename, "attachment");
+        if (name.contains("\\") || name.startsWith("/") || name.contains("..") || name.contains("\0")) {
+            return StorageObjectKey.sanitizeFileName(name);
+        }
+        String[] parts = name.split("/", -1);
+        StringBuilder safeName = new StringBuilder();
+        for (String part : parts) {
+            if (part.isBlank()) {
+                return StorageObjectKey.sanitizeFileName(name);
+            }
+            String safePart = StorageObjectKey.sanitizeFileName(part);
+            if ("attachment".equals(safePart) && !"attachment".equals(part)) {
+                return StorageObjectKey.sanitizeFileName(name);
+            }
+            if (!safeName.isEmpty()) {
+                safeName.append('/');
+            }
+            safeName.append(safePart);
+        }
+        return safeName.isEmpty() ? "attachment" : safeName.toString();
     }
 }

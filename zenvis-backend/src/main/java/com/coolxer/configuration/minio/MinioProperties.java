@@ -42,6 +42,11 @@ public class MinioProperties {
     private Buckets buckets = new Buckets();
 
     /**
+     * 通用文件接口访问策略。
+     */
+    private Generic generic = new Generic();
+
+    /**
      * 返回业务域 Bucket，调用方不得再以空值回退到默认 Bucket。
      */
     public String bucket(MinioBucketDomain domain) {
@@ -71,5 +76,15 @@ public class MinioProperties {
         private String chat = DEFAULT_CHAT_BUCKET;
         private String plugins = DEFAULT_PLUGINS_BUCKET;
         private String reports = DEFAULT_REPORTS_BUCKET;
+    }
+
+    @Data
+    public static class Generic {
+        private Set<String> downloadBuckets = new LinkedHashSet<>(Set.of("*"));
+        private Set<String> listBuckets = new LinkedHashSet<>(Set.of("*"));
+        private Set<String> uploadBuckets = new LinkedHashSet<>(Set.of("*"));
+        private Set<String> deleteBuckets = new LinkedHashSet<>(Set.of("*"));
+        private Set<String> deniedBuckets = new LinkedHashSet<>();
+        private boolean autoCreateBuckets = false;
     }
 }

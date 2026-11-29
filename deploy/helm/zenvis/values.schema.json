@@ -39,9 +39,20 @@
                 "reports": { "type": "string", "minLength": 1 }
               },
               "required": ["rag", "chat", "plugins", "reports"]
+            },
+            "generic": {
+              "type": "object",
+              "properties": {
+                "downloadBuckets": { "type": "string" },
+                "listBuckets": { "type": "string" },
+                "uploadBuckets": { "type": "string" },
+                "deleteBuckets": { "type": "string" },
+                "deniedBuckets": { "type": "string" },
+                "autoCreateBuckets": { "type": "boolean" }
+              }
             }
           },
-          "required": ["endpoint", "buckets"]
+          "required": ["endpoint", "buckets", "generic"]
         }
       },
       "required": ["minio"]

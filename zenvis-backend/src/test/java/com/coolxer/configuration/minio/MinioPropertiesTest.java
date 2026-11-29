@@ -29,4 +29,16 @@ class MinioPropertiesTest {
                 .isEqualTo(Set.of("custom-rag", "custom-chat", "custom-plugins", "custom-reports"));
         assertThat(properties.getBucketName()).isEqualTo(MinioProperties.DEFAULT_BUCKET);
     }
+
+    @Test
+    void genericAccessDefaultsToAllBucketsAndNoAutoCreate() {
+        MinioProperties properties = new MinioProperties();
+
+        assertThat(properties.getGeneric().getDownloadBuckets()).containsExactly("*");
+        assertThat(properties.getGeneric().getListBuckets()).containsExactly("*");
+        assertThat(properties.getGeneric().getUploadBuckets()).containsExactly("*");
+        assertThat(properties.getGeneric().getDeleteBuckets()).containsExactly("*");
+        assertThat(properties.getGeneric().getDeniedBuckets()).isEmpty();
+        assertThat(properties.getGeneric().isAutoCreateBuckets()).isFalse();
+    }
 }

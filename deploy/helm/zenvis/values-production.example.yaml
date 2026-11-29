@@ -20,6 +20,13 @@ external:
       chat: zenvis-chat
       plugins: zenvis-plugins
       reports: zenvis-reports
+    generic:
+      downloadBuckets: "*"
+      listBuckets: "*"
+      uploadBuckets: "zenvis-attachments"
+      deleteBuckets: "zenvis-attachments"
+      deniedBuckets: "zenvis-rag,zenvis-chat,zenvis-plugins,zenvis-reports"
+      autoCreateBuckets: false
   mysql:
     host: mysql.internal.example
   clickhouse:

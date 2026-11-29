@@ -126,7 +126,7 @@ docker compose -f deploy/docker-compose.yml up -d \
 | `spring.data.redis.*` | Redis 连接 |
 | `spring.ai.vectorstore.redis.*` | Redis Stack 向量存储 |
 | `spring.ai.openai.*` | OpenAI 兼容模型服务 |
-| `app.minio.*` | MinIO 地址、凭据、默认 Bucket 与四个业务 Bucket |
+| `app.minio.*` | MinIO 地址、凭据、默认/业务 Bucket 与通用接口 Bucket 访问策略 |
 | `app.services.data.url` | Vectum 服务地址 |
 | `app.paths.config.base` | 开放配置根路径 |
 | `app.paths.plugins` | 插件展开目录 |
@@ -275,6 +275,7 @@ mvn -Dtest='WhereExpressionParserTest,RetrievalRuleLifecycleTest,RetrievalRuleSe
 对象存储开发约束：
 
 - 业务域通过 `MinioBucketDomain` 选择 Bucket，不能以空 Bucket 回退到默认 Bucket。
+- 通用 `/api/v1/minio` 通过 `app.minio.generic.*` 按操作限制 Bucket；默认允许 `*`，生产环境应配置拒绝列表或收窄允许列表。
 - 对象键必须使用 `StorageObjectKey` 生成或校验，禁止业务代码自行拼接未清洗路径。
 - 下载保持后端流式鉴权，不签发 presigned URL；对象缺失或 MinIO 不可用时直接失败。
 - 报表当前正文仍在 MySQL，正式修订与导出在 `zenvis-reports`；不要恢复 `ReportRevision`/`ReportArtifact` 正文副本。

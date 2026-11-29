@@ -94,6 +94,13 @@ external:
       chat: zenvis-chat
       plugins: zenvis-plugins
       reports: zenvis-reports
+    generic:
+      downloadBuckets: "*"
+      listBuckets: "*"
+      uploadBuckets: "*"
+      deleteBuckets: "*"
+      deniedBuckets: ""
+      autoCreateBuckets: false
   mysql:
     host: ""
     port: 3306

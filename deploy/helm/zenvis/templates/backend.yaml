@@ -81,6 +81,18 @@ spec:
               value: {{ .Values.external.minio.buckets.plugins | quote }}
             - name: MINIO_REPORTS_BUCKET
               value: {{ .Values.external.minio.buckets.reports | quote }}
+            - name: MINIO_GENERIC_DOWNLOAD_BUCKETS
+              value: {{ .Values.external.minio.generic.downloadBuckets | quote }}
+            - name: MINIO_GENERIC_LIST_BUCKETS
+              value: {{ .Values.external.minio.generic.listBuckets | quote }}
+            - name: MINIO_GENERIC_UPLOAD_BUCKETS
+              value: {{ .Values.external.minio.generic.uploadBuckets | quote }}
+            - name: MINIO_GENERIC_DELETE_BUCKETS
+              value: {{ .Values.external.minio.generic.deleteBuckets | quote }}
+            - name: MINIO_GENERIC_DENIED_BUCKETS
+              value: {{ .Values.external.minio.generic.deniedBuckets | quote }}
+            - name: MINIO_GENERIC_AUTO_CREATE_BUCKETS
+              value: {{ .Values.external.minio.generic.autoCreateBuckets | quote }}
             - name: MYSQL_JDBC_URL
               value: {{ printf "jdbc:mysql://%s:%v/%s?serverTimezone=Asia/Shanghai&characterEncoding=utf8&useSSL=true&createDatabaseIfNotExist=true" (include "zenvis.mysqlHost" .) .Values.external.mysql.port .Values.external.mysql.database | quote }}
             - name: MYSQL_USER

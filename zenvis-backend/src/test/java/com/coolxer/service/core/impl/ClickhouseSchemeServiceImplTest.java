@@ -327,7 +327,7 @@ class ClickhouseSchemeServiceImplTest {
     }
 
     @Test
-    void deleteTableUsesDropStatement() {
+    void deleteTableDropsWithoutSizeLimit() {
         EntityManager entityManager = mock(EntityManager.class);
         Query query = mock(Query.class);
         when(entityManager.createNativeQuery(anyString())).thenReturn(query);
@@ -336,7 +336,8 @@ class ClickhouseSchemeServiceImplTest {
 
         service.deleteTable("zenvis.asset");
 
-        verify(entityManager).createNativeQuery("DROP TABLE IF EXISTS zenvis.asset;");
+        verify(entityManager).createNativeQuery(
+                "DROP TABLE IF EXISTS zenvis.asset SETTINGS max_table_size_to_drop = 0;");
     }
 
     @Test
@@ -348,7 +349,8 @@ class ClickhouseSchemeServiceImplTest {
         assertThatThrownBy(() -> service.deleteTable("zenvis.asset"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("ClickHouse表删除失败")
-                .hasMessageContaining("DROP TABLE IF EXISTS zenvis.asset;");
+                .hasMessageContaining(
+                        "DROP TABLE IF EXISTS zenvis.asset SETTINGS max_table_size_to_drop = 0;");
     }
 
     private ClickhouseSchemeServiceImpl service(EntityManager entityManager) {

@@ -443,7 +443,8 @@ public class ClickhouseSchemeServiceImpl implements ClickhouseSchemeService {
 
     @Override
     public void deleteTable(String tableName) {
-        executeRequiredSql(String.format("DROP TABLE IF EXISTS %s;", tableName), "ClickHouse表删除失败");
+        executeRequiredSql(String.format("DROP TABLE IF EXISTS %s SETTINGS max_table_size_to_drop = 0;", tableName),
+                "ClickHouse表删除失败");
     }
 
     private void executeSql(String sqlScript) {

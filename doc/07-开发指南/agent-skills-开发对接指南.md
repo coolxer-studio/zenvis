@@ -23,8 +23,10 @@
 agent-skills/
 ├── create-zenvis-plugin/
 │   ├── SKILL.md
-│   └── agents/
-│       └── openai.yaml
+│   ├── agents/
+│   │   └── openai.yaml
+│   └── references/
+│       └── dashboard-layout.md
 ├── vectum-data-integration/
 │   ├── SKILL.md
 │   ├── agents/
@@ -73,6 +75,9 @@ zenvis-plugin 根插件目录或 zenvis-plugin-* 子工作树
 
 - 维护环境只需要能够读取整个 ZenVis 工作区、解析 Markdown/YAML/JSON，并运行目标插件的 Maven 或 Vector 校验。
 - `SKILL.md` 的 YAML front matter 是技能发现配置；`agents/openai.yaml` 是客户端展示配置，二者不是 ZenVis 运行时 `skill_config`。
+- `agent-skills/create-zenvis-plugin` 是唯一插件技能源头。Codex 本地技能目录 `~/.codex/skills/create-zenvis-plugin` 必须是指向该目录的软链接，或由仓库同步出的副本；禁止在本地维护独立版本。
+- 修改技能时只改仓库目录。软链接会立即反映修改；如果使用副本方式，交付前用 `diff -r` 校验本地副本与仓库一致。本地软链接可用 `ln -sfn "$(git rev-parse --show-toplevel)/agent-skills/create-zenvis-plugin" "$HOME/.codex/skills/create-zenvis-plugin"` 建立。
+- `references/` 下的文档必须被 `SKILL.md` 引用，避免出现本地独有的孤立文件。
 - 修改前先检查根工作树及目标插件独立工作树的 `git status`，避免把其他项目的未提交内容带入交付。
 - 技能引用当前仓库路径时使用可追踪的项目相对路径，不引用个人绝对路径、临时目录或真实凭据。
 

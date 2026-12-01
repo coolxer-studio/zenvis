@@ -22,12 +22,23 @@ function getConfigType(): string {
   return route.params['menuParams']?.toString() || 'default';
 }
 
+function getPageHash(): string {
+  const pageParam = Array.isArray(route.query.page) ? route.query.page[0] : route.query.page;
+  const page = String(pageParam || '')
+    .trim()
+    .replace(/^#/, '');
+  if (!page || page.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(page)) {
+    return '';
+  }
+  return page.startsWith('/') ? `#${page}` : `#/${page}`;
+}
+
 const buildIframeUrl = () => {
   const params = new URLSearchParams({
     config: getConfigType(),
     baseUrl: appBaseUrl,
   });
-  return sanitizeIframeUrl(`${baseUrl.value}?${params.toString()}`);
+  return sanitizeIframeUrl(`${baseUrl.value}?${params.toString()}${getPageHash()}`);
 };
 
 // 初始化 iframeUrl
@@ -37,7 +48,7 @@ const { handleIframeLoad } = usePluginUiBridge(iframeRef, iframeUrl);
 
 // 监听路由变化
 watch(
-  () => route.params['menuParams'], // 只监听 route.params['menuParams'] 的变化
+  () => [route.params['menuParams'], route.query.page],
   () => {
     iframeUrl.value = buildIframeUrl();
   },

@@ -317,9 +317,12 @@ Project rules:
 ### Class loading, routes, and data access
 
 - The backend creates one ClassLoader per plugin and scans `com.coolxer.plugin` for `@RestController`, `@Service`, `@Repository`, and `@Component`. Place all business classes under that root (sub-packages such as `com.coolxer.plugin.<domain>.controller` are fine); the Java package does not have to literally equal `package_name`.
+- Do not annotate extension classes with `@Repository`. It triggers Spring Boot's `PersistenceExceptionTranslationPostProcessor`, which creates a CGLIB proxy with the platform ClassLoader; the generated `...$$SpringCGLIB$$0` class cannot see plugin classes, so installation fails with `ClassNotFoundException`. Use `@Component` for repository/DAO classes and catch/translate `DataAccessException` yourself.
+- Every constructor-injected plugin dependency must itself be a scanned Spring bean (`@Service`/`@Component`) or a platform-provided bean. A plain class injected into a controller/service fails installation with `NoSuchBeanDefinitionException`; annotate helper services such as normalizers with `@Service`.
 - Controller routes are automatically prefixed with `/api/v1/plugin/{package_name}`. Declare only plugin-relative paths (`@RequestMapping("/tickets")`), never the prefix or another plugin’s namespace. The browser-facing base includes the context path: `/zenvis/api/v1/plugin/{package_name}/...`.
 - Do not depend on backend internal entities, repositories, services, DTOs, or utilities. Use only platform-stable beans and the lightweight `api-common` models (`ResponseWrap`, `PageRows`, `PageQuery`).
-- For MySQL, inject `@Qualifier("pluginMysqlJdbcTemplate") NamedParameterJdbcTemplate` and annotate multi-write transactions with `@Transactional("pluginMysqlTransactionManager")`. Never create a private connection pool or rely on core JPA scanning.
+- For MySQL, inject `@Qualifier("pluginMysqlJdbcTemplate") NamedParameterJdbcTemplate` and use a programmatic `TransactionTemplate` backed by the `pluginMysqlTransactionManager` for multi-write transactions. Never create a private connection pool or rely on core JPA scanning.
+- Proxy-triggering annotations share the extension ClassLoader limitation: do not rely on `@Transactional`, `@Async`, or `@Cacheable` unless the target platform release is verified to support extension-aware proxying.
 - The authenticated user is available as request attributes `zenvis.authenticated.userId` and `zenvis.authenticated.userName`. Do authorization against the user ID; do not parse sessions, cookies, or tokens yourself.
 - Validate inputs (length, enum, format), parameterize all SQL, strip stack traces/SQL/credentials from errors, and bound every outbound HTTP call with connect/request timeouts and limited retries. Keep secrets out of logs and responses.
 
@@ -533,6 +536,8 @@ Validate the low-code schema shape expected by the current SDK, distinguishing a
 
 ## Build Dashboards
 
+For every `HTML_PAGE` dashboard, read [Dashboard Layout and Embedding](references/dashboard-layout.md) completely before editing or validating it. Treat iframe embedding, short effective heights, populated bottom content, and internal scrolling as required layout contracts rather than optional visual polish.
+
 **`05_dashboard/` contains only `config.json`.** Never place page content there — no `low-code/`, no `html-page/`, no page `index.json`. Every page, whether low-code or static HTML, lives under `04_ui/`; the dashboard config only *registers* a dashboard and points at that page. Treat a page-config directory inside `05_dashboard/` as a packaging defect.
 
 `05_dashboard/config.json` is a JSON array compatible with the current `DashboardDto`; use `[]` for plugins without dashboards. Supported types:
@@ -714,7 +719,8 @@ Use `08_rag/config.json` when the plugin should own searchable datasets and know
 
 Every plugin must ship an `icon.png` referenced by `index.json` (`"icon": "icon.png"`). The icon appears in the plugin management list and alongside menu entries, so it must remain legible at small sizes.
 
-- **Format and size:** 100×100 PNG. Match the existing plugin icons (RGB or RGBA, 8-bit).
+- **Format and size:** 100×100 PNG. Match the existing plugin icons (RGB or RGBA, 8-bit). Keep the raw file at or below 40 KB.
+- **Platform storage limit:** the backend Base64-encodes the icon and stores it as a `data:` URI in `t_sys_plugin.icon`, which is MySQL `TEXT` (65,535 bytes). Base64 expands the payload by roughly 4/3, so larger icons fail installation with `Data too long for column 'icon'`. A 512×512 gradient source is commonly too large; resize and re-compress before packaging.
 - **Content:** The icon must visually reflect the plugin's domain and purpose — do not reuse a generic placeholder. For example:
   - A security/RE tool → magnifying glass over hex digits, shield, or circuit traces.
   - A network/asset plugin → network nodes, device icons, or topology.
@@ -724,7 +730,7 @@ Every plugin must ship an `icon.png` referenced by `index.json` (`"icon": "icon.
   2. AI-generated images usually carry a watermark in the bottom-right corner. Crop it out before resizing — e.g. with `sips -c 1820 1820 raw.jpg --out cropped.jpg` (centered crop) on macOS.
   3. Resize to 100×100 PNG: `sips -z 100 100 -s format png cropped.jpg --out icon.png`.
   4. Delete the intermediate raw/cropped files.
-- **Verification:** Open the final `icon.png` and confirm the subject is still recognizable at 100×100 and no watermark remains.
+- **Verification:** Open the final `icon.png` and confirm the subject is still recognizable at 100×100 and no watermark remains. Also confirm the raw file is ≤40 KB and `len("data:image/png;base64,") + len(base64(file)) < 65535`.
 
 ## Document and Version
 
@@ -770,13 +776,15 @@ Run validation proportional to the change, organized in layers:
 2. **API and migrations**
    - Run `mvn clean test` for the extension, including package contract tests; confirm a single thin JAR with classes and no `BOOT-INF`.
    - Confirm controller paths resolve under `/api/v1/plugin/{package}` and MySQL migrations apply on an empty database and skip already-applied versions.
+   - Scan extension sources for `@Repository`, `@Transactional`, `@Async`, and `@Cacheable`; replace `@Repository` with `@Component` and use programmatic transactions unless the target platform release is verified to support extension-aware proxying.
+   - Confirm every constructor-injected plugin type is annotated `@Service`/`@Component` or provided by the platform; do not inject plain utility/helper classes.
 3. **Ingestion pipeline**
    - Generate representative data for every definition and exercise the real path (source → Kafka → ClickHouse, or upstream Kafka → ClickHouse when the source is already Kafka) when infrastructure is available; confirm bad field counts/times/types land in the DLQ, not the table.
 4. **Pages, dashboards, and agents**
    - Open app shell, every list, detail, and IP page; verify links and copy controls.
    - For every Meta attribute with `column_type: "json"`, confirm the detail panel and the list `popOver` render an expandable JSON tree (not `{"string": "..."}` and not HTML-escaped `&quot;`), and that each such `value` uses the `|raw` filter.
    - Confirm `05_dashboard/` contains nothing but `config.json`, and that every non-`[]` dashboard entry points at page content living under `04_ui/` (`HTML_PAGE` → `04_ui/html-page/...`, never a `low-code/` page dir under `05_dashboard/`).
-   - Compile inline dashboard JavaScript and perform browser visual QA (1920×1080) for material dashboard changes, including loading/empty/error/refresh states.
+   - Compile inline dashboard JavaScript and perform the browser QA defined in [Dashboard Layout and Embedding](references/dashboard-layout.md) for material dashboard changes, including loading/empty/error/refresh states.
    - Confirm MCP connects and discovers the expected tools, and each 09_skill allowlist resolves to existing local/MCP tool names with correct budgets.
    - For opted-in UI contracts, run the extension’s strict-class/style contract checks.
 5. **Archive and release**
@@ -785,7 +793,7 @@ Run validation proportional to the change, organized in layers:
      - `index.json` at the archive root with correct package/version;
      - latest Meta, push tasks, UI, dashboard, MCP, RAG, skill, and menu configs;
      - valid non-empty `08_rag/config.json` when RAG is declared, with existing Markdown paths and resolvable dataset references; otherwise an empty declaration;
-     - `00_doc/README.md`, `icon.png` (100×100, matching `index.json`);
+     - `00_doc/README.md`, `icon.png` (100×100, matching `index.json`, raw size ≤40 KB and Base64 data URI under 65,535 bytes);
      - at most one thin JAR plus complete migrations;
      - static HTML and documentation present;
      - no `api-src`/`target`/`.git`/logs/old archives, no stale configuration, no secrets.

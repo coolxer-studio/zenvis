@@ -69,9 +69,11 @@ import { useRoute } from 'vue-router';
 import { CloseBold, FullScreen } from '@element-plus/icons-vue';
 import { generateUUID } from '@/utils/util-common';
 import copilotImg from '@/assets/images/ai-assistant-avatar.png';
+import { useSessionPermission } from '@/composables/use-session-permission';
 
 const ViewCenter = defineAsyncComponent(() => import('@/views/dih/components/view-center.vue'));
 const route = useRoute();
+const { permissionState } = useSessionPermission();
 const isExpanded = ref(false);
 const chatSessionId = ref('');
 
@@ -102,9 +104,10 @@ const isLoginOrDihPage = computed(() => {
   return route.path === '/user/login' || route.path === '/service/dih';
 });
 const hiddenByScroll = ref(false);
+const hasDihAccess = computed(() => permissionState.features?.includes('dih') === true);
 
 const isVisible = computed(() => {
-  return !isLoginOrDihPage.value && !isExpanded.value && !hiddenByScroll.value;
+  return hasDihAccess.value && !isLoginOrDihPage.value && !isExpanded.value && !hiddenByScroll.value;
 });
 
 const toggleExpand = () => {

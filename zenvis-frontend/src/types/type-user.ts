@@ -23,6 +23,7 @@ export type LoginResponse = {
   username: string;
   role?: string;
   permissions?: string[];
+  features?: string[];
 };
 
 // 登出响应

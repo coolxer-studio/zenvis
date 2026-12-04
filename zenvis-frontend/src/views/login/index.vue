@@ -128,6 +128,10 @@ import JSEncrypt from 'jsencrypt';
 import { SystemService, UserService } from '@/service/api';
 import type { SystemInfo } from '@/types/type-system';
 import { setLoginSession } from '@u/auth-session';
+import {
+  resetSessionPermissions,
+  syncSessionPermission,
+} from '@/composables/use-session-permission';
 import { getAssetUrl, withBaseUrl, withCacheBuster } from '@u/url';
 import loginBanner from '@a/images/login-banner.png';
 
@@ -188,7 +192,9 @@ const onFinish = async () => {
       password: encryptor.encrypt(formLogin.password) || '',
     });
 
+    resetSessionPermissions();
     setLoginSession(loginResponse);
+    syncSessionPermission();
     await router.push({ name: 'dashboard' });
   } catch (error: any) {
     if (error?.code === 102) refreshCaptcha();

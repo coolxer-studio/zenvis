@@ -218,7 +218,9 @@ public class MenuServiceImpl implements MenuService {
 
     @Override
     public List<Menu> findAllParentMenu() {
-        return menuRepository.findByParentIdOrderByOrderNumber(0);
+        return menuRepository.findByParentIdOrderByOrderNumber(0).stream()
+                .filter(menu -> menu.getType() != MenuType.FUNCTION)
+                .toList();
     }
 
     @Override
@@ -229,6 +231,9 @@ public class MenuServiceImpl implements MenuService {
     private static void checkCreateOrUpdate(MenuDto menuDto) {
         if (StringUtils.isEmpty(menuDto.getName()) || menuDto.getType() == null) {
             throw new ApiException(ResultCodeEnum.FIELD_IS_EMPTY);
+        }
+        if (menuDto.getType() == MenuType.FUNCTION) {
+            throw new ApiException(ResultCodeEnum.NO_SUPPORTED);
         }
     }
 

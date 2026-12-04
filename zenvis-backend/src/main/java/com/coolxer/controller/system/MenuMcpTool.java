@@ -144,7 +144,7 @@ public class MenuMcpTool {
     @Tool(name = "menu_type_options", description = "获取菜单类型选项，返回options数组，label为类型描述，value为枚举值")
     public Map<String, List<Map<String, String>>> typeOptions() {
         return Map.of("options", CommonUtil.createOptions(
-                Arrays.asList(MenuType.values()),
+                MenuType.selectableValues(),
                 MenuType::getDescription,
                 MenuType::name
         ));

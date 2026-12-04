@@ -17,6 +17,11 @@ public class LoginVo {
     private List<Tree<String>> permission;
 
     /**
+     * 功能权限标识
+     */
+    private List<String> features;
+
+    /**
      * 用户信息
      */
     private UserVo user;

@@ -125,6 +125,7 @@
             "低代码应用": "<span class='label label-danger'>${type_description}</span>",
             "低代码页面": "<span class='label label-danger'>${type_description}</span>",
             "策略配置": "<span class='label label-warning'>${type_description}</span>",
+            "功能权限": "<span class='label label-info'>${type_description}</span>",
             "*": "<span class='label label-default'>${type_description}</span>"
           },
           "toggled": true

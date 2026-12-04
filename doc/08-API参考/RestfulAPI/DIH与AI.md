@@ -2,6 +2,29 @@
 
 本页合并 DIH Chat、持久化 Agent Run、会话、报表、Skill、RAG 数据集、知识库、RAG 文档、检索审计和后台 AI 分析任务接口。旧 `DihController` 已不存在，原建议、模型和健康接口均由 `ChatController` 实现。
 
+## 访问控制
+
+DIH 使用接口要求当前用户具备角色级功能权限 `dih`。该权限由内置功能节点“DIH 智能体访问”承载，在角色权限树中勾选；超级管理员始终可用。登录响应及 `/api/v1/system/login/permission` 的 `features` 字段返回 `dih` 表示可用，无权限时为空数组。
+
+无权限访问受保护接口时返回 HTTP 403，响应体与其他权限失败一致：
+
+```json
+{
+  "status": 100,
+  "msg": "您没有权限进行此操作！",
+  "data": null
+}
+```
+
+受保护范围：
+
+- 对话与运行时：`/api/v1/dih/chat/**`、`/api/v1/dih/suggest`、`/api/v1/dih/model/list`、`/api/v1/dih/upload/**`。
+- 会话与报表：`/api/v1/dih/chat-session/**`、`/api/v1/dih/report/**`。
+- 业务智能体：`/api/v1/dih/skills/agents`、`/api/v1/dih/skills/options`、`/api/v1/dih/skills/chat-entries`、`/api/v1/dih/skills/agent/**`、`/api/v1/dih/mcp/approvals/**`、`/api/v1/dih/mcp/invocations/**`。
+- 后台分析任务：`/api/v1/system/analysis-task/**`、`/api/v1/system/analysis-task-schedule/**`。
+
+`/api/v1/dih/health` 不要求该权限。Skill 管理、MCP Server 配置、RAG 数据集、知识库和向量库管理等后台配置接口继续使用原有菜单与管理员权限，不由 `dih` 开关控制。撤销权限后仅阻止后续请求，不终止已经运行的智能体任务。
+
 ## ChatController
 
 基础路径：`/api/v1/dih`

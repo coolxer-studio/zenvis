@@ -190,6 +190,8 @@ import type { TAnalysisTaskQueue } from '@/types/type-analysis-task';
 import type { SystemInfo } from '@/types/type-system';
 import { getUserInfo } from '@u/auth-session';
 import { getAssetUrl } from '@u/url';
+import { resolveDihAccess } from '@u/dih-access';
+import { useSessionPermission } from '@/composables/use-session-permission';
 import ViewCenter from './components/view-center.vue';
 import AgentRunCenter from './components/agent-run-center.vue';
 import ViewDrawer from './components/view-drawer.vue';
@@ -233,6 +235,7 @@ type ResultAgentType =
 
 const route = useRoute();
 const router = useRouter();
+const { permissionState, loadSessionPermissions } = useSessionPermission();
 const drawerVisible = ref(false);
 const sessionDrawerVisible = ref(false);
 const resultDrawerVisible = ref(false);
@@ -394,6 +397,22 @@ const startTaskQueuePolling = () => {
   taskQueuePollingTimer = setInterval(() => void loadTaskQueueStatus(), 5000);
 };
 
+const ensureDihAccess = async () => {
+  await loadSessionPermissions(true);
+  if (resolveDihAccess(permissionState.features) === 'allowed') {
+    return true;
+  }
+  await router.replace({ name: 'ExceptionPage403' });
+  return false;
+};
+
+const initializeWorkspace = async () => {
+  if (!(await ensureDihAccess())) return;
+  void loadWorkspaceData();
+  void loadTaskQueueStatus();
+  startTaskQueuePolling();
+};
+
 const handleVisibilityChange = () => {
   if (document.visibilityState === 'visible') {
     void loadTaskQueueStatus();
@@ -475,17 +494,13 @@ watch(hasRightPanel, available => {
 });
 
 onMounted(() => {
-  void loadWorkspaceData();
-  void loadTaskQueueStatus();
-  startTaskQueuePolling();
+  void initializeWorkspace();
   window.addEventListener('resize', handleResize, { passive: true });
   document.addEventListener('visibilitychange', handleVisibilityChange);
 });
 
 onActivated(() => {
-  void loadWorkspaceData();
-  void loadTaskQueueStatus();
-  startTaskQueuePolling();
+  void initializeWorkspace();
 });
 
 onDeactivated(stopTaskQueuePolling);

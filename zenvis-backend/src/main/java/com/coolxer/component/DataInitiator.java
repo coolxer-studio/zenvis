@@ -1,6 +1,7 @@
 package com.coolxer.component;
 
 import com.coolxer.commons.constant.SystemBuiltInConstants;
+import com.coolxer.commons.constant.DihAccessConstants;
 import com.coolxer.commons.enums.DashboardType;
 import com.coolxer.commons.enums.MenuLevel;
 import com.coolxer.commons.enums.MenuType;
@@ -83,6 +84,9 @@ public class DataInitiator {
 
         // 补充业务应用服务菜单并继承父菜单权限
         ensureBusinessServiceMenu();
+
+        // DIH 功能权限：首次创建时为存量角色补授
+        ensureDihAccessPermission();
 
         // 初始化超级管理员账号
         initDefaultSuperAdminUser();
@@ -273,6 +277,38 @@ public class DataInitiator {
             rolePermissionRepository.saveAll(inheritedPermissions);
             log.info("已为 {} 个角色继承业务应用服务菜单权限", inheritedPermissions.size());
         }
+    }
+
+    /**
+     * 确保 DIH 功能权限存在。仅在首次创建时补授存量角色，避免覆盖管理员后续撤销。
+     */
+    private void ensureDihAccessPermission() {
+        if (menuRepository.findFirstByTypeAndParams(
+                MenuType.FUNCTION, DihAccessConstants.PERMISSION_PARAMS).isPresent()) {
+            return;
+        }
+        Menu dihMenu = menuRepository.save(new Menu()
+                .setName(DihAccessConstants.PERMISSION_NAME)
+                .setType(MenuType.FUNCTION)
+                .setRoute("")
+                .setParams(DihAccessConstants.PERMISSION_PARAMS)
+                .setIsEditable(false)
+                .setParentId(0)
+                .setOrderNumber(99)
+                .setLevel(MenuLevel.LEVEL_1)
+                .setSource("default"));
+
+        List<Role> roles = roleRepository.findAll();
+        if (CollectionUtils.isEmpty(roles)) {
+            log.info("已创建 DIH 智能体访问功能权限，暂无存量角色需要补授");
+            return;
+        }
+        List<RolePermission> permissions = roles.stream()
+                .filter(role -> role.getId() != null)
+                .map(role -> new RolePermission(role.getId(), dihMenu.getId()))
+                .toList();
+        rolePermissionRepository.saveAll(permissions);
+        log.info("已创建 DIH 智能体访问功能权限，并为 {} 个存量角色补授", permissions.size());
     }
 
     /**

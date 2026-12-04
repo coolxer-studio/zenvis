@@ -1,6 +1,7 @@
 package com.coolxer.service.system.impl;
 
 import com.coolxer.commons.constant.SystemBuiltInConstants;
+import com.coolxer.commons.constant.DihAccessConstants;
 import com.coolxer.commons.enums.MenuLevel;
 import com.coolxer.commons.enums.MenuType;
 import com.coolxer.commons.enums.ResultCodeEnum;
@@ -268,6 +269,76 @@ class SuperAdminServiceTest {
 
         verify(menuRepository, never()).save(any(Menu.class));
         verify(rolePermissionRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void createsDihAccessPermissionAndGrantsExistingRoles() {
+        DataInitiator dataInitiator = new DataInitiator();
+        ReflectionTestUtils.setField(dataInitiator, "menuRepository", menuRepository);
+        ReflectionTestUtils.setField(dataInitiator, "roleRepository", roleRepository);
+        ReflectionTestUtils.setField(dataInitiator, "rolePermissionRepository", rolePermissionRepository);
+
+        when(menuRepository.findFirstByTypeAndParams(
+                MenuType.FUNCTION, DihAccessConstants.PERMISSION_PARAMS))
+                .thenReturn(Optional.empty());
+        when(menuRepository.save(any(Menu.class))).thenAnswer(invocation -> {
+            Menu menu = invocation.getArgument(0);
+            menu.setId(88);
+            return menu;
+        });
+        when(roleRepository.findAll()).thenReturn(List.of(
+                role(10, "分析员", false),
+                role(20, "审计员", false)));
+
+        ReflectionTestUtils.invokeMethod(dataInitiator, "ensureDihAccessPermission");
+
+        ArgumentCaptor<Menu> menuCaptor = ArgumentCaptor.forClass(Menu.class);
+        verify(menuRepository).save(menuCaptor.capture());
+        Menu created = menuCaptor.getValue();
+        assertThat(created.getName()).isEqualTo(DihAccessConstants.PERMISSION_NAME);
+        assertThat(created.getType()).isEqualTo(MenuType.FUNCTION);
+        assertThat(created.getParams()).isEqualTo(DihAccessConstants.PERMISSION_PARAMS);
+        assertThat(created.getRoute()).isEmpty();
+        assertThat(created.getParentId()).isZero();
+        assertThat(created.getIsEditable()).isFalse();
+
+        ArgumentCaptor<Iterable<RolePermission>> permissionCaptor = ArgumentCaptor.forClass(Iterable.class);
+        verify(rolePermissionRepository).saveAll(permissionCaptor.capture());
+        assertThat(permissionCaptor.getValue())
+                .extracting(RolePermission::getRoleId, RolePermission::getPermissionId)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(10, 88),
+                        org.assertj.core.groups.Tuple.tuple(20, 88));
+    }
+
+    @Test
+    void existingDihAccessPermissionDoesNotRegrantRoles() {
+        DataInitiator dataInitiator = new DataInitiator();
+        ReflectionTestUtils.setField(dataInitiator, "menuRepository", menuRepository);
+        ReflectionTestUtils.setField(dataInitiator, "roleRepository", roleRepository);
+        ReflectionTestUtils.setField(dataInitiator, "rolePermissionRepository", rolePermissionRepository);
+
+        when(menuRepository.findFirstByTypeAndParams(
+                MenuType.FUNCTION, DihAccessConstants.PERMISSION_PARAMS))
+                .thenReturn(Optional.of(menu(88)));
+
+        ReflectionTestUtils.invokeMethod(dataInitiator, "ensureDihAccessPermission");
+
+        verify(menuRepository, never()).save(any(Menu.class));
+        verify(rolePermissionRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void functionMenuCannotBeCreatedThroughMenuManagement() {
+        MenuDto dto = new MenuDto();
+        dto.setName(DihAccessConstants.PERMISSION_NAME);
+        dto.setType(MenuType.FUNCTION);
+        dto.setLevel(MenuLevel.LEVEL_1);
+
+        assertThatThrownBy(() -> menuService.create(dto))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("不支持");
+        verify(menuRepository, never()).save(any(Menu.class));
     }
 
     @Test

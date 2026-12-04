@@ -6,7 +6,7 @@
       class="primary-navigation"
       :ellipsis="true"
     >
-      <template v-for="item in menuList" :key="item.code">
+      <template v-for="item in permissionState.menus" :key="item.code">
         <el-menu-item v-if="!item.children?.length" :index="item.code" @click="goMenu(item)">
           <span class="menu-label">
             {{ item.name }}
@@ -83,12 +83,8 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import JSEncrypt from 'jsencrypt';
 
 import { UserService } from '@/service/api';
-import {
-  clearLoginSession,
-  getPermissionList,
-  getUserInfo,
-  setLoginSession,
-} from '@u/auth-session';
+import { clearLoginSession } from '@u/auth-session';
+import { useSessionPermission } from '@/composables/use-session-permission';
 import Password from './nav-password.vue';
 
 defineOptions({ name: 'NavMenu' });
@@ -102,33 +98,18 @@ type PermissionItem = {
   children?: PermissionItem[];
 };
 
-let permissionRefreshed = false; // SPA 生命周期内仅拉取一次，浏览器刷新后重置
-
 const router = useRouter();
 const route = useRoute();
-const menuList = ref<PermissionItem[]>(getPermissionList<PermissionItem[]>() || []);
-const userInfo = ref(getUserInfo<{ name?: string; email?: string }>() || {});
+const { permissionState, loadSessionPermissions, resetSessionPermissions } = useSessionPermission();
+const userInfo = computed(() => permissionState.user);
 const showPassword = ref(false);
 const currentKey = ref('');
 const userInitial = computed(() =>
   ((userInfo.value.name || userInfo.value.email || 'U') as string).trim().slice(0, 1).toUpperCase(),
 );
 
-const refreshPermission = async () => {
-  if (permissionRefreshed) return;
-  permissionRefreshed = true;
-  try {
-    const res = await UserService.getPermission();
-    setLoginSession(res);
-    menuList.value = (res.permission as PermissionItem[]) || [];
-    userInfo.value = (res.user as { name?: string; email?: string }) || userInfo.value;
-  } catch {
-    // 拉取失败时保留本地缓存
-  }
-};
-
 onMounted(() => {
-  refreshPermission();
+  void loadSessionPermissions();
 });
 
 const findActiveKey = (items: PermissionItem[], routeName: string, menuParam: string): string => {
@@ -146,12 +127,12 @@ const findActiveKey = (items: PermissionItem[], routeName: string, menuParam: st
 };
 
 watch(
-  () => [route.name, route.params.menuParams] as const,
+  () => [route.name, route.params.menuParams, permissionState.menus] as const,
   ([routeName, rawMenuParam]) => {
     const menuParam = Array.isArray(rawMenuParam)
       ? rawMenuParam[0] || ''
       : String(rawMenuParam || '');
-    currentKey.value = findActiveKey(menuList.value, String(routeName || ''), menuParam);
+    currentKey.value = findActiveKey(permissionState.menus, String(routeName || ''), menuParam);
   },
   { immediate: true },
 );
@@ -174,6 +155,7 @@ const logOut = () => {
     .then(async () => {
       await UserService.doLogOut();
       clearLoginSession();
+      resetSessionPermissions();
       await router.push({ name: 'login' });
     })
     .catch(() => undefined);

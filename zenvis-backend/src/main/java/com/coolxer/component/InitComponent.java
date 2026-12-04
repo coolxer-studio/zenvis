@@ -56,6 +56,9 @@ public class InitComponent implements CommandLineRunner {
     private PluginSchemaInitializer pluginSchemaInitializer;
 
     @Autowired
+    private MenuSchemaInitializer menuSchemaInitializer;
+
+    @Autowired
     private ReportSchemaInitializer reportSchemaInitializer;
 
     @Override
@@ -67,6 +70,7 @@ public class InitComponent implements CommandLineRunner {
         log.info("config:{}", customWebConfig.toString());
 
 
+        menuSchemaInitializer.ensureMenuTypeSchema();
         dataInitiator.initData();
         pluginSchemaInitializer.ensureUpgradeSchema();
         reportSchemaInitializer.ensureObjectStorageSchema();

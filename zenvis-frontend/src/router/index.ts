@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory, RouteRecordRaw } from 'vue-router';
-import { getAuthToken, hasLoginSession, setAuthToken } from '@u/auth-session';
+import { getAuthToken, getFeatures, hasLoginSession, setAuthToken } from '@u/auth-session';
+import { resolveDihAccess } from '@u/dih-access';
 import layout_blank from '@c/layout/layout-blank.vue';
 import layout_header from '@c/layout/layout-header.vue';
 import layout_full from '@c/layout/layout-full.vue';
@@ -58,7 +59,8 @@ const basicRoutes: Array<RouteRecordRaw> = [
       {
         path: 'dih',
         component: () => import('@v/dih/index.vue'),
-        name: 'service-dih'
+        name: 'service-dih',
+        meta: { requiresDihAccess: true },
       }
     ]
   },
@@ -190,6 +192,13 @@ router.beforeEach(to => {
 
   if (isLoggedIn && to.path === LOGIN_PATH) {
     return HOME_PATH;
+  }
+
+  if (
+    to.matched.some(record => record.meta?.requiresDihAccess) &&
+    resolveDihAccess(getFeatures()) === 'denied'
+  ) {
+    return { name: 'ExceptionPage403', replace: true };
   }
 
   return true;

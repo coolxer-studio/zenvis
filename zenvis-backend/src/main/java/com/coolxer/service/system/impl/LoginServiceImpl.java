@@ -8,11 +8,13 @@ import com.coolxer.dao.mysql.entity.RolePermission;
 import com.coolxer.dao.mysql.entity.User;
 import com.coolxer.dao.mysql.entity.UserRole;
 import com.coolxer.dao.mysql.repository.*;
+import com.coolxer.commons.enums.MenuType;
 import com.coolxer.model.system.dto.LoginDto;
 import com.coolxer.model.system.vo.LoginVo;
 import com.coolxer.model.system.vo.MenuVo;
 import com.coolxer.model.system.vo.UserVo;
 import com.coolxer.service.system.CryptService;
+import com.coolxer.service.system.DihAccessService;
 import com.coolxer.service.system.LoginService;
 import com.coolxer.service.system.PermissionTreeService;
 import com.coolxer.utils.BCrypt;
@@ -68,6 +70,9 @@ public class LoginServiceImpl implements LoginService {
 
     @Autowired
     private CustomWebConfig customWebConfig;
+
+    @Autowired
+    private DihAccessService dihAccessService;
 
     @Override
     public void checkAuthCode(String authCode, HttpServletRequest request) {
@@ -141,9 +146,14 @@ public class LoginServiceImpl implements LoginService {
         List<Integer> permissionIdList = rolePermissionList.stream()
                 .map(RolePermission::getPermissionId).toList();
 
+        List<MenuVo> permissionMenus = menuRepository.findByIdIn(permissionIdList).stream()
+                .filter(menu -> menu.getType() != MenuType.FUNCTION)
+                .map(MenuVo::new)
+                .toList();
+
         LoginVo loginVo = new LoginVo();
-        loginVo.setPermission(permissionTreeService.getPermissionTreeFromMenu(
-                menuRepository.findByIdIn(permissionIdList).stream().map(MenuVo::new).toList()));
+        loginVo.setPermission(permissionTreeService.getPermissionTreeFromMenu(permissionMenus));
+        loginVo.setFeatures(dihAccessService.features(user));
 
         Role role = roleRepository.findById(userRole.getRoleId());
         loginVo.setUser(

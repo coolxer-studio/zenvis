@@ -157,7 +157,7 @@ public class MenuController extends BaseController {
         try {
             Map<String, List<Map<String, String>>> result = new HashMap<>();
             result.put("options", CommonUtil.createOptions(
-                    Arrays.asList(MenuType.values()),
+                    MenuType.selectableValues(),
                     action -> action.getDescription(),
                     action -> action.name()
             ));

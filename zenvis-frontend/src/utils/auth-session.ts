@@ -6,6 +6,7 @@ export const AUTH_SESSION_KEYS = {
   login: '__login__',
   user: '__user__',
   permission: '__permission__',
+  features: '__features__',
   token: `${LEGACY_KEY_PREFIX}token`,
   salt: `${LEGACY_KEY_PREFIX}salt`,
 };
@@ -16,6 +17,7 @@ export type LoginSessionPayload = {
   username?: string;
   role?: string;
   permissions?: string[];
+  features?: string[];
   user?: unknown;
   permission?: unknown;
   [key: string]: unknown;
@@ -52,6 +54,16 @@ export function getPermissionList<T = unknown>(): T | null {
   return ls.get(AUTH_SESSION_KEYS.permission) || null;
 }
 
+export function getFeatures(): string[] | undefined {
+  const value = ls.get(AUTH_SESSION_KEYS.features);
+  return Array.isArray(value) ? value : undefined;
+}
+
+export function hasFeature(feature: string): boolean | undefined {
+  const features = getFeatures();
+  return features ? features.includes(feature) : undefined;
+}
+
 export function hasLoginSession(): boolean {
   return Boolean(ls.get(AUTH_SESSION_KEYS.login) || getAuthToken());
 }
@@ -71,6 +83,9 @@ export function setLoginSession(payload: LoginSessionPayload): void {
     },
   );
   ls.set(AUTH_SESSION_KEYS.permission, payload.permission || payload.permissions || []);
+  if (Array.isArray(payload.features)) {
+    ls.set(AUTH_SESSION_KEYS.features, payload.features);
+  }
 }
 
 export function clearLoginSession(): void {

@@ -1,6 +1,7 @@
 package com.coolxer.configuration;
 
 import com.coolxer.aop.AuthorityInterceptor;
+import com.coolxer.aop.DihAccessInterceptor;
 import com.coolxer.aop.McpBearerTokenInterceptor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,9 @@ public class CustomWebMvcConfig implements WebMvcConfigurer {
 
     @Autowired
     private AuthorityInterceptor authorityInterceptor;
+
+    @Autowired
+    private DihAccessInterceptor dihAccessInterceptor;
 
     @Autowired
     private McpBearerTokenInterceptor mcpBearerTokenInterceptor;
@@ -43,6 +47,11 @@ public class CustomWebMvcConfig implements WebMvcConfigurer {
                         "/system-files/**",
                         "/actuator/**"
                 );
+
+        registry
+                .addInterceptor(dihAccessInterceptor)
+                .addPathPatterns("/**")
+                .order(3);
 
     }
 

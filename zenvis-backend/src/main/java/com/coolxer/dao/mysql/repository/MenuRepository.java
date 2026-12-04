@@ -2,6 +2,7 @@ package com.coolxer.dao.mysql.repository;
 
 import com.coolxer.dao.mysql.constant.MysqlFinalTableName;
 import com.coolxer.dao.mysql.entity.Menu;
+import com.coolxer.commons.enums.MenuType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
@@ -46,6 +47,15 @@ public interface MenuRepository extends BaseRepository<Menu, Integer> {
      * @return 菜单对象
      */
     Optional<Menu> findById(Integer id);
+
+    /**
+     * 根据类型和参数查询菜单。
+     *
+     * @param type   菜单类型
+     * @param params 菜单参数
+     * @return 菜单对象
+     */
+    Optional<Menu> findFirstByTypeAndParams(MenuType type, String params);
 
     /**
      * 分页查询

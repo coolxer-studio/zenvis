@@ -2,6 +2,7 @@ package com.coolxer.component;
 
 import com.coolxer.commons.constant.SystemBuiltInConstants;
 import com.coolxer.commons.constant.DihAccessConstants;
+import com.coolxer.commons.constant.NotificationConstants;
 import com.coolxer.commons.enums.DashboardType;
 import com.coolxer.commons.enums.MenuLevel;
 import com.coolxer.commons.enums.MenuType;
@@ -84,6 +85,9 @@ public class DataInitiator {
 
         // 补充业务应用服务菜单并继承父菜单权限
         ensureBusinessServiceMenu();
+
+        // 补充通知管理菜单并继承系统管理权限
+        ensureNotificationMenu();
 
         // DIH 功能权限：首次创建时为存量角色补授
         ensureDihAccessPermission();
@@ -174,7 +178,8 @@ public class DataInitiator {
             menuRepository.save(new Menu().setName("RAG 文档管理").setType(MenuType.LOW_CODE_PAGE).setRoute(MenuType.LOW_CODE_PAGE.getRoute()).setParams("vectorstore").setIsEditable(false).setParentId(systemMenu.getId()).setOrderNumber(5).setLevel(MenuLevel.LEVEL_2));
             menuRepository.save(new Menu().setName("用户管理").setType(MenuType.LOW_CODE_PAGE).setRoute(MenuType.LOW_CODE_PAGE.getRoute()).setParams("user").setIsEditable(false).setParentId(systemMenu.getId()).setOrderNumber(6).setLevel(MenuLevel.LEVEL_2));
             menuRepository.save(new Menu().setName("角色管理").setType(MenuType.LOW_CODE_PAGE).setRoute(MenuType.LOW_CODE_PAGE.getRoute()).setParams("role").setIsEditable(false).setParentId(systemMenu.getId()).setOrderNumber(7).setLevel(MenuLevel.LEVEL_2));
-            menuRepository.save(new Menu().setName("关于产品").setType(MenuType.BUILT_APP).setRoute("system-about").setIsEditable(false).setParentId(systemMenu.getId()).setOrderNumber(8).setLevel(MenuLevel.LEVEL_2));
+            menuRepository.save(new Menu().setName(NotificationConstants.MENU_NAME).setType(MenuType.LOW_CODE_PAGE).setRoute(MenuType.LOW_CODE_PAGE.getRoute()).setParams(NotificationConstants.MENU_PARAMS).setIsEditable(false).setParentId(systemMenu.getId()).setOrderNumber(8).setLevel(MenuLevel.LEVEL_2));
+            menuRepository.save(new Menu().setName("关于产品").setType(MenuType.BUILT_APP).setRoute("system-about").setIsEditable(false).setParentId(systemMenu.getId()).setOrderNumber(9).setLevel(MenuLevel.LEVEL_2));
 
         }
 
@@ -276,6 +281,71 @@ public class DataInitiator {
         if (CollectionUtils.isNotEmpty(inheritedPermissions)) {
             rolePermissionRepository.saveAll(inheritedPermissions);
             log.info("已为 {} 个角色继承业务应用服务菜单权限", inheritedPermissions.size());
+        }
+    }
+
+    /**
+     * 为已有环境幂等补充通知管理菜单，并让已拥有系统管理权限的角色继承该子菜单。
+     */
+    private void ensureNotificationMenu() {
+        List<Menu> menus = menuRepository.findAll();
+        Menu systemMenu = menus.stream()
+                .filter(menu -> Integer.valueOf(0).equals(menu.getParentId()))
+                .filter(menu -> "系统管理".equals(menu.getName()))
+                .filter(menu -> Boolean.FALSE.equals(menu.getIsEditable()))
+                .findFirst()
+                .orElse(null);
+        if (systemMenu == null) {
+            log.warn("未找到内置系统管理菜单，跳过通知管理菜单初始化");
+            return;
+        }
+
+        Menu notificationMenu = menus.stream()
+                .filter(menu -> systemMenu.getId().equals(menu.getParentId()))
+                .filter(menu -> MenuType.LOW_CODE_PAGE == menu.getType())
+                .filter(menu -> NotificationConstants.MENU_PARAMS.equals(menu.getParams()))
+                .findFirst()
+                .orElse(null);
+        if (notificationMenu == null) {
+            notificationMenu = menuRepository.save(new Menu()
+                    .setName(NotificationConstants.MENU_NAME)
+                    .setType(MenuType.LOW_CODE_PAGE)
+                    .setRoute(MenuType.LOW_CODE_PAGE.getRoute())
+                    .setParams(NotificationConstants.MENU_PARAMS)
+                    .setIsEditable(false)
+                    .setParentId(systemMenu.getId())
+                    .setOrderNumber(8)
+                    .setLevel(MenuLevel.LEVEL_2));
+            log.info("已新增内置通知管理菜单");
+        } else if (!Integer.valueOf(8).equals(notificationMenu.getOrderNumber())) {
+            notificationMenu.setOrderNumber(8);
+            notificationMenu = menuRepository.save(notificationMenu);
+            log.info("已更新内置通知管理菜单顺序");
+        }
+
+        Menu aboutMenu = menus.stream()
+                .filter(menu -> systemMenu.getId().equals(menu.getParentId()))
+                .filter(menu -> "system-about".equals(menu.getRoute()))
+                .findFirst()
+                .orElse(null);
+        if (aboutMenu != null && Integer.valueOf(8).equals(aboutMenu.getOrderNumber())) {
+            aboutMenu.setOrderNumber(9);
+            menuRepository.save(aboutMenu);
+            log.info("已调整关于产品菜单顺序以保留通知管理入口");
+        }
+
+        Integer permissionId = notificationMenu.getId();
+        List<RolePermission> inheritedPermissions = rolePermissionRepository
+                .findByPermissionId(systemMenu.getId()).stream()
+                .map(RolePermission::getRoleId)
+                .distinct()
+                .filter(roleId -> rolePermissionRepository
+                        .findByRoleIdAndPermissionId(roleId, permissionId) == null)
+                .map(roleId -> new RolePermission(roleId, permissionId))
+                .toList();
+        if (CollectionUtils.isNotEmpty(inheritedPermissions)) {
+            rolePermissionRepository.saveAll(inheritedPermissions);
+            log.info("已为 {} 个角色继承通知管理菜单权限", inheritedPermissions.size());
         }
     }
 

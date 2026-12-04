@@ -72,11 +72,14 @@ MCP_BEARER_TOKEN
 VECTUM_AUTH_TOKEN
 ZENVIS_BOOTSTRAP_SUPER_ADMIN_PASSWORD
 ZENVIS_BOOTSTRAP_ADMIN_PASSWORD
+ZENVIS_NOTIFICATION_SECRET_KEY
 MINIO_ROOT_USER
 MINIO_ROOT_PASSWORD
 ```
 
 其中 `MYSQL_ROOT_PASSWORD` 仅供内置 MySQL 使用，外部 MySQL 模式仍可保留该键以统一 Secret 结构。不要把 Secret 明文写入 values 或 Git。
+
+启用通知管理时，`ZENVIS_NOTIFICATION_SECRET_KEY` 必须为 Base64 编码的 32 字节密钥；公共访问地址通过 `backend.notification.publicBaseUrl` 配置，私网 Webhook 开关通过 `backend.notification.allowPrivateWebhookUrls` 配置。切换密钥后，已有通知源密文将无法解密，需要重新录入渠道配置。
 
 Chart 不部署内置 MinIO。必须在 values 中设置 `external.minio.endpoint` 和 `external.minio.buckets.rag/chat/plugins/reports`；后端获得这四个业务 Bucket 名称，并使用默认 `zenvis-attachments` 以及来自 Secret 的 MinIO 凭据。凭据需要具备创建和访问默认 Bucket、四个业务 Bucket 的权限，否则后端会启动失败。
 

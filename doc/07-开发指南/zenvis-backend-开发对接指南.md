@@ -132,6 +132,7 @@ docker compose -f deploy/docker-compose.yml up -d \
 | `app.paths.plugins` | 插件展开目录 |
 | `app.security.api.*` | 普通 REST API Bearer Token |
 | `app.security.mcp.*` | MCP Server Bearer Token |
+| `app.notification.*` | 通知密钥、公共地址、Webhook 安全策略、重试与调度参数 |
 
 本地开发使用环境变量或忽略提交的 `config/local-secrets.properties` 注入密码和令牌。不要直接把部署文件覆盖到 `application-dev.properties`：容器服务名、挂载路径和宿主机地址并不相同。
 
@@ -219,6 +220,28 @@ public class ExampleController {
 - 角色菜单树和超级管理员行为；
 - 配置重载与插件生命周期；
 - 审计日志和敏感字段脱敏。
+
+### 通知管理
+
+通知能力位于 `controller/system/NotificationController` 与 `service/notification`，包含通知源 CRUD、同步测试发送、异步发送与重试、消息记录查询，以及供其他后端模块复用的 `NotificationService.send(NotificationSendDto)`。
+
+实现边界：
+
+- 通知源配置通过 `NotificationSecretCipher` 使用 AES-GCM 加密，密钥来自 `ZENVIS_NOTIFICATION_SECRET_KEY`。`application-dev.properties` 仅内置本地调试用默认密钥，生产和其他部署 profile 不得提供默认值。
+- 渠道适配通过 `NotificationChannelSender` SPI 路由，当前实现邮件、企业微信、飞书和通用 Webhook。新增渠道时同时补充配置校验、脱敏、目标摘要、发送器和前端表单字段。
+- 异步调度使用 `NotificationScheduler` 对数据库任务执行 CAS 认领，默认并发 4、扫描间隔 2 秒、最多 3 次；不引入 Kafka 或外部消息队列。
+- 渠道请求统一经过 `NotificationHttpClient`，它内部持有独立的 `RestTemplate`。不要直接再定义通用 `RestTemplate` Bean，避免与 `Application.restTemplate()` 冲突。
+- Markdown 是唯一正文格式。邮件通过 `NotificationMarkdownRenderer` 转为经 Jsoup 清理的 HTML；企业微信使用 Markdown 消息；飞书使用交互卡片；通用 Webhook 按 JSON 模板渲染。
+- 通知源的 `link_template` 是发送接口地址模板：`GET`/`POST /api/v1/system/notification/message/send` 均按同一套权限规则触发发送；`NotificationSourceVo.trigger_url` 已把 `{source_id}` 替换为实际 ID，其余占位符由调用方替换。消息内跳转链接只来自请求的 `link` 或 `link_template`，变量值按 UTF-8 百分号编码，相对地址依赖 `app.notification.public-base-url`。
+- 发送接口同时支持登录会话和 REST API Bearer Token；Bearer 请求由 `AuthorityInterceptor` 映射到 `API_BEARER_USER`，随后仍必须通过 `NotificationAccessService.requireManage`，不能仅凭 Token 绕过菜单权限。
+- 管理接口必须调用 `NotificationAccessService.requireManage`，仅超级管理员或拥有 `notification` 菜单权限的角色可访问。
+- 通知源删除或停用后，待发送任务标记失败；历史消息不删除，不建立强外键。
+
+重点测试：
+
+```bash
+mvn -Dtest='NotificationControllerTest,NotificationAccessServiceTest,NotificationServiceTest,NotificationSourceServiceTest,NotificationDispatchServiceTest,NotificationSchedulerTest,NotificationChannelConfigTest,NotificationChannelSenderTest,NotificationMarkdownRendererTest,NotificationSecretCipherTest,NotificationTriggerUrlResolverTest,NotificationLinkRendererTest,NotificationSearchBindingTest' test
+```
 
 ### Retrieval
 

@@ -70,6 +70,11 @@ random_password() {
     printf 'Zv!%sAa\n' "$(random_hex 12)"
 }
 
+random_base64_32() {
+    require_command openssl
+    openssl rand -base64 32 | tr -d '\n'
+}
+
 random_kafka_cluster_id() {
     openssl rand -base64 16 | tr -d '=\n'
 }
@@ -112,6 +117,9 @@ ensure_compose_defaults() {
     ensure_env_default ZENVIS_WEB_PORT 11000
     ensure_env_default ZENVIS_API_PORT 11001
     ensure_env_default VECTUM_PORT 11002
+    ensure_env_default ZENVIS_NOTIFICATION_SECRET_KEY ""
+    ensure_env_default ZENVIS_PUBLIC_BASE_URL ""
+    ensure_env_default ZENVIS_ALLOW_PRIVATE_NOTIFICATION_URLS false
 }
 
 version_at_least_1_29_2() {
@@ -175,6 +183,9 @@ compose_init() {
     if [[ -f "$ENV_FILE" ]]; then
         ensure_compose_defaults
         chmod 600 "$ENV_FILE"
+        if [[ -z "$(env_value ZENVIS_NOTIFICATION_SECRET_KEY)" ]]; then
+            warn "deploy/.env 未配置 ZENVIS_NOTIFICATION_SECRET_KEY，通知源创建、更新和发送将不可用。"
+        fi
         info "保留已有 deploy/.env；不会覆盖现有凭据，并已补齐缺失的 Vectum 版本、监听地址和端口默认值。"
         return
     fi
@@ -197,6 +208,7 @@ compose_init() {
     set_env_value "$ENV_FILE" VECTUM_AUTH_TOKEN "sk-vectum-$(random_hex 24)"
     set_env_value "$ENV_FILE" ZENVIS_BOOTSTRAP_SUPER_ADMIN_PASSWORD "$(random_password)"
     set_env_value "$ENV_FILE" ZENVIS_BOOTSTRAP_ADMIN_PASSWORD "$(random_password)"
+    set_env_value "$ENV_FILE" ZENVIS_NOTIFICATION_SECRET_KEY "$(random_base64_32)"
     chmod 600 "$ENV_FILE"
 
     info "已创建 deploy/.env（权限 600）。初始化账号密码仅在账号不存在时生效："
@@ -488,7 +500,8 @@ k8s_init() {
             --from-literal=MCP_BEARER_TOKEN="sk-mcp-$(random_hex 24)" \
             --from-literal=VECTUM_AUTH_TOKEN="sk-vectum-$(random_hex 24)" \
             --from-literal=ZENVIS_BOOTSTRAP_SUPER_ADMIN_PASSWORD="$super_password" \
-            --from-literal=ZENVIS_BOOTSTRAP_ADMIN_PASSWORD="$admin_password" >/dev/null
+            --from-literal=ZENVIS_BOOTSTRAP_ADMIN_PASSWORD="$admin_password" \
+            --from-literal=ZENVIS_NOTIFICATION_SECRET_KEY="$(random_base64_32)" >/dev/null
         info "已创建 Secret ${secret_name}。初始化账号密码仅显示一次："
         printf '  super@admin.com  %s\n' "$super_password"
         printf '  admin@admin.com  %s\n' "$admin_password"
@@ -502,6 +515,10 @@ k8s_init() {
         [[ -n "$encoded_value" ]] || missing_keys="${missing_keys} ${required_key}"
     done
     [[ -z "$missing_keys" ]] || die "Secret ${secret_name} 缺少必填键：${missing_keys}"
+    if [[ -z "$(kubectl -n "$K8S_NAMESPACE" get secret "$secret_name" \
+        -o "jsonpath={.data.ZENVIS_NOTIFICATION_SECRET_KEY}" 2>/dev/null || true)" ]]; then
+        warn "Secret ${secret_name} 未包含 ZENVIS_NOTIFICATION_SECRET_KEY，通知管理将不可用。"
+    fi
     local checksum
     checksum="$(create_seed_configmaps)"
     info "开放配置种子已更新：${checksum}"

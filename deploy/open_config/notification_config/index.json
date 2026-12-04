@@ -1,0 +1,1117 @@
+{
+  "type": "page",
+  "title": "通知管理",
+  "remark": "统一管理通知渠道与发送记录，支持邮件、企业微信、飞书和通用 Webhook",
+  "toolbar": [
+    {
+      "type": "button",
+      "label": "刷新",
+      "icon": "fa fa-refresh",
+      "actionType": "reload",
+      "target": "notification_message_list,notification_source_list"
+    }
+  ],
+  "body": [
+    {
+      "type": "tabs",
+      "tabsMode": "line",
+      "tabs": [
+        {
+          "title": "消息记录",
+          "body": {
+            "name": "notification_message_list",
+            "type": "crud",
+            "api": "/zenvis/api/v1/system/notification/message/list",
+            "defaultParams": {
+              "page": 1,
+              "per_page": 20
+            },
+            "pageField": "page",
+            "perPageField": "per_page",
+            "perPage": 20,
+            "perPageAvailable": [
+              10,
+              20,
+              50,
+              100
+            ],
+            "footerToolbar": [
+              "statistics",
+              "switch-per-page",
+              "pagination"
+            ],
+            "filter": {
+              "title": "消息检索",
+              "body": [
+                {
+                  "label": "标题/通知源/目标",
+                  "name": "keyword",
+                  "type": "input-text",
+                  "clearable": true
+                },
+                {
+                  "label": "状态",
+                  "name": "status",
+                  "type": "select",
+                  "clearable": true,
+                  "options": [
+                    {
+                      "label": "待发送",
+                      "value": "PENDING"
+                    },
+                    {
+                      "label": "发送中",
+                      "value": "SENDING"
+                    },
+                    {
+                      "label": "等待重试",
+                      "value": "RETRY_WAIT"
+                    },
+                    {
+                      "label": "发送成功",
+                      "value": "SUCCESS"
+                    },
+                    {
+                      "label": "发送失败",
+                      "value": "FAILED"
+                    }
+                  ]
+                },
+                {
+                  "label": "渠道类型",
+                  "name": "channel_type",
+                  "type": "select",
+                  "clearable": true,
+                  "options": [
+                    {
+                      "label": "邮件",
+                      "value": "EMAIL"
+                    },
+                    {
+                      "label": "企业微信",
+                      "value": "WECOM"
+                    },
+                    {
+                      "label": "飞书",
+                      "value": "FEISHU"
+                    },
+                    {
+                      "label": "通用 Webhook",
+                      "value": "WEBHOOK"
+                    }
+                  ]
+                },
+                {
+                  "label": "通知源",
+                  "name": "source_id",
+                  "type": "select",
+                  "clearable": true,
+                  "source": "/zenvis/api/v1/system/notification/source/options"
+                },
+                {
+                  "label": "消息类型",
+                  "name": "is_test",
+                  "type": "select",
+                  "clearable": true,
+                  "options": [
+                    {
+                      "label": "业务通知",
+                      "value": false
+                    },
+                    {
+                      "label": "测试发送",
+                      "value": true
+                    }
+                  ]
+                },
+                {
+                  "label": "开始时间",
+                  "name": "start_time",
+                  "type": "input-datetime",
+                  "format": "YYYY-MM-DD HH:mm:ss",
+                  "inputFormat": "YYYY-MM-DD HH:mm:ss",
+                  "valueFormat": "YYYY-MM-DD HH:mm:ss",
+                  "clearable": true
+                },
+                {
+                  "label": "结束时间",
+                  "name": "end_time",
+                  "type": "input-datetime",
+                  "format": "YYYY-MM-DD HH:mm:ss",
+                  "inputFormat": "YYYY-MM-DD HH:mm:ss",
+                  "valueFormat": "YYYY-MM-DD HH:mm:ss",
+                  "clearable": true
+                }
+              ],
+              "actions": [
+                {
+                  "type": "reset",
+                  "label": "重置"
+                },
+                {
+                  "type": "submit",
+                  "label": "查询",
+                  "level": "primary"
+                }
+              ]
+            },
+            "columns": [
+              {
+                "name": "id",
+                "label": "ID",
+                "type": "text",
+                "toggled": true
+              },
+              {
+                "name": "title",
+                "label": "标题",
+                "type": "text"
+              },
+              {
+                "name": "channel_type",
+                "label": "渠道",
+                "type": "mapping",
+                "map": {
+                  "EMAIL": "邮件",
+                  "WECOM": "企业微信",
+                  "FEISHU": "飞书",
+                  "WEBHOOK": "通用 Webhook"
+                }
+              },
+              {
+                "name": "source_name",
+                "label": "通知源",
+                "type": "text"
+              },
+              {
+                "name": "target_summary",
+                "label": "目标",
+                "type": "text",
+                "placeholder": "-"
+              },
+              {
+                "name": "status",
+                "label": "状态",
+                "type": "mapping",
+                "map": {
+                  "PENDING": "<span class='label label-info'>待发送</span>",
+                  "SENDING": "<span class='label label-warning'>发送中</span>",
+                  "RETRY_WAIT": "<span class='label label-warning'>等待重试</span>",
+                  "SUCCESS": "<span class='label label-success'>发送成功</span>",
+                  "FAILED": "<span class='label label-danger'>发送失败</span>"
+                }
+              },
+              {
+                "name": "attempt_count",
+                "label": "尝试次数",
+                "type": "tpl",
+                "tpl": "${attempt_count}/${max_attempts}",
+                "toggled": true
+              },
+              {
+                "name": "is_test",
+                "label": "类型",
+                "type": "tpl",
+                "tpl": "${is_test ? '测试发送' : '业务通知'}",
+                "toggled": true
+              },
+              {
+                "name": "create_time",
+                "label": "创建时间",
+                "type": "datetime"
+              },
+              {
+                "name": "sent_at",
+                "label": "发送时间",
+                "type": "datetime",
+                "placeholder": "-"
+              },
+              {
+                "type": "operation",
+                "label": "操作",
+                "buttons": [
+                  {
+                    "type": "button",
+                    "label": "详情",
+                    "icon": "fa fa-eye",
+                    "actionType": "dialog",
+                    "dialog": {
+                      "title": "通知消息详情",
+                      "size": "lg",
+                      "body": {
+                        "type": "service",
+                        "api": "/zenvis/api/v1/system/notification/message/${id}/view",
+                        "body": [
+                          {
+                            "type": "property",
+                            "column": 2,
+                            "items": [
+                              {
+                                "label": "消息ID",
+                                "content": "${id}"
+                              },
+                              {
+                                "label": "标题",
+                                "content": "${title}"
+                              },
+                              {
+                                "label": "通知源",
+                                "content": "${source_name}"
+                              },
+                              {
+                                "label": "渠道类型",
+                                "content": "${channel_type_description}"
+                              },
+                              {
+                                "label": "目标",
+                                "content": "${target_summary|default:'-'}"
+                              },
+                              {
+                                "label": "严重级别",
+                                "content": "${severity_description}"
+                              },
+                              {
+                                "label": "状态",
+                                "content": "${status_description}"
+                              },
+                              {
+                                "label": "尝试次数",
+                                "content": "${attempt_count}/${max_attempts}"
+                              },
+                              {
+                                "label": "测试发送",
+                                "content": "${is_test ? '是' : '否'}"
+                              },
+                              {
+                                "label": "重发来源ID",
+                                "content": "${retry_of_id|default:'-'}"
+                              },
+                              {
+                                "label": "下次重试",
+                                "content": "${next_retry_at|default:'-'}"
+                              },
+                              {
+                                "label": "发送时间",
+                                "content": "${sent_at|default:'-'}"
+                              },
+                              {
+                                "label": "创建时间",
+                                "content": "${create_time}"
+                              },
+                              {
+                                "label": "链接",
+                                "content": "${link|default:'-'}"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "panel",
+                            "title": "通知正文",
+                            "body": {
+                              "type": "markdown",
+                              "name": "content"
+                            }
+                          },
+                          {
+                            "type": "panel",
+                            "title": "错误信息",
+                            "body": {
+                              "type": "tpl",
+                              "tpl": "<pre style=\"white-space:pre-wrap;word-break:break-all;margin:0;\">${last_error|default:'-'}</pre>"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "重发",
+                    "icon": "fa fa-repeat",
+                    "level": "warning",
+                    "visibleOn": "${status === 'FAILED'}",
+                    "actionType": "ajax",
+                    "confirmText": "将基于该失败消息创建一条新的重发记录，确认继续？",
+                    "api": "post:/zenvis/api/v1/system/notification/message/${id}/retry",
+                    "reload": "notification_message_list"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "title": "通知源",
+          "body": {
+            "name": "notification_source_list",
+            "type": "crud",
+            "api": "/zenvis/api/v1/system/notification/source/list",
+            "defaultParams": {
+              "page": 1,
+              "per_page": 20
+            },
+            "pageField": "page",
+            "perPageField": "per_page",
+            "perPage": 20,
+            "perPageAvailable": [
+              10,
+              20,
+              50,
+              100
+            ],
+            "footerToolbar": [
+              "statistics",
+              "switch-per-page",
+              "pagination"
+            ],
+            "headerToolbar": [
+              {
+                "type": "button",
+                "label": "新增通知源",
+                "level": "primary",
+                "icon": "fa fa-plus",
+                "actionType": "dialog",
+                "dialog": {
+                  "title": "新增通知源",
+                  "mode": "horizontal",
+                  "size": "lg",
+                  "body": {
+                    "type": "form",
+                    "api": "/zenvis/api/v1/system/notification/source/add",
+                    "reload": "notification_source_list",
+                    "body": [
+                      {
+                        "type": "fieldSet",
+                        "title": "基础信息",
+                        "collapsable": false,
+                        "body": [
+                          {
+                            "type": "grid",
+                            "columns": [
+                              {
+                                "md": 6,
+                                "body": [
+                                  {
+                                    "label": "通知源名称",
+                                    "name": "name",
+                                    "type": "input-text",
+                                    "required": true,
+                                    "clearable": true,
+                                    "placeholder": "例如 运维告警邮件"
+                                  }
+                                ]
+                              },
+                              {
+                                "md": 6,
+                                "body": [
+                                  {
+                                    "label": "渠道类型",
+                                    "name": "type",
+                                    "type": "select",
+                                    "required": true,
+                                    "source": "/zenvis/api/v1/system/notification/source/type/list"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "label": "通知链接模板",
+                            "name": "link_template",
+                            "type": "input-text",
+                            "clearable": true,
+                            "value": "/zenvis/api/v1/system/notification/message/send?source_id={source_id}&title={title}&content={content}&severity={severity}",
+                            "description": "登录后调用该地址触发发送，支持 GET；{source_id} 自动替换，{title}、{content} 等替换为消息字段"
+                          },
+                          {
+                            "label": "启用",
+                            "name": "enabled",
+                            "type": "switch",
+                            "value": true
+                          },
+                          {
+                            "label": "备注",
+                            "name": "remark",
+                            "type": "textarea",
+                            "minRows": 2,
+                            "maxRows": 4,
+                            "clearable": true
+                          }
+                        ]
+                      },
+                      {
+                        "type": "fieldSet",
+                        "title": "邮件配置",
+                        "collapsable": false,
+                        "hiddenOn": "data.type != 'EMAIL'",
+                        "body": [
+                          {
+                            "type": "grid",
+                            "columns": [
+                              {
+                                "md": 8,
+                                "body": [
+                                  {
+                                    "label": "SMTP 主机",
+                                    "name": "config.smtp_host",
+                                    "type": "input-text",
+                                    "clearable": true
+                                  }
+                                ]
+                              },
+                              {
+                                "md": 4,
+                                "body": [
+                                  {
+                                    "label": "SMTP 端口",
+                                    "name": "config.smtp_port",
+                                    "type": "input-number",
+                                    "value": 25,
+                                    "min": 1,
+                                    "max": 65535
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "grid",
+                            "columns": [
+                              {
+                                "md": 6,
+                                "body": [
+                                  {
+                                    "label": "SMTP 用户名",
+                                    "name": "config.username",
+                                    "type": "input-text",
+                                    "clearable": true
+                                  }
+                                ]
+                              },
+                              {
+                                "md": 6,
+                                "body": [
+                                  {
+                                    "label": "SMTP 密码",
+                                    "name": "config.password",
+                                    "type": "input-password",
+                                    "clearable": true,
+                                    "description": "编辑时留空或保持掩码表示沿用原密码"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "grid",
+                            "columns": [
+                              {
+                                "md": 6,
+                                "body": [
+                                  {
+                                    "label": "发件人地址",
+                                    "name": "config.from_address",
+                                    "type": "input-text",
+                                    "clearable": true
+                                  }
+                                ]
+                              },
+                              {
+                                "md": 6,
+                                "body": [
+                                  {
+                                    "label": "发件人名称",
+                                    "name": "config.from_name",
+                                    "type": "input-text",
+                                    "clearable": true
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "label": "收件人",
+                            "name": "config.to_addresses",
+                            "type": "input-array",
+                            "items": {
+                              "type": "input-text",
+                              "placeholder": "name@example.com"
+                            },
+                            "addable": true,
+                            "removable": true
+                          },
+                          {
+                            "label": "抄送人",
+                            "name": "config.cc_addresses",
+                            "type": "input-array",
+                            "items": {
+                              "type": "input-text",
+                              "placeholder": "name@example.com"
+                            },
+                            "addable": true,
+                            "removable": true
+                          },
+                          {
+                            "label": "安全模式",
+                            "name": "config.security_mode",
+                            "type": "select",
+                            "value": "STARTTLS",
+                            "options": [
+                              {
+                                "label": "STARTTLS",
+                                "value": "STARTTLS"
+                              },
+                              {
+                                "label": "SSL",
+                                "value": "SSL"
+                              },
+                              {
+                                "label": "NONE",
+                                "value": "NONE"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "fieldSet",
+                        "title": "企业微信配置",
+                        "collapsable": false,
+                        "hiddenOn": "data.type != 'WECOM'",
+                        "body": [
+                          {
+                            "label": "群机器人 Webhook",
+                            "name": "config.webhook_url",
+                            "type": "input-text",
+                            "clearable": true,
+                            "description": "企业微信/飞书群机器人 Webhook 地址，保持掩码表示沿用原地址"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "fieldSet",
+                        "title": "飞书配置",
+                        "collapsable": false,
+                        "hiddenOn": "data.type != 'FEISHU'",
+                        "body": [
+                          {
+                            "label": "群机器人 Webhook",
+                            "name": "config.webhook_url",
+                            "type": "input-text",
+                            "clearable": true,
+                            "description": "企业微信/飞书群机器人 Webhook 地址，保持掩码表示沿用原地址"
+                          },
+                          {
+                            "label": "飞书签名密钥",
+                            "name": "config.sign_secret",
+                            "type": "input-password",
+                            "clearable": true,
+                            "description": "可选，编辑时留空或保持掩码表示沿用原值"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "fieldSet",
+                        "title": "通用 Webhook 配置",
+                        "collapsable": false,
+                        "hiddenOn": "data.type != 'WEBHOOK'",
+                        "body": [
+                          {
+                            "label": "Webhook 地址",
+                            "name": "config.url",
+                            "type": "input-text",
+                            "clearable": true,
+                            "description": "仅支持 http/https，禁止内网地址（除非部署显式放开）"
+                          },
+                          {
+                            "label": "Webhook Header",
+                            "name": "config.headers",
+                            "type": "input-kv",
+                            "description": "可选，敏感 Header 值编辑时保持掩码表示沿用"
+                          },
+                          {
+                            "label": "Webhook JSON 模板",
+                            "name": "config.body_template",
+                            "type": "editor",
+                            "language": "json",
+                            "size": "md",
+                            "placeholder": "{\"title\":\"{title}\",\"content\":\"{content}\"}"
+                          }
+                        ]
+                      }
+                    ],
+                    "className": "notification-source-form"
+                  }
+                }
+              }
+            ],
+            "filter": {
+              "title": "通知源检索",
+              "body": [
+                {
+                  "label": "名称",
+                  "name": "name",
+                  "type": "input-text",
+                  "clearable": true
+                },
+                {
+                  "label": "渠道类型",
+                  "name": "type",
+                  "type": "select",
+                  "clearable": true,
+                  "options": [
+                    {
+                      "label": "邮件",
+                      "value": "EMAIL"
+                    },
+                    {
+                      "label": "企业微信",
+                      "value": "WECOM"
+                    },
+                    {
+                      "label": "飞书",
+                      "value": "FEISHU"
+                    },
+                    {
+                      "label": "通用 Webhook",
+                      "value": "WEBHOOK"
+                    }
+                  ]
+                },
+                {
+                  "label": "启用状态",
+                  "name": "enabled",
+                  "type": "select",
+                  "clearable": true,
+                  "options": [
+                    {
+                      "label": "启用",
+                      "value": true
+                    },
+                    {
+                      "label": "停用",
+                      "value": false
+                    }
+                  ]
+                }
+              ],
+              "actions": [
+                {
+                  "type": "reset",
+                  "label": "重置"
+                },
+                {
+                  "type": "submit",
+                  "label": "查询",
+                  "level": "primary"
+                }
+              ]
+            },
+            "columns": [
+              {
+                "name": "id",
+                "label": "ID",
+                "type": "text",
+                "toggled": true
+              },
+              {
+                "name": "name",
+                "label": "名称",
+                "type": "text"
+              },
+              {
+                "name": "type",
+                "label": "渠道类型",
+                "type": "mapping",
+                "map": {
+                  "EMAIL": "邮件",
+                  "WECOM": "企业微信",
+                  "FEISHU": "飞书",
+                  "WEBHOOK": "通用 Webhook"
+                }
+              },
+              {
+                "name": "enabled",
+                "label": "启用状态",
+                "type": "tpl",
+                "tpl": "${enabled ? '<span class=\"label label-success\">启用</span>' : '<span class=\"label label-default\">停用</span>'}"
+              },
+              {
+                "name": "config",
+                "label": "掩码配置",
+                "type": "tpl",
+                "tpl": "${config|json|truncate:60}",
+                "popOver": {
+                  "body": {
+                    "type": "code",
+                    "language": "json",
+                    "maxHeight": 360,
+                    "value": "${config|json}"
+                  }
+                }
+              },
+              {
+                "name": "link_template",
+                "label": "链接模板",
+                "type": "text",
+                "placeholder": "-"
+              },
+              {
+                "name": "remark",
+                "label": "备注",
+                "type": "text",
+                "placeholder": "-"
+              },
+              {
+                "name": "update_time",
+                "label": "更新时间",
+                "type": "datetime",
+                "toggled": true
+              },
+              {
+                "type": "operation",
+                "label": "操作",
+                "buttons": [
+                  {
+                    "type": "button",
+                    "label": "编辑",
+                    "icon": "fa fa-pencil",
+                    "actionType": "dialog",
+                    "dialog": {
+                      "title": "编辑通知源",
+                      "mode": "horizontal",
+                      "size": "lg",
+                      "body": {
+                        "type": "form",
+                        "initApi": "/zenvis/api/v1/system/notification/source/${id}/view",
+                        "api": "/zenvis/api/v1/system/notification/source/$id/update",
+                        "reload": "notification_source_list",
+                        "body": [
+                          {
+                            "type": "fieldSet",
+                            "title": "基础信息",
+                            "collapsable": false,
+                            "body": [
+                              {
+                                "type": "grid",
+                                "columns": [
+                                  {
+                                    "md": 6,
+                                    "body": [
+                                      {
+                                        "label": "通知源名称",
+                                        "name": "name",
+                                        "type": "input-text",
+                                        "required": true,
+                                        "clearable": true
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "md": 6,
+                                    "body": [
+                                      {
+                                        "label": "渠道类型",
+                                        "name": "type",
+                                        "type": "select",
+                                        "required": true,
+                                        "source": "/zenvis/api/v1/system/notification/source/type/list"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "label": "通知链接模板",
+                                "name": "link_template",
+                                "type": "input-text",
+                                "clearable": true,
+                                "description": "登录后调用该地址触发发送，支持 GET；{source_id} 自动替换，{title}、{content} 等替换为消息字段"
+                              },
+                              {
+                                "label": "启用",
+                                "name": "enabled",
+                                "type": "switch"
+                              },
+                              {
+                                "label": "备注",
+                                "name": "remark",
+                                "type": "textarea",
+                                "minRows": 2,
+                                "maxRows": 4,
+                                "clearable": true
+                              }
+                            ]
+                          },
+                          {
+                            "type": "fieldSet",
+                            "title": "邮件配置",
+                            "collapsable": false,
+                            "hiddenOn": "data.type != 'EMAIL'",
+                            "body": [
+                              {
+                                "type": "grid",
+                                "columns": [
+                                  {
+                                    "md": 8,
+                                    "body": [
+                                      {
+                                        "label": "SMTP 主机",
+                                        "name": "config.smtp_host",
+                                        "type": "input-text",
+                                        "clearable": true
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "md": 4,
+                                    "body": [
+                                      {
+                                        "label": "SMTP 端口",
+                                        "name": "config.smtp_port",
+                                        "type": "input-number",
+                                        "min": 1,
+                                        "max": 65535
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "grid",
+                                "columns": [
+                                  {
+                                    "md": 6,
+                                    "body": [
+                                      {
+                                        "label": "SMTP 用户名",
+                                        "name": "config.username",
+                                        "type": "input-text",
+                                        "clearable": true
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "md": 6,
+                                    "body": [
+                                      {
+                                        "label": "SMTP 密码",
+                                        "name": "config.password",
+                                        "type": "input-password",
+                                        "clearable": true,
+                                        "description": "留空或保持掩码表示沿用原密码"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "grid",
+                                "columns": [
+                                  {
+                                    "md": 6,
+                                    "body": [
+                                      {
+                                        "label": "发件人地址",
+                                        "name": "config.from_address",
+                                        "type": "input-text",
+                                        "clearable": true
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "md": 6,
+                                    "body": [
+                                      {
+                                        "label": "发件人名称",
+                                        "name": "config.from_name",
+                                        "type": "input-text",
+                                        "clearable": true
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "label": "收件人",
+                                "name": "config.to_addresses",
+                                "type": "input-array",
+                                "items": {
+                                  "type": "input-text",
+                                  "placeholder": "name@example.com"
+                                },
+                                "addable": true,
+                                "removable": true
+                              },
+                              {
+                                "label": "抄送人",
+                                "name": "config.cc_addresses",
+                                "type": "input-array",
+                                "items": {
+                                  "type": "input-text",
+                                  "placeholder": "name@example.com"
+                                },
+                                "addable": true,
+                                "removable": true
+                              },
+                              {
+                                "label": "安全模式",
+                                "name": "config.security_mode",
+                                "type": "select",
+                                "options": [
+                                  {
+                                    "label": "STARTTLS",
+                                    "value": "STARTTLS"
+                                  },
+                                  {
+                                    "label": "SSL",
+                                    "value": "SSL"
+                                  },
+                                  {
+                                    "label": "NONE",
+                                    "value": "NONE"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "fieldSet",
+                            "title": "企业微信配置",
+                            "collapsable": false,
+                            "hiddenOn": "data.type != 'WECOM'",
+                            "body": [
+                              {
+                                "label": "群机器人 Webhook",
+                                "name": "config.webhook_url",
+                                "type": "input-text",
+                                "clearable": true,
+                                "description": "保持掩码表示沿用原地址"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "fieldSet",
+                            "title": "飞书配置",
+                            "collapsable": false,
+                            "hiddenOn": "data.type != 'FEISHU'",
+                            "body": [
+                              {
+                                "label": "群机器人 Webhook",
+                                "name": "config.webhook_url",
+                                "type": "input-text",
+                                "clearable": true,
+                                "description": "保持掩码表示沿用原地址"
+                              },
+                              {
+                                "label": "飞书签名密钥",
+                                "name": "config.sign_secret",
+                                "type": "input-password",
+                                "clearable": true,
+                                "description": "留空或保持掩码表示沿用原值"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "fieldSet",
+                            "title": "通用 Webhook 配置",
+                            "collapsable": false,
+                            "hiddenOn": "data.type != 'WEBHOOK'",
+                            "body": [
+                              {
+                                "label": "Webhook 地址",
+                                "name": "config.url",
+                                "type": "input-text",
+                                "clearable": true
+                              },
+                              {
+                                "label": "Webhook Header",
+                                "name": "config.headers",
+                                "type": "input-kv"
+                              },
+                              {
+                                "label": "Webhook JSON 模板",
+                                "name": "config.body_template",
+                                "type": "editor",
+                                "language": "json",
+                                "size": "md"
+                              }
+                            ]
+                          }
+                        ],
+                        "className": "notification-source-form"
+                      }
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "发送接口",
+                    "icon": "fa fa-link",
+                    "actionType": "dialog",
+                    "dialog": {
+                      "title": "发送接口",
+                      "size": "md",
+                      "body": [
+                        {
+                          "type": "tpl",
+                          "tpl": "<div style='line-height:1.9;color:#374151'>方式一：浏览器登录后直接访问（GET 触发）</div>"
+                        },
+                        {
+                          "type": "tpl",
+                          "tpl": "<pre style='margin:8px 0 14px;padding:10px 12px;background:#f5f7fa;border-radius:4px;white-space:pre-wrap;word-break:break-all;font-family:Menlo,monospace;font-size:12px;color:#111827'>${trigger_url}</pre>"
+                        },
+                        {
+                          "type": "button",
+                          "label": "复制 GET 地址",
+                          "level": "primary",
+                          "size": "sm",
+                          "actionType": "copy",
+                          "copy": "${trigger_url}"
+                        },
+                        {
+                          "type": "tpl",
+                          "tpl": "<div style='margin-top:16px;line-height:1.9;color:#374151'>方式二：REST API Bearer Token 调用（POST）</div>"
+                        },
+                        {
+                          "type": "tpl",
+                          "tpl": "<pre style='margin:8px 0 14px;padding:10px 12px;background:#f5f7fa;border-radius:4px;white-space:pre-wrap;word-break:break-all;font-family:Menlo,monospace;font-size:12px;color:#111827'>${trigger_curl}</pre>"
+                        },
+                        {
+                          "type": "button",
+                          "label": "复制 Bearer 调用",
+                          "level": "primary",
+                          "size": "sm",
+                          "actionType": "copy",
+                          "copy": "${trigger_curl}"
+                        },
+                        {
+                          "type": "tpl",
+                          "tpl": "<div style='margin-top:12px;line-height:1.9;color:#6b7280'>Bearer Token 由部署环境变量 API_BEARER_TOKEN 提供，映射用户需拥有通知管理权限；GET 方式同样支持 Authorization: Bearer 头。</div>"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "删除",
+                    "icon": "fa fa-trash",
+                    "level": "danger",
+                    "actionType": "ajax",
+                    "confirmText": "删除通知源后历史消息仍保留，但待发送任务会标记失败。确认删除？",
+                    "api": "delete:/zenvis/api/v1/system/notification/source/${id}",
+                    "reload": "notification_source_list"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "css": {
+    ".amis-scope .notification-source-form .cxd-Form-item": {
+      "margin-bottom": "18px"
+    }
+  }
+}

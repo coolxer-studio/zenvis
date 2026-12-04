@@ -38,6 +38,9 @@ backend:
   replicas: 1
   image:
     repository: zenvis-backend
+  notification:
+    publicBaseUrl: ""
+    allowPrivateWebhookUrls: false
   resources:
     requests:
       cpu: "1"

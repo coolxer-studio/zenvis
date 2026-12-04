@@ -115,6 +115,10 @@ spec:
               value: {{ printf "http://%s-vectum:11002" (include "zenvis.fullname" .) | quote }}
             - name: ZENVIS_OPEN_CONFIG_PATH
               value: /config/open_config
+            - name: ZENVIS_PUBLIC_BASE_URL
+              value: {{ .Values.backend.notification.publicBaseUrl | quote }}
+            - name: ZENVIS_ALLOW_PRIVATE_NOTIFICATION_URLS
+              value: {{ .Values.backend.notification.allowPrivateWebhookUrls | quote }}
             - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
               value: "true"
             - name: MANAGEMENT_HEALTH_LIVENESSSTATE_ENABLED

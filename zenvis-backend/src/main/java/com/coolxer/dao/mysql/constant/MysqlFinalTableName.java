@@ -181,5 +181,14 @@ public class MysqlFinalTableName {
      */
     public static final String T_RAG_RETRIEVAL_LOG = TABLE_PREFIX + "rag_retrieval_log";
 
+    /**
+     * 通知源
+     */
+    public static final String T_SYS_NOTIFICATION_SOURCE = TABLE_PREFIX + "sys_notification_source";
+
+    /**
+     * 通知消息发送记录
+     */
+    public static final String T_SYS_NOTIFICATION_MESSAGE = TABLE_PREFIX + "sys_notification_message";
 
 }

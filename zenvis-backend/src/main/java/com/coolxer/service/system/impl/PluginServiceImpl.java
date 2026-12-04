@@ -2028,8 +2028,10 @@ public class PluginServiceImpl implements PluginService {
             addMcpConnectionWarning(warnings, disconnectedMcpCodes);
 
             writeLog(id, "10 同步插件RAG资源......");
-            compensationStack.add("删除插件RAG资源",
-                    () -> pluginRagService.cleanupManagedResources(packageName, new ArrayList<>()));
+            if (!retainData) {
+                compensationStack.add("删除插件RAG资源",
+                        () -> pluginRagService.cleanupManagedResources(packageName, new ArrayList<>()));
+            }
             pluginRagService.synchronize(packageName, ragPlan, pluginDir, warnings);
 
             writeLog(id, "11 加载插件Skill......");

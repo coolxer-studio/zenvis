@@ -411,6 +411,60 @@ class PluginServiceImplTest {
     }
 
     @Test
+    void failedReinstallWithRetainedDataSkipsRollbackDataDeletion() throws Exception {
+        String packageName = "com.acme.demo";
+        byte[] packageBytes = installPackageBytes();
+        String objectKey = "packages/" + packageName + "/demo.tar.gz";
+        Plugin plugin = exportPlugin(packageName, "1.0.0", PluginStatusType.INSTALLING, objectKey);
+        plugin.setDataRetained(true);
+        PluginServiceImpl service = uninstallService(plugin);
+        prepareInstallPackage(service, objectKey, packageBytes);
+        PluginRagService ragService = (PluginRagService) ReflectionTestUtils.getField(service, "pluginRagService");
+        PluginRagPlan ragPlan = new PluginRagPlan(packageName, List.of(), List.of());
+        when(ragService.prepare(eq(packageName), any(Path.class), any())).thenReturn(ragPlan);
+        doThrow(new IllegalStateException("rag sync failed"))
+                .when(ragService).synchronize(eq(packageName), eq(ragPlan), any(Path.class), any());
+
+        ReflectionTestUtils.invokeMethod(service, "executeInstall", 21L);
+
+        ClickhouseSchemeService clickhouseSchemeService =
+                (ClickhouseSchemeService) ReflectionTestUtils.getField(service, "clickhouseSchemeService");
+        PluginMigrationService migrationService =
+                (PluginMigrationService) ReflectionTestUtils.getField(service, "pluginMigrationService");
+        verify(clickhouseSchemeService, never()).deleteTable(anyString());
+        verify(ragService, never()).cleanupManagedResources(anyString(), any());
+        verify(migrationService, never()).cleanupMysql(anyString(), any());
+        assertThat(plugin.getStatus()).isEqualTo(PluginStatusType.INSTALL_FAILED);
+        assertThat(plugin.getOperationError()).contains("rag sync failed");
+        assertThat(plugin.getDataRetained()).isTrue();
+    }
+
+    @Test
+    void failedReinstallWithoutRetainedDataKeepsRollbackDataDeletion() throws Exception {
+        String packageName = "com.acme.demo";
+        byte[] packageBytes = installPackageBytes();
+        String objectKey = "packages/" + packageName + "/demo.tar.gz";
+        Plugin plugin = exportPlugin(packageName, "1.0.0", PluginStatusType.INSTALLING, objectKey);
+        plugin.setDataRetained(false);
+        PluginServiceImpl service = uninstallService(plugin);
+        prepareInstallPackage(service, objectKey, packageBytes);
+        PluginRagService ragService = (PluginRagService) ReflectionTestUtils.getField(service, "pluginRagService");
+        PluginRagPlan ragPlan = new PluginRagPlan(packageName, List.of(), List.of());
+        when(ragService.prepare(eq(packageName), any(Path.class), any())).thenReturn(ragPlan);
+        doThrow(new IllegalStateException("rag sync failed"))
+                .when(ragService).synchronize(eq(packageName), eq(ragPlan), any(Path.class), any());
+
+        ReflectionTestUtils.invokeMethod(service, "executeInstall", 21L);
+
+        ClickhouseSchemeService clickhouseSchemeService =
+                (ClickhouseSchemeService) ReflectionTestUtils.getField(service, "clickhouseSchemeService");
+        verify(clickhouseSchemeService).deleteTable("zenvis.demo");
+        verify(ragService).cleanupManagedResources(eq(packageName), any());
+        assertThat(plugin.getStatus()).isEqualTo(PluginStatusType.INSTALL_FAILED);
+        assertThat(plugin.getDataRetained()).isFalse();
+    }
+
+    @Test
     void deletingUninstalledPluginRemovesPackageObject() {
         PluginServiceImpl service = newService();
         String packageName = "com.acme.demo";
@@ -1408,6 +1462,33 @@ class PluginServiceImplTest {
                         }
                         """
         ));
+    }
+
+    private byte[] installPackageBytes() throws Exception {
+        return tarGz(Map.of(
+                "index.json", """
+                        {
+                          "name": "Demo",
+                          "package_name": "com.acme.demo",
+                          "version": "1.0.0",
+                          "description": "demo",
+                          "author": "tester",
+                          "icon": "data:image/png;base64,AA=="
+                        }
+                        """,
+                "01_meta/demo.json", """
+                        {"entity":[{"name":"demo","table_name":"zenvis.demo"}]}
+                        """,
+                "03_api/migrations/mysql/V1__demo.sql", "CREATE TABLE t_demo (id BIGINT);"
+        ));
+    }
+
+    private void prepareInstallPackage(PluginServiceImpl service, String objectKey, byte[] packageBytes) {
+        MinioService minioService = (MinioService) ReflectionTestUtils.getField(service, "minioService");
+        when(minioService.getObjectInfo(objectKey, "zenvis-plugins"))
+                .thenReturn(new MinioObjectInfo(packageBytes.length, "application/gzip", "etag", Instant.now()));
+        when(minioService.downloadFile(objectKey, "zenvis-plugins"))
+                .thenReturn(new ByteArrayInputStream(packageBytes));
     }
 
     private PluginServiceImpl uninstallService(Plugin plugin) {

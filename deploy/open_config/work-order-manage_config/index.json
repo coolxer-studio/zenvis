@@ -1,0 +1,238 @@
+{
+  "type": "page",
+  "title": "工单列表",
+  "remark": "超级管理员可查看全部工单；其他用户仅显示与自己相关的工单。取消仅申请人可执行，超级管理员可取消任意工单；转派仅当前办理人或工单管理员可执行",
+  "toolbar": [
+    {
+      "type": "button",
+      "label": "刷新",
+      "icon": "fa fa-refresh",
+      "actionType": "reload",
+      "target": "work_order_manage_list"
+    }
+  ],
+  "body": [
+    {
+      "name": "work_order_manage_list",
+      "type": "crud",
+      "api": "/zenvis/api/v1/work-order/list",
+      "defaultParams": { "scope": "ALL", "page": 1, "per_page": 20 },
+      "pageField": "page",
+      "perPageField": "per_page",
+      "perPage": 20,
+      "perPageAvailable": [10, 20, 50, 100],
+      "footerToolbar": ["statistics", "switch-per-page", "pagination"],
+      "filter": {
+        "title": "工单检索",
+        "body": [
+          {
+            "label": "关键词",
+            "name": "keyword",
+            "type": "input-text",
+            "clearable": true,
+            "placeholder": "工单号或标题"
+          },
+          {
+            "label": "状态",
+            "name": "status",
+            "type": "select",
+            "clearable": true,
+            "options": [
+              { "label": "草稿", "value": "DRAFT" },
+              { "label": "待审批/待处理/待复核", "value": "PENDING" },
+              { "label": "处理中", "value": "PROCESSING" },
+              { "label": "已完成", "value": "COMPLETED" },
+              { "label": "已拒绝", "value": "REJECTED" },
+              { "label": "已取消", "value": "CANCELLED" }
+            ]
+          },
+          {
+            "label": "模板",
+            "name": "templateId",
+            "type": "select",
+            "clearable": true,
+            "searchable": true,
+            "labelField": "name",
+            "valueField": "id",
+            "source": "/zenvis/api/v1/work-order/template/options"
+          },
+          {
+            "label": "优先级",
+            "name": "priority",
+            "type": "select",
+            "clearable": true,
+            "options": [
+              { "label": "紧急", "value": "CRITICAL" },
+              { "label": "高", "value": "HIGH" },
+              { "label": "中", "value": "MEDIUM" },
+              { "label": "低", "value": "LOW" }
+            ]
+          },
+          {
+            "label": "超时",
+            "name": "overdue",
+            "type": "select",
+            "clearable": true,
+            "options": [
+              { "label": "仅超时", "value": true },
+              { "label": "未超时", "value": false }
+            ]
+          },
+          {
+            "label": "创建开始",
+            "name": "startTime",
+            "type": "input-datetime",
+            "clearable": true,
+            "format": "YYYY-MM-DD HH:mm:ss"
+          },
+          {
+            "label": "创建结束",
+            "name": "endTime",
+            "type": "input-datetime",
+            "clearable": true,
+            "format": "YYYY-MM-DD HH:mm:ss"
+          }
+        ],
+        "actions": [
+          { "type": "reset", "label": "重置" },
+          { "type": "submit", "label": "查询", "level": "primary" }
+        ]
+      },
+      "columns": [
+        { "name": "code", "label": "工单号", "type": "text", "width": 150 },
+        { "name": "title", "label": "标题", "type": "text" },
+        { "name": "template_name", "label": "模板", "type": "text" },
+        { "name": "applicant_name", "label": "申请人", "type": "text" },
+        {
+          "name": "priority",
+          "label": "优先级",
+          "type": "mapping",
+          "map": {
+            "CRITICAL": "<span class='label label-danger'>紧急</span>",
+            "HIGH": "<span class='label label-warning'>高</span>",
+            "MEDIUM": "<span class='label label-info'>中</span>",
+            "LOW": "<span class='label label-default'>低</span>"
+          }
+        },
+        { "name": "status_label", "label": "状态", "type": "text" },
+        { "name": "current_node_name", "label": "当前节点", "type": "text" },
+        { "name": "due_at", "label": "截止时间", "type": "datetime" },
+        {
+          "name": "overdue",
+          "label": "超时",
+          "type": "mapping",
+          "map": {
+            "true": "<span class='label label-danger'>已超时</span>",
+            "false": "-"
+          }
+        },
+        { "name": "update_time", "label": "更新时间", "type": "datetime" },
+        {
+          "type": "operation",
+          "label": "操作",
+          "width": 320,
+          "style": { "whiteSpace": "nowrap" },
+          "buttons": [
+            {
+              "type": "button",
+              "label": "详情",
+              "icon": "fa fa-eye",
+              "onEvent": {
+                "click": {
+                  "actions": [
+                    {
+                      "actionType": "custom",
+                      "args": {
+                        "script": "var row=(typeof context!=='undefined'&&context&&context.id)?context:((typeof event!=='undefined'&&event&&event.data&&event.data.id)?event.data:((event&&event.data&&event.data.record)?event.data.record:{}));if(row&&row.id){window.parent.postMessage({type:'zenvis:navigate',to:'/service/low-code-page/work-order-detail?ticket_id='+row.id},window.location.origin);}"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "button",
+              "label": "转派",
+              "icon": "fa fa-exchange",
+              "visibleOn": "${can_transfer}",
+              "actionType": "dialog",
+              "dialog": {
+                "title": "转派工单",
+                "size": "md",
+                "actions": [
+                  { "type": "button", "label": "取消", "actionType": "cancel" },
+                  { "type": "button", "label": "提交", "actionType": "confirm", "primary": true }
+                ],
+                "data": {
+                  "action": "TRANSFER",
+                  "expected_version": "${lock_version}"
+                },
+                "body": {
+                  "type": "form",
+                  "actions": [],
+                  "api": "post:/zenvis/api/v1/work-order/${id}/action",
+                  "reload": "work_order_manage_list",
+                  "body": [
+                    { "type": "hidden", "name": "action", "value": "TRANSFER" },
+                    { "type": "hidden", "name": "expected_version", "value": "${lock_version}" },
+                    {
+                      "type": "select",
+                      "name": "transfer_user_ids",
+                      "label": "转派给",
+                      "required": true,
+                      "multiple": true,
+                      "joinValues": false,
+                      "extractValue": true,
+                      "searchable": true,
+                      "labelField": "name",
+                      "valueField": "id",
+                      "source": "/zenvis/api/v1/work-order/options/users?limit=200"
+                    },
+                    {
+                      "type": "textarea",
+                      "name": "comment",
+                      "label": "转派说明",
+                      "maxLength": 4000
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "button",
+              "label": "取消",
+              "icon": "fa fa-ban",
+              "level": "danger",
+              "visibleOn": "${can_cancel}",
+              "actionType": "dialog",
+              "dialog": {
+                "title": "取消工单",
+                "size": "md",
+                "actions": [
+                  { "type": "button", "label": "取消", "actionType": "cancel" },
+                  { "type": "button", "label": "确认取消", "actionType": "confirm", "level": "danger" }
+                ],
+                "body": {
+                  "type": "form",
+                  "actions": [],
+                  "api": "post:/zenvis/api/v1/work-order/${id}/cancel",
+                  "reload": "work_order_manage_list",
+                  "body": [
+                    { "type": "hidden", "name": "expected_version", "value": "${lock_version}" },
+                    {
+                      "type": "textarea",
+                      "name": "comment",
+                      "label": "取消原因",
+                      "required": true,
+                      "maxLength": 4000
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

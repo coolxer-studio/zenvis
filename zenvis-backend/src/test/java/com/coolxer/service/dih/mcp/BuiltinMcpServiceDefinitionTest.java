@@ -16,18 +16,19 @@ class BuiltinMcpServiceDefinitionTest {
                 .extracting(BuiltinMcpServiceDefinition::code)
                 .containsExactly(
                         "retrieval", "config", "push-task",
-                        "visualization", "data-app", "dashboard", "analysis-task");
+                        "visualization", "data-app", "dashboard", "analysis-task",
+                        "work-order");
         assertThat(BuiltinMcpServiceDefinition.orderedValues())
                 .extracting(service -> service.toolNames().size())
-                .containsExactly(22, 10, 11, 21, 5, 4, 16);
+                .containsExactly(22, 10, 11, 21, 5, 4, 16, 4);
 
         List<String> tools = BuiltinMcpServiceDefinition.orderedValues().stream()
                 .flatMap(service -> service.toolNames().stream())
                 .toList();
         Set<String> unique = new LinkedHashSet<>(tools);
 
-        assertThat(tools).hasSize(89);
-        assertThat(unique).hasSize(89);
+        assertThat(tools).hasSize(93);
+        assertThat(unique).hasSize(93);
         assertThat(BuiltinMcpServiceDefinition.allToolNames()).containsExactlyInAnyOrderElementsOf(unique);
     }
 

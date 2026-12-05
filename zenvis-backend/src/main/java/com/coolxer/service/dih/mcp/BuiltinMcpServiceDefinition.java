@@ -149,6 +149,17 @@ public enum BuiltinMcpServiceDefinition {
                     "analysis_task_schedule_delete",
                     "analysis_task_schedule_list",
                     "analysis_task_schedule_view"
+            )),
+
+    WORK_ORDER(
+            "work-order",
+            "工单管理",
+            "提供工单创建、查询和 BTW 兼容提交工具；共享 Token 不携带登录身份，必须显式传入用户 ID",
+            List.of(
+                    "work_order_create",
+                    "work_order_get",
+                    "work_order_list",
+                    "ticket_submit"
             ));
 
     public static final String BASE_PATH = "/mcp";

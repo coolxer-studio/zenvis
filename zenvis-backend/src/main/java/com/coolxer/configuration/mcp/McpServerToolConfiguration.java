@@ -11,6 +11,7 @@ import com.coolxer.controller.system.AnalysisTaskScheduleMcpTool;
 import com.coolxer.controller.system.DashboardMcpTool;
 import com.coolxer.controller.system.MenuMcpTool;
 import com.coolxer.controller.system.PushTaskMcpTool;
+import com.coolxer.controller.system.WorkOrderMcpTool;
 import com.coolxer.service.dih.mcp.McpApprovalService;
 import com.coolxer.service.dih.mcp.McpApprovalToolCallbackProvider;
 import com.coolxer.service.dih.mcp.BuiltinMcpServiceDefinition;
@@ -47,6 +48,7 @@ public class McpServerToolConfiguration {
                                                                     DashboardMcpTool dashboardMcpTool,
                                                                     DataAppMcpTool dataAppMcpTool,
                                                                     com.coolxer.controller.dih.DashboardMcpTool visualizationDashboardMcpTool,
+                                                                    WorkOrderMcpTool workOrderMcpTool,
                                                                     McpApprovalService approvalService,
                                                                     McpToolPolicyService policyService) {
         log.info("=== Creating MethodToolCallbackProvider for MCP tools ===");
@@ -61,13 +63,14 @@ public class McpServerToolConfiguration {
         logToolMethods(DashboardMcpTool.class);
         logToolMethods(DataAppMcpTool.class);
         logToolMethods(com.coolxer.controller.dih.DashboardMcpTool.class);
+        logToolMethods(WorkOrderMcpTool.class);
 
         // 创建 MethodToolCallbackProvider
         MethodToolCallbackProvider provider = MethodToolCallbackProvider.builder()
                 .toolObjects(retrievalMcpTool, analysisTaskMcpTool, analysisTaskScheduleMcpTool,
                         pushTaskMcpTool, configMcpTool,
                         configValidationMcpTool, menuMcpTool, dashboardMcpTool, dataAppMcpTool,
-                        visualizationDashboardMcpTool)
+                        visualizationDashboardMcpTool, workOrderMcpTool)
                 .build();
 
         Map<String, McpToolDescriptor> descriptors = new LinkedHashMap<>();
@@ -81,6 +84,7 @@ public class McpServerToolConfiguration {
         addToolDescriptors(descriptors, DashboardMcpTool.class);
         addToolDescriptors(descriptors, DataAppMcpTool.class);
         addToolDescriptors(descriptors, com.coolxer.controller.dih.DashboardMcpTool.class);
+        addToolDescriptors(descriptors, WorkOrderMcpTool.class);
         policyService.deleteStaleLocalPolicies(descriptors.keySet());
 
         log.info("=== MethodToolCallbackProvider created successfully ===");

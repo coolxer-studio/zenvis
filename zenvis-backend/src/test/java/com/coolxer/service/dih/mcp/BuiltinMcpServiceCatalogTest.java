@@ -80,7 +80,8 @@ class BuiltinMcpServiceCatalogTest {
                         org.assertj.core.groups.Tuple.tuple("visualization", 21),
                         org.assertj.core.groups.Tuple.tuple("data-app", 5),
                         org.assertj.core.groups.Tuple.tuple("dashboard", 4),
-                        org.assertj.core.groups.Tuple.tuple("analysis-task", 16));
+                        org.assertj.core.groups.Tuple.tuple("analysis-task", 16),
+                        org.assertj.core.groups.Tuple.tuple("work-order", 4));
         assertThat(catalog.listTools("retrieval"))
                 .hasSize(22)
                 .allSatisfy(tool -> {

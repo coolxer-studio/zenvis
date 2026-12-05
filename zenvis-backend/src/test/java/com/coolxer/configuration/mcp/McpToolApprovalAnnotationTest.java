@@ -8,6 +8,7 @@ import com.coolxer.controller.system.AnalysisTaskMcpTool;
 import com.coolxer.controller.system.DashboardMcpTool;
 import com.coolxer.controller.system.MenuMcpTool;
 import com.coolxer.controller.system.PushTaskMcpTool;
+import com.coolxer.controller.system.WorkOrderMcpTool;
 import com.coolxer.service.dih.mcp.McpToolApproval;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.tool.annotation.Tool;
@@ -34,7 +35,8 @@ class McpToolApprovalAnnotationTest {
             ConfigValidationMcpTool.class,
             MenuMcpTool.class,
             DashboardMcpTool.class,
-            DataAppMcpTool.class
+            DataAppMcpTool.class,
+            WorkOrderMcpTool.class
     );
 
     @Test
@@ -44,7 +46,7 @@ class McpToolApprovalAnnotationTest {
                 .filter(method -> method.isAnnotationPresent(Tool.class))
                 .toList();
 
-        assertThat(methods).hasSize(79);
+        assertThat(methods).hasSize(83);
         assertThat(methods).allSatisfy(method -> {
             McpToolApproval approval = method.getAnnotation(McpToolApproval.class);
             assertThat(approval)

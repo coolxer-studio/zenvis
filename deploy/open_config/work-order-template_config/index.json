@@ -1,0 +1,340 @@
+{
+  "type": "page",
+  "title": "工单模板与流程",
+  "remark": "维护工单模板、AMIS 业务表单、顺序审批/处理/复核节点、通知事件和可见用户",
+  "toolbar": [
+    {
+      "type": "button",
+      "label": "刷新",
+      "icon": "fa fa-refresh",
+      "actionType": "reload",
+      "target": "work_order_template_list"
+    },
+    {
+      "type": "button",
+      "label": "新增模板",
+      "icon": "fa fa-plus",
+      "level": "primary",
+      "actionType": "dialog",
+      "dialog": {
+        "title": "新增工单模板",
+        "size": "lg",
+        "actions": [
+          { "type": "button", "label": "取消", "actionType": "cancel" },
+          { "type": "button", "label": "提交", "actionType": "confirm", "primary": true }
+        ],
+        "body": {
+          "type": "form",
+          "actions": [],
+          "mode": "horizontal",
+          "api": "post:/zenvis/api/v1/work-order/template/add",
+          "reload": "work_order_template_list",
+          "body": [
+            {
+              "type": "input-text",
+              "name": "code",
+              "label": "模板编码",
+              "required": true,
+              "placeholder": "小写字母开头，例如 change-request",
+              "description": "创建后不可修改，仅支持小写字母、数字、下划线和短横线"
+            },
+            { "type": "input-text", "name": "name", "label": "模板名称", "required": true },
+            { "type": "input-text", "name": "category", "label": "分类" },
+            {
+              "type": "textarea",
+              "name": "description",
+              "label": "说明",
+              "maxLength": 1000
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "body": [
+    {
+      "name": "work_order_template_list",
+      "type": "crud",
+      "api": "/zenvis/api/v1/work-order/template/list",
+      "defaultParams": { "page": 1, "per_page": 20 },
+      "pageField": "page",
+      "perPageField": "per_page",
+      "perPage": 20,
+      "perPageAvailable": [10, 20, 50, 100],
+      "footerToolbar": ["statistics", "switch-per-page", "pagination"],
+      "filter": {
+        "title": "模板检索",
+        "body": [
+          { "label": "关键词", "name": "keyword", "type": "input-text", "clearable": true },
+          {
+            "label": "状态",
+            "name": "status",
+            "type": "select",
+            "clearable": true,
+            "options": [
+              { "label": "启用", "value": "ENABLED" },
+              { "label": "停用", "value": "DISABLED" }
+            ]
+          }
+        ],
+        "actions": [
+          { "type": "reset", "label": "重置" },
+          { "type": "submit", "label": "查询", "level": "primary" }
+        ]
+      },
+      "columns": [
+        { "name": "code", "label": "模板编码", "type": "text", "width": 160 },
+        { "name": "name", "label": "模板名称", "type": "text" },
+        { "name": "category", "label": "分类", "type": "text" },
+        {
+          "name": "status",
+          "label": "状态",
+          "type": "mapping",
+          "map": {
+            "ENABLED": "<span class='label label-success'>启用</span>",
+            "DISABLED": "<span class='label label-default'>停用</span>"
+          }
+        },
+        {
+          "name": "compat_source",
+          "label": "兼容来源",
+          "type": "mapping",
+          "map": {
+            "ONESOC": "OneSOC",
+            "BTW": "BTW"
+          },
+          "placeholder": "-"
+        },
+        { "name": "published_version.version", "label": "已发布版本", "type": "text", "placeholder": "-" },
+        { "name": "draft_version.version", "label": "草稿版本", "type": "text", "placeholder": "-" },
+        { "name": "ticket_count", "label": "工单数", "type": "text" },
+        { "name": "update_time", "label": "更新时间", "type": "datetime" },
+        {
+          "type": "operation",
+          "label": "操作",
+          "width": 300,
+          "buttons": [
+            {
+              "type": "button",
+              "label": "编辑草稿",
+              "icon": "fa fa-pencil",
+              "actionType": "dialog",
+              "dialog": {
+                "title": "编辑工单模板",
+                "size": "xl",
+                "actions": [
+                  { "type": "button", "label": "取消", "actionType": "cancel" },
+                  { "type": "button", "label": "提交", "actionType": "confirm", "primary": true }
+                ],
+                "body": {
+                  "type": "service",
+                  "api": "/zenvis/api/v1/work-order/template/${id}/view",
+                  "body": {
+                    "type": "form",
+                    "actions": [],
+                    "mode": "horizontal",
+                    "api": {
+                      "method": "post",
+                      "url": "/zenvis/api/v1/work-order/template/${id}/update-draft",
+                      "requestAdaptor": "var d=api.data||{};if(typeof d.workflow_nodes==='string'){try{d.workflow_nodes=JSON.parse(d.workflow_nodes||'[]');}catch(e){throw new Error('流程节点不是有效 JSON：'+e.message);}}if(typeof d.notification_events==='string'){try{d.notification_events=JSON.parse(d.notification_events||'[]');}catch(e){throw new Error('通知配置不是有效 JSON：'+e.message);}}return api;"
+                    },
+                    "reload": "work_order_template_list",
+                    "data": {
+                      "name": "${draft_version ? draft_version.name : published_version.name}",
+                      "category": "${draft_version ? draft_version.category : published_version.category}",
+                      "description": "${draft_version ? draft_version.description : published_version.description}",
+                      "priority_options": "${draft_version ? draft_version.priority_options : published_version.priority_options}",
+                      "default_priority": "${draft_version ? draft_version.default_priority : published_version.default_priority}",
+                      "sla_hours": "${draft_version ? draft_version.sla_hours : published_version.sla_hours}",
+                      "form_schema": "${draft_version ? draft_version.form_schema : published_version.form_schema}",
+                      "workflow_nodes": "${draft_version ? draft_version.workflow_nodes_text : published_version.workflow_nodes_text}",
+                      "notification_events": "${draft_version ? draft_version.notification_events_text : published_version.notification_events_text}",
+                      "visible_user_ids": "${draft_version ? draft_version.visible_user_ids : published_version.visible_user_ids}",
+                      "default_observer_user_ids": "${draft_version ? draft_version.default_observer_user_ids : published_version.default_observer_user_ids}",
+                      "compat_source": "${draft_version ? draft_version.compat_source : published_version.compat_source}"
+                    },
+                    "body": [
+                      {
+                        "type": "tabs",
+                        "tabs": [
+                          {
+                            "title": "基础信息",
+                            "body": [
+                              { "type": "input-text", "name": "name", "label": "模板名称", "required": true },
+                              { "type": "input-text", "name": "category", "label": "分类" },
+                              { "type": "textarea", "name": "description", "label": "说明", "maxLength": 1000 },
+                              {
+                                "type": "select",
+                                "name": "priority_options",
+                                "label": "优先级选项",
+                                "multiple": true,
+                                "joinValues": false,
+                                "extractValue": true,
+                                "required": true,
+                                "options": [
+                                  { "label": "紧急", "value": "CRITICAL" },
+                                  { "label": "高", "value": "HIGH" },
+                                  { "label": "中", "value": "MEDIUM" },
+                                  { "label": "低", "value": "LOW" }
+                                ]
+                              },
+                              {
+                                "type": "select",
+                                "name": "default_priority",
+                                "label": "默认优先级",
+                                "required": true,
+                                "options": [
+                                  { "label": "紧急", "value": "CRITICAL" },
+                                  { "label": "高", "value": "HIGH" },
+                                  { "label": "中", "value": "MEDIUM" },
+                                  { "label": "低", "value": "LOW" }
+                                ]
+                              },
+                              {
+                                "type": "input-number",
+                                "name": "sla_hours",
+                                "label": "SLA 小时数",
+                                "min": 0,
+                                "max": 8760,
+                                "description": "0 表示不自动计算截止时间"
+                              },
+                              {
+                                "type": "select",
+                                "name": "compat_source",
+                                "label": "兼容来源",
+                                "clearable": true,
+                                "options": [
+                                  { "label": "OneSOC", "value": "ONESOC" },
+                                  { "label": "BTW", "value": "BTW" }
+                                ],
+                                "description": "同一兼容来源仅允许一个启用模板"
+                              }
+                            ]
+                          },
+                          {
+                            "title": "业务表单",
+                            "body": [
+                              {
+                                "type": "editor",
+                                "name": "form_schema",
+                                "label": "AMIS 业务字段 Schema",
+                                "language": "json",
+                                "size": "lg",
+                                "required": true,
+                                "description": "保存业务字段 body 数组；标题、优先级、截止时间、观察人和运行时办理人由平台自动注入，禁止 iframe/html/script/custom/api/onEvent"
+                              }
+                            ]
+                          },
+                          {
+                            "title": "审批流程",
+                            "body": [
+                              {
+                                "type": "editor",
+                                "name": "workflow_nodes",
+                                "label": "顺序流程节点",
+                                "language": "json",
+                                "size": "lg",
+                                "required": true,
+                                "description": "按数组顺序执行。节点字段：nodeKey、nodeName、nodeType(APPROVAL/PROCESS/REVIEW)、assigneeType(FIXED/RUNTIME)、fixedUserIds、returnTarget(SELF/PREVIOUS)、allowReject、requireComment、resultSchema。同一节点多人按或签处理。"
+                              }
+                            ]
+                          },
+                          {
+                            "title": "通知事件",
+                            "body": [
+                              {
+                                "type": "editor",
+                                "name": "notification_events",
+                                "label": "通知事件配置",
+                                "language": "json",
+                                "size": "lg",
+                                "description": "事件：SUBMITTED/TASK_ASSIGNED/APPROVED/RETURNED/REJECTED/COMPLETED/CANCELLED。字段：eventType、enabled、sourceId、titleTemplate、contentTemplate、linkTemplate。通知源选项见 /api/v1/work-order/template/notification-source-options。"
+                              }
+                            ]
+                          },
+                          {
+                            "title": "可见性与观察人",
+                            "body": [
+                              {
+                                "type": "select",
+                                "name": "visible_user_ids",
+                                "label": "可见用户",
+                                "multiple": true,
+                                "joinValues": false,
+                                "extractValue": true,
+                                "searchable": true,
+                                "labelField": "name",
+                                "valueField": "id",
+                                "source": "/zenvis/api/v1/work-order/options/users?limit=200",
+                                "description": "控制模板可见性和申请资格；为空表示所有登录用户可用"
+                              },
+                              {
+                                "type": "select",
+                                "name": "default_observer_user_ids",
+                                "label": "默认观察人",
+                                "multiple": true,
+                                "joinValues": false,
+                                "extractValue": true,
+                                "searchable": true,
+                                "labelField": "name",
+                                "valueField": "id",
+                                "source": "/zenvis/api/v1/work-order/options/users?limit=200"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "type": "button",
+              "label": "发布",
+              "icon": "fa fa-upload",
+              "level": "primary",
+              "visibleOn": "${draft_version}",
+              "actionType": "ajax",
+              "api": "post:/zenvis/api/v1/work-order/template/${id}/publish",
+              "confirmText": "发布后当前草稿将不可原地修改，新版本只影响新工单。确认发布？",
+              "reload": "work_order_template_list"
+            },
+            {
+              "type": "button",
+              "label": "停用",
+              "icon": "fa fa-pause",
+              "level": "warning",
+              "visibleOn": "${status === 'ENABLED'}",
+              "actionType": "ajax",
+              "api": "post:/zenvis/api/v1/work-order/template/${id}/disable",
+              "confirmText": "停用后该模板不可再申请新工单，已存在工单不受影响。确认停用？",
+              "reload": "work_order_template_list"
+            },
+            {
+              "type": "button",
+              "label": "启用",
+              "icon": "fa fa-play",
+              "level": "success",
+              "visibleOn": "${status === 'DISABLED'}",
+              "actionType": "ajax",
+              "api": "post:/zenvis/api/v1/work-order/template/${id}/enable",
+              "reload": "work_order_template_list"
+            },
+            {
+              "type": "button",
+              "label": "删除",
+              "icon": "fa fa-trash",
+              "level": "danger",
+              "visibleOn": "${!published_version}",
+              "actionType": "ajax",
+              "api": "delete:/zenvis/api/v1/work-order/template/${id}",
+              "confirmText": "仅未发布且无工单记录的模板可以删除。确认删除？",
+              "reload": "work_order_template_list"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

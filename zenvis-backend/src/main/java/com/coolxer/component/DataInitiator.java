@@ -3,6 +3,7 @@ package com.coolxer.component;
 import com.coolxer.commons.constant.SystemBuiltInConstants;
 import com.coolxer.commons.constant.DihAccessConstants;
 import com.coolxer.commons.constant.NotificationConstants;
+import com.coolxer.commons.constant.WorkOrderConstants;
 import com.coolxer.commons.enums.DashboardType;
 import com.coolxer.commons.enums.MenuLevel;
 import com.coolxer.commons.enums.MenuType;
@@ -10,6 +11,7 @@ import com.coolxer.dao.mysql.entity.*;
 import com.coolxer.dao.mysql.repository.*;
 import com.coolxer.service.system.PushTaskService;
 import com.coolxer.service.system.SystemInfoService;
+import com.coolxer.service.workorder.WorkOrderTemplateInitializer;
 import com.coolxer.utils.BCrypt;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -57,6 +59,9 @@ public class DataInitiator {
     private SystemInfoRepository systemInfoRepository;
 
     @Autowired
+    private WorkOrderTemplateInitializer workOrderTemplateInitializer;
+
+    @Autowired
     private ResourceLoader resourceLoader;
 
     @Value("${app.bootstrap.super-admin-password:}")
@@ -88,6 +93,12 @@ public class DataInitiator {
 
         // 补充通知管理菜单并继承系统管理权限
         ensureNotificationMenu();
+
+        // 补充工单管理菜单，工作台默认授予存量角色
+        ensureWorkOrderMenus();
+
+        // 初始化工单通用流程模板
+        ensureWorkOrderTemplates();
 
         // DIH 功能权限：首次创建时为存量角色补授
         ensureDihAccessPermission();
@@ -379,6 +390,108 @@ public class DataInitiator {
                 .toList();
         rolePermissionRepository.saveAll(permissions);
         log.info("已创建 DIH 智能体访问功能权限，并为 {} 个存量角色补授", permissions.size());
+    }
+
+    /**
+     * 幂等初始化工单管理菜单。工作台在首次创建时授予存量角色，
+     * 工单列表和模板管理仅由超级管理员默认可见，后续通过角色管理分配。
+     */
+    private void ensureWorkOrderMenus() {
+        List<Menu> menus = menuRepository.findAll();
+        Menu parent = menus.stream()
+                .filter(menu -> Integer.valueOf(0).equals(menu.getParentId()))
+                .filter(menu -> MenuType.BUILT_APP == menu.getType())
+                .filter(menu -> WorkOrderConstants.MENU_PARENT_ROUTE.equals(menu.getRoute()))
+                .findFirst()
+                .orElse(null);
+        if (parent == null) {
+            parent = menuRepository.save(new Menu()
+                    .setName(WorkOrderConstants.MENU_PARENT_NAME)
+                    .setType(MenuType.BUILT_APP)
+                    .setRoute(WorkOrderConstants.MENU_PARENT_ROUTE)
+                    .setIsEditable(false)
+                    .setParentId(0)
+                    .setOrderNumber(7)
+                    .setLevel(MenuLevel.LEVEL_1)
+                    .setSource("default"));
+            log.info("已新增内置工单管理菜单");
+        }
+
+        Integer parentId = parent.getId();
+        boolean workbenchCreated = menus.stream().noneMatch(item ->
+                parentId.equals(item.getParentId())
+                        && MenuType.LOW_CODE_PAGE == item.getType()
+                        && WorkOrderConstants.MENU_WORKBENCH_PARAMS.equals(item.getParams()));
+        Menu workbench = ensureWorkOrderChild(parentId, menus,
+                WorkOrderConstants.MENU_WORKBENCH_NAME,
+                WorkOrderConstants.MENU_WORKBENCH_PARAMS, 1);
+        ensureWorkOrderChild(parentId, menus,
+                WorkOrderConstants.MENU_MANAGE_NAME,
+                WorkOrderConstants.MENU_MANAGE_PARAMS, 2);
+        ensureWorkOrderChild(parentId, menus,
+                WorkOrderConstants.MENU_TEMPLATE_NAME,
+                WorkOrderConstants.MENU_TEMPLATE_PARAMS, 3);
+
+        if (!workbenchCreated || workbench == null) {
+            return;
+        }
+        List<RolePermission> permissions = roleRepository.findAll().stream()
+                .filter(role -> role.getId() != null)
+                .map(role -> new RolePermission(role.getId(), workbench.getId()))
+                .toList();
+        if (!permissions.isEmpty()) {
+            rolePermissionRepository.saveAll(permissions);
+            log.info("已为 {} 个存量角色授予工单工作台权限", permissions.size());
+        }
+    }
+
+    private Menu ensureWorkOrderChild(Integer parentId,
+                                      List<Menu> menus,
+                                      String name,
+                                      String params,
+                                      int orderNumber) {
+        Menu menu = menus.stream()
+                .filter(item -> parentId.equals(item.getParentId()))
+                .filter(item -> MenuType.LOW_CODE_PAGE == item.getType())
+                .filter(item -> params.equals(item.getParams()))
+                .findFirst()
+                .orElse(null);
+        if (menu == null) {
+            menu = menuRepository.save(new Menu()
+                    .setName(name)
+                    .setType(MenuType.LOW_CODE_PAGE)
+                    .setRoute(MenuType.LOW_CODE_PAGE.getRoute())
+                    .setParams(params)
+                    .setIsEditable(false)
+                    .setParentId(parentId)
+                    .setOrderNumber(orderNumber)
+                    .setLevel(MenuLevel.LEVEL_2)
+                    .setSource("default"));
+            log.info("已新增内置工单菜单: {}", params);
+            return menu;
+        }
+        boolean changed = false;
+        if (!name.equals(menu.getName())) {
+            menu.setName(name);
+            changed = true;
+        }
+        if (!Integer.valueOf(orderNumber).equals(menu.getOrderNumber())) {
+            menu.setOrderNumber(orderNumber);
+            changed = true;
+        }
+        if (Boolean.TRUE.equals(menu.getIsEditable())) {
+            menu.setIsEditable(false);
+            changed = true;
+        }
+        return changed ? menuRepository.save(menu) : menu;
+    }
+
+    private void ensureWorkOrderTemplates() {
+        try {
+            workOrderTemplateInitializer.ensureDefaults();
+        } catch (RuntimeException e) {
+            log.warn("初始化通用工单模板失败，将在下次启动时重试", e);
+        }
     }
 
     /**

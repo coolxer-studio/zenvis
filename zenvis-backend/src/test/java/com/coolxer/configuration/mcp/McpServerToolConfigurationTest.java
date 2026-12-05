@@ -8,6 +8,7 @@ import com.coolxer.controller.system.AnalysisTaskMcpTool;
 import com.coolxer.controller.system.AnalysisTaskScheduleMcpTool;
 import com.coolxer.controller.system.MenuMcpTool;
 import com.coolxer.controller.system.PushTaskMcpTool;
+import com.coolxer.controller.system.WorkOrderMcpTool;
 import com.coolxer.commons.enums.McpApprovalPolicy;
 import com.coolxer.service.dih.mcp.McpApprovalService;
 import com.coolxer.service.dih.mcp.McpApprovalToolCallbackProvider;
@@ -47,6 +48,7 @@ class McpServerToolConfigurationTest {
                         new com.coolxer.controller.system.DashboardMcpTool(null),
                         new DataAppMcpTool(null, null, null, null, null, null),
                         dashboardProxy,
+                        new WorkOrderMcpTool(null, null, null, null),
                         mock(McpApprovalService.class),
                         mock(McpToolPolicyService.class));
 

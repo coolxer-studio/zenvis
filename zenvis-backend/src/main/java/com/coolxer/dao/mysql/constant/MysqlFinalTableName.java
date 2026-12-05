@@ -67,6 +67,46 @@ public class MysqlFinalTableName {
     public static final String T_SYS_USER_ROLE = TABLE_PREFIX + "sys_user_role";
 
     /**
+     * 工单模板表
+     */
+    public static final String T_WORK_ORDER_TEMPLATE = TABLE_PREFIX + "work_order_template";
+
+    /**
+     * 工单模板版本表
+     */
+    public static final String T_WORK_ORDER_TEMPLATE_VERSION = TABLE_PREFIX + "work_order_template_version";
+
+    /**
+     * 工单实例表
+     */
+    public static final String T_WORK_ORDER = TABLE_PREFIX + "work_order";
+
+    /**
+     * 工单流程任务表
+     */
+    public static final String T_WORK_ORDER_TASK = TABLE_PREFIX + "work_order_task";
+
+    /**
+     * 工单参与人表
+     */
+    public static final String T_WORK_ORDER_PARTICIPANT = TABLE_PREFIX + "work_order_participant";
+
+    /**
+     * 工单动作时间线表
+     */
+    public static final String T_WORK_ORDER_ACTION = TABLE_PREFIX + "work_order_action";
+
+    /**
+     * 工单附件表
+     */
+    public static final String T_WORK_ORDER_ATTACHMENT = TABLE_PREFIX + "work_order_attachment";
+
+    /**
+     * 工单幂等记录表
+     */
+    public static final String T_WORK_ORDER_IDEMPOTENCY = TABLE_PREFIX + "work_order_idempotency";
+
+    /**
      * AI会话
      */
     public static final String T_AI_CHAT_SESSION = TABLE_PREFIX + "ai_chat_session";

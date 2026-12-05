@@ -1,0 +1,697 @@
+{
+  "type": "page",
+  "title": "工单详情",
+  "remark": "左侧查看工单信息与业务表单，右侧按审批流程图查看任务、意见、转派和附件，并按当前用户权限办理工单",
+  "toolbar": [
+    {
+      "type": "button",
+      "label": "刷新",
+      "icon": "fa fa-refresh",
+      "actionType": "reload",
+      "target": "work_order_detail"
+    }
+  ],
+  "body": [
+    {
+      "type": "service",
+      "name": "work_order_detail",
+      "api": "/zenvis/api/v1/work-order/${ticket_id}/view",
+      "body": [
+        {
+          "type": "grid",
+          "gutter": 16,
+          "columns": [
+            {
+              "md": 7,
+              "body": [
+                {
+                  "type": "panel",
+                  "title": "工单信息",
+                  "body": [
+                    {
+                      "type": "property",
+                      "column": 2,
+                      "items": [
+                        { "label": "工单号", "content": "${ticket.code|default:'-'}" },
+                        { "label": "标题", "content": "${ticket.title|default:'-'}" },
+                        { "label": "模板", "content": "${ticket.template_name|default:'-'}" },
+                        { "label": "申请人", "content": "${ticket.applicant_name|default:'-'}" },
+                        {
+                          "label": "优先级",
+                          "content": "${ticket.priority === 'CRITICAL' ? '紧急' : (ticket.priority === 'HIGH' ? '高' : (ticket.priority === 'LOW' ? '低' : '中'))}"
+                        },
+                        { "label": "状态", "content": "${ticket.status_label|default:'-'}" },
+                        { "label": "当前节点", "content": "${ticket.current_node_name|default:'-'}" },
+                        { "label": "截止时间", "content": "${ticket.due_at|default:'-'}" },
+                        {
+                          "label": "SLA",
+                          "content": "${ticket.overdue ? '<span class=\"label label-danger\">已超时</span>' : '正常'}"
+                        },
+                        { "label": "来源", "content": "${ticket.source|default:'-'}" },
+                        { "label": "创建时间", "content": "${ticket.create_time|default:'-'}" },
+                        { "label": "更新时间", "content": "${ticket.update_time|default:'-'}" }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "panel",
+                  "title": "提交信息",
+                  "visibleOn": "${submission}",
+                  "body": [
+                    {
+                      "type": "property",
+                      "column": 2,
+                      "items": [
+                        {
+                          "label": "提交人",
+                          "content": "${ticket.applicant_name|default:'-'}"
+                        },
+                        {
+                          "label": "提交时间",
+                          "content": "${submission.submitted_at|default:'-'}"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "plain",
+                      "visibleOn": "${submission.comment}",
+                      "text": "提交说明：${submission.comment}",
+                      "style": {
+                        "display": "block",
+                        "marginTop": "8px",
+                        "padding": "8px 10px",
+                        "borderRadius": "6px",
+                        "background": "#f8fafc",
+                        "color": "#334155",
+                        "fontSize": "13px",
+                        "whiteSpace": "pre-wrap",
+                        "wordBreak": "break-word"
+                      }
+                    },
+                    {
+                      "type": "each",
+                      "source": "${submission.attachments}",
+                      "visibleOn": "${submission.attachments && submission.attachments.length > 0}",
+                      "items": {
+                        "type": "flex",
+                        "alignItems": "center",
+                        "style": {
+                          "gap": "8px",
+                          "marginTop": "8px",
+                          "paddingTop": "8px",
+                          "borderTop": "1px dashed #e2e8f0"
+                        },
+                        "items": [
+                          {
+                            "type": "plain",
+                            "text": "附件：${file_name}",
+                            "style": {
+                              "flex": "1",
+                              "minWidth": "0",
+                              "fontSize": "12px",
+                              "color": "#2563eb",
+                              "wordBreak": "break-all"
+                            }
+                          },
+                          {
+                            "type": "button",
+                            "label": "下载",
+                            "size": "sm",
+                            "level": "link",
+                            "actionType": "url",
+                            "url": "${download_url}"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "panel",
+                  "title": "办理操作",
+                  "body": [
+                    {
+                      "type": "flex",
+                      "justify": "flex-start",
+                      "alignItems": "center",
+                      "style": {
+                        "flexWrap": "wrap",
+                        "gap": "8px"
+                      },
+                      "items": [
+                        {
+                          "type": "button",
+                          "label": "开始处理",
+                          "level": "primary",
+                          "visibleOn": "${can_start}",
+                          "actionType": "dialog",
+                          "dialog": {
+                            "title": "开始处理",
+                            "size": "lg",
+                            "actions": [
+                              { "type": "button", "label": "取消", "actionType": "cancel" },
+                              { "type": "button", "label": "提交", "actionType": "confirm", "primary": true }
+                            ],
+                            "body": {
+                              "type": "service",
+                              "schemaApi": {
+                                "method": "get",
+                                "url": "/zenvis/api/v1/work-order/${ticket_id}/action-form-schema?action=START"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "label": "通过",
+                          "level": "success",
+                          "visibleOn": "${can_approve}",
+                          "actionType": "dialog",
+                          "dialog": {
+                            "title": "审批通过",
+                            "size": "lg",
+                            "actions": [
+                              { "type": "button", "label": "取消", "actionType": "cancel" },
+                              { "type": "button", "label": "提交", "actionType": "confirm", "primary": true }
+                            ],
+                            "body": {
+                              "type": "service",
+                              "schemaApi": {
+                                "method": "get",
+                                "url": "/zenvis/api/v1/work-order/${ticket_id}/action-form-schema?action=APPROVE"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "label": "完成",
+                          "level": "success",
+                          "visibleOn": "${can_complete}",
+                          "actionType": "dialog",
+                          "dialog": {
+                            "title": "完成处理",
+                            "size": "lg",
+                            "actions": [
+                              { "type": "button", "label": "取消", "actionType": "cancel" },
+                              { "type": "button", "label": "提交", "actionType": "confirm", "primary": true }
+                            ],
+                            "body": {
+                              "type": "service",
+                              "schemaApi": {
+                                "method": "get",
+                                "url": "/zenvis/api/v1/work-order/${ticket_id}/action-form-schema?action=COMPLETE"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "label": "退回",
+                          "level": "warning",
+                          "visibleOn": "${can_return}",
+                          "actionType": "dialog",
+                          "dialog": {
+                            "title": "退回工单",
+                            "size": "lg",
+                            "actions": [
+                              { "type": "button", "label": "取消", "actionType": "cancel" },
+                              { "type": "button", "label": "提交", "actionType": "confirm", "primary": true }
+                            ],
+                            "body": {
+                              "type": "service",
+                              "schemaApi": {
+                                "method": "get",
+                                "url": "/zenvis/api/v1/work-order/${ticket_id}/action-form-schema?action=RETURN"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "label": "拒绝",
+                          "level": "danger",
+                          "visibleOn": "${can_reject}",
+                          "actionType": "dialog",
+                          "dialog": {
+                            "title": "拒绝工单",
+                            "size": "lg",
+                            "actions": [
+                              { "type": "button", "label": "取消", "actionType": "cancel" },
+                              { "type": "button", "label": "提交", "actionType": "confirm", "primary": true }
+                            ],
+                            "body": {
+                              "type": "service",
+                              "schemaApi": {
+                                "method": "get",
+                                "url": "/zenvis/api/v1/work-order/${ticket_id}/action-form-schema?action=REJECT"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "label": "转派",
+                          "icon": "fa fa-exchange",
+                          "visibleOn": "${can_transfer}",
+                          "actionType": "dialog",
+                          "dialog": {
+                            "title": "转派工单",
+                            "size": "md",
+                            "actions": [
+                              { "type": "button", "label": "取消", "actionType": "cancel" },
+                              { "type": "button", "label": "提交", "actionType": "confirm", "primary": true }
+                            ],
+                            "body": {
+                              "type": "form",
+                              "actions": [],
+                              "api": "post:/zenvis/api/v1/work-order/${ticket_id}/action",
+                              "reload": "work_order_detail",
+                              "body": [
+                                { "type": "hidden", "name": "action", "value": "TRANSFER" },
+                                { "type": "hidden", "name": "expected_version", "value": "${ticket.lock_version}" },
+                                {
+                                  "type": "select",
+                                  "name": "transfer_user_ids",
+                                  "label": "转派给",
+                                  "required": true,
+                                  "multiple": true,
+                                  "joinValues": false,
+                                  "extractValue": true,
+                                  "searchable": true,
+                                  "labelField": "name",
+                                  "valueField": "id",
+                                  "source": "/zenvis/api/v1/work-order/options/users?limit=200"
+                                },
+                                { "type": "textarea", "name": "comment", "label": "转派说明", "maxLength": 4000 }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "label": "评论",
+                          "icon": "fa fa-comment",
+                          "visibleOn": "${can_comment}",
+                          "actionType": "dialog",
+                          "dialog": {
+                            "title": "添加评论",
+                            "size": "lg",
+                            "actions": [
+                              { "type": "button", "label": "取消", "actionType": "cancel" },
+                              { "type": "button", "label": "提交", "actionType": "confirm", "primary": true }
+                            ],
+                            "body": {
+                              "type": "service",
+                              "schemaApi": {
+                                "method": "get",
+                                "url": "/zenvis/api/v1/work-order/${ticket_id}/action-form-schema?action=COMMENT"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "label": "取消工单",
+                          "level": "danger",
+                          "visibleOn": "${can_cancel}",
+                          "actionType": "dialog",
+                          "dialog": {
+                            "title": "取消工单",
+                            "size": "md",
+                            "actions": [
+                              { "type": "button", "label": "取消", "actionType": "cancel" },
+                              { "type": "button", "label": "确认取消", "actionType": "confirm", "level": "danger" }
+                            ],
+                            "body": {
+                              "type": "form",
+                              "actions": [],
+                              "api": "post:/zenvis/api/v1/work-order/${ticket_id}/cancel",
+                              "reload": "work_order_detail",
+                              "body": [
+                                { "type": "hidden", "name": "expected_version", "value": "${ticket.lock_version}" },
+                                {
+                                  "type": "textarea",
+                                  "name": "comment",
+                                  "label": "取消原因",
+                                  "required": true,
+                                  "maxLength": 4000
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "panel",
+                  "title": "工单内容",
+                  "body": {
+                    "type": "service",
+                    "schemaApi": {
+                      "method": "get",
+                      "url": "/zenvis/api/v1/work-order/${ticket_id}/form-schema"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "md": 5,
+              "body": [
+                {
+                  "type": "panel",
+                  "title": "审批流程",
+                  "body": [
+                    {
+                      "type": "each",
+                      "source": "${flow}",
+                      "placeholder": "暂无流程信息",
+                      "items": {
+                        "type": "flex",
+                        "alignItems": "stretch",
+                        "style": {
+                          "gap": "10px"
+                        },
+                        "items": [
+                          {
+                            "type": "container",
+                            "style": {
+                              "width": "22px",
+                              "flex": "0 0 22px",
+                              "display": "flex",
+                              "flexDirection": "column",
+                              "alignItems": "center",
+                              "paddingTop": "8px"
+                            },
+                            "body": [
+                              {
+                                "type": "tpl",
+                                "tpl": "<div style=\"width:12px;height:12px;border-radius:50%;flex:none;background:${tone === 'success' ? '#16a34a' : (tone === 'danger' ? '#dc2626' : (tone === 'warning' ? '#d97706' : (tone === 'primary' ? '#2563eb' : '#94a3b8')))};box-shadow:0 0 0 4px ${tone === 'success' ? '#dcfce7' : (tone === 'danger' ? '#fee2e2' : (tone === 'warning' ? '#fef3c7' : (tone === 'primary' ? '#dbeafe' : '#f1f5f9')))};\"></div>"
+                              },
+                              {
+                                "type": "tpl",
+                                "tpl": "<div style=\"width:2px;flex:1;min-height:54px;background:#e2e8f0;margin-top:6px;\"></div>"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "container",
+                            "style": {
+                              "flex": "1",
+                              "minWidth": "0",
+                              "border": "1px solid #e2e8f0",
+                              "borderRadius": "8px",
+                              "padding": "12px",
+                              "marginBottom": "12px",
+                              "background": "#ffffff",
+                              "boxShadow": "0 1px 2px rgba(15,23,42,0.04)"
+                            },
+                            "body": [
+                              {
+                                "type": "flex",
+                                "justify": "space-between",
+                                "alignItems": "center",
+                                "style": {
+                                  "gap": "8px"
+                                },
+                                "items": [
+                                  {
+                                    "type": "plain",
+                                    "text": "${title}",
+                                    "style": {
+                                      "fontWeight": "600",
+                                      "color": "#0f172a",
+                                      "wordBreak": "break-word"
+                                    }
+                                  },
+                                  {
+                                    "type": "tpl",
+                                    "tpl": "<span style=\"display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;white-space:nowrap;background:${tone === 'success' ? '#dcfce7' : (tone === 'danger' ? '#fee2e2' : (tone === 'warning' ? '#fef3c7' : (tone === 'primary' ? '#dbeafe' : '#f1f5f9')))};color:${tone === 'success' ? '#166534' : (tone === 'danger' ? '#991b1b' : (tone === 'warning' ? '#92400e' : (tone === 'primary' ? '#1e40af' : '#475569')))};\">${status_label}</span>"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "plain",
+                                "text": "${kind_label}${current ? ' · 当前节点' : ''}",
+                                "style": {
+                                  "display": "block",
+                                  "marginTop": "4px",
+                                  "fontSize": "12px",
+                                  "color": "#64748b"
+                                }
+                              },
+                              {
+                                "type": "plain",
+                                "visibleOn": "${!attempts || attempts.length === 0}",
+                                "text": "办理人：${assignee_names|default:'-'}",
+                                "style": {
+                                  "display": "block",
+                                  "marginTop": "8px",
+                                  "fontSize": "13px",
+                                  "color": "#334155",
+                                  "wordBreak": "break-word"
+                                }
+                              },
+                              {
+                                "type": "plain",
+                                "visibleOn": "${!attempts || attempts.length === 0}",
+                                "text": "处理人：${handler_name|default:'-'}${decision_label ? ' · ' + decision_label : ''}",
+                                "style": {
+                                  "display": "block",
+                                  "fontSize": "13px",
+                                  "color": "#334155"
+                                }
+                              },
+                              {
+                                "type": "plain",
+                                "visibleOn": "${time}",
+                                "text": "${time}",
+                                "style": {
+                                  "display": "block",
+                                  "marginTop": "2px",
+                                  "fontSize": "12px",
+                                  "color": "#94a3b8"
+                                }
+                              },
+                              {
+                                "type": "plain",
+                                "visibleOn": "${comment}",
+                                "text": "${comment}",
+                                "style": {
+                                  "display": "block",
+                                  "marginTop": "8px",
+                                  "padding": "8px 10px",
+                                  "borderRadius": "6px",
+                                  "background": "#f8fafc",
+                                  "color": "#334155",
+                                  "fontSize": "13px",
+                                  "whiteSpace": "pre-wrap",
+                                  "wordBreak": "break-word"
+                                }
+                              },
+                              {
+                                "type": "each",
+                                "source": "${attempts}",
+                                "visibleOn": "${attempts && attempts.length > 0}",
+                                "items": {
+                                  "type": "container",
+                                  "style": {
+                                    "marginTop": "8px",
+                                    "padding": "8px 10px",
+                                    "borderRadius": "6px",
+                                    "background": "#f8fafc",
+                                    "border": "1px solid #e2e8f0"
+                                  },
+                                  "body": [
+                                    {
+                                      "type": "plain",
+                                      "text": "第 ${attempt} 轮 · ${status_label}",
+                                      "style": {
+                                        "display": "block",
+                                        "fontWeight": "600",
+                                        "fontSize": "12px",
+                                        "color": "#334155"
+                                      }
+                                    },
+                                    {
+                                      "type": "plain",
+                                      "text": "办理人：${assignee_names|default:'-'}",
+                                      "style": {
+                                        "display": "block",
+                                        "fontSize": "12px",
+                                        "color": "#475569",
+                                        "wordBreak": "break-word"
+                                      }
+                                    },
+                                    {
+                                      "type": "plain",
+                                      "visibleOn": "${handler_name || decision_label}",
+                                      "text": "处理人：${handler_name|default:'-'}${decision_label ? ' · ' + decision_label : ''}",
+                                      "style": {
+                                        "display": "block",
+                                        "fontSize": "12px",
+                                        "color": "#475569"
+                                      }
+                                    },
+                                    {
+                                      "type": "plain",
+                                      "visibleOn": "${comment}",
+                                      "text": "${comment}",
+                                      "style": {
+                                        "display": "block",
+                                        "marginTop": "4px",
+                                        "fontSize": "12px",
+                                        "color": "#475569",
+                                        "whiteSpace": "pre-wrap",
+                                        "wordBreak": "break-word"
+                                      }
+                                    },
+                                    {
+                                      "type": "plain",
+                                      "visibleOn": "${time}",
+                                      "text": "${time}",
+                                      "style": {
+                                        "display": "block",
+                                        "fontSize": "11px",
+                                        "color": "#94a3b8"
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "each",
+                                "source": "${events}",
+                                "visibleOn": "${events && events.length > 0}",
+                                "items": {
+                                  "type": "container",
+                                  "style": {
+                                    "marginTop": "8px",
+                                    "paddingTop": "8px",
+                                    "borderTop": "1px dashed #e2e8f0"
+                                  },
+                                  "body": [
+                                    {
+                                      "type": "plain",
+                                      "text": "${action_label} · ${operator_name|default:'-'}",
+                                      "style": {
+                                        "display": "block",
+                                        "fontWeight": "600",
+                                        "fontSize": "12px",
+                                        "color": "#475569"
+                                      }
+                                    },
+                                    {
+                                      "type": "plain",
+                                      "visibleOn": "${comment}",
+                                      "text": "${comment}",
+                                      "style": {
+                                        "display": "block",
+                                        "fontSize": "12px",
+                                        "color": "#475569",
+                                        "whiteSpace": "pre-wrap",
+                                        "wordBreak": "break-word"
+                                      }
+                                    },
+                                    {
+                                      "type": "plain",
+                                      "visibleOn": "${create_time}",
+                                      "text": "${create_time}",
+                                      "style": {
+                                        "display": "block",
+                                        "fontSize": "11px",
+                                        "color": "#94a3b8"
+                                      }
+                                    },
+                                    {
+                                      "type": "each",
+                                      "source": "${attachments}",
+                                      "visibleOn": "${attachments && attachments.length > 0}",
+                                      "items": {
+                                        "type": "flex",
+                                        "alignItems": "center",
+                                        "style": {
+                                          "gap": "8px",
+                                          "marginTop": "4px"
+                                        },
+                                        "items": [
+                                          {
+                                            "type": "plain",
+                                            "text": "附件：${file_name}",
+                                            "style": {
+                                              "flex": "1",
+                                              "minWidth": "0",
+                                              "fontSize": "12px",
+                                              "color": "#2563eb",
+                                              "wordBreak": "break-all"
+                                            }
+                                          },
+                                          {
+                                            "type": "button",
+                                            "label": "下载",
+                                            "size": "sm",
+                                            "level": "link",
+                                            "actionType": "url",
+                                            "url": "${download_url}"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "each",
+                                "source": "${attachments}",
+                                "visibleOn": "${attachments && attachments.length > 0}",
+                                "items": {
+                                  "type": "flex",
+                                  "alignItems": "center",
+                                  "style": {
+                                    "gap": "8px",
+                                    "marginTop": "8px",
+                                    "paddingTop": "8px",
+                                    "borderTop": "1px dashed #e2e8f0"
+                                  },
+                                  "items": [
+                                    {
+                                      "type": "plain",
+                                      "text": "附件：${file_name}",
+                                      "style": {
+                                        "flex": "1",
+                                        "minWidth": "0",
+                                        "fontSize": "12px",
+                                        "color": "#2563eb",
+                                        "wordBreak": "break-all"
+                                      }
+                                    },
+                                    {
+                                      "type": "button",
+                                      "label": "下载",
+                                      "size": "sm",
+                                      "level": "link",
+                                      "actionType": "url",
+                                      "url": "${download_url}"
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

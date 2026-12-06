@@ -1,0 +1,15 @@
+{
+  "tables": [
+    "t_nm_group",
+    "t_nm_tag",
+    "t_nm_node",
+    "t_nm_node_tag",
+    "t_nm_task",
+    "t_nm_task_target",
+    "t_nm_upload",
+    "t_nm_upload_part",
+    "t_nm_shell_session",
+    "t_nm_setting",
+    "t_nm_node_credential"
+  ]
+}

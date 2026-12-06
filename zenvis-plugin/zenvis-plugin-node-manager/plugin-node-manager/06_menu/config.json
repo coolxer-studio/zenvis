@@ -1,0 +1,12 @@
+[
+  {
+    "name": "节点管理器",
+    "type": "LOW_CODE_APP",
+    "params": "com.coolxer.plugin.node.manager.app"
+  },
+  {
+    "name": "节点终端",
+    "type": "HTML_PAGE",
+    "params": "/zenvis/html-page/com.coolxer.plugin.node.manager/node-manager/webshell.html"
+  }
+]

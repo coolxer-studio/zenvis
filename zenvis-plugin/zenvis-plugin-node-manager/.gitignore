@@ -1,0 +1,7 @@
+agent/dist/
+plugin-node-manager/04_ui/html-page/node-manager/downloads/*
+!plugin-node-manager/04_ui/html-page/node-manager/downloads/.gitkeep
+plugin-node-manager/03_api/*.jar
+extend-node-manager/target/
+*.tar.gz
+.DS_Store

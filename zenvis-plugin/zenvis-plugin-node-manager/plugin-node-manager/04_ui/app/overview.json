@@ -1,0 +1,114 @@
+{
+  "type": "page",
+  "title": "节点总览",
+  "subTitle": "平台每 30 秒主动拉取 Agent 的健康状态与资源指标；连续 3 次失败标记离线",
+  "body": [
+    {
+      "type": "service",
+      "name": "nm-overview",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/overview",
+        "adaptor": "var d=payload&&payload.data?payload.data:{};return {status:0,msg:'',data:d};"
+      },
+      "interval": 30000,
+      "body": [
+        {
+          "type": "grid",
+          "columns": [
+            {
+              "md": 3,
+              "body": {
+                "type": "tpl",
+                "className": "p-4 bg-white rounded shadow-sm",
+                "tpl": "<div class='text-sm text-gray-500'>节点总数</div><div class='text-3xl font-bold mt-2'>${total_nodes}</div><div class='text-xs text-gray-400 mt-1'>在线 ${online_nodes} · 离线 ${offline_nodes}</div>"
+              }
+            },
+            {
+              "md": 3,
+              "body": {
+                "type": "tpl",
+                "className": "p-4 bg-white rounded shadow-sm",
+                "tpl": "<div class='text-sm text-gray-500'>异常节点</div><div class='text-3xl font-bold mt-2 text-orange-500'>${offline_nodes + unknown_nodes}</div><div class='text-xs text-gray-400 mt-1'>未知/降级 ${unknown_nodes} · 停用 ${disabled_nodes}</div>"
+              }
+            },
+            {
+              "md": 3,
+              "body": {
+                "type": "tpl",
+                "className": "p-4 bg-white rounded shadow-sm",
+                "tpl": "<div class='text-sm text-gray-500'>运行中任务</div><div class='text-3xl font-bold mt-2 text-blue-600'>${running_tasks}</div><div class='text-xs text-gray-400 mt-1'>失败/部分成功 ${failed_tasks}</div>"
+              }
+            },
+            {
+              "md": 3,
+              "body": {
+                "type": "tpl",
+                "className": "p-4 bg-white rounded shadow-sm",
+                "tpl": "<div class='text-sm text-gray-500'>分组 / 标签</div><div class='text-3xl font-bold mt-2'>${total_groups} / ${total_tags}</div><div class='text-xs text-gray-400 mt-1'>支持层级分组与多标签</div>"
+              }
+            }
+          ]
+        },
+        {
+          "type": "panel",
+          "title": "最近更新节点",
+          "className": "mt-4",
+          "body": {
+            "type": "table",
+            "source": "${recent_nodes}",
+            "columns": [
+              {
+                "name": "name",
+                "label": "节点"
+              },
+              {
+                "name": "status",
+                "label": "状态",
+                "type": "mapping",
+                "map": {
+                  "ONLINE": "<span class='text-green-600'>在线</span>",
+                  "OFFLINE": "<span class='text-red-500'>离线</span>",
+                  "DEGRADED": "<span class='text-orange-500'>降级</span>",
+                  "UNKNOWN": "<span class='text-gray-400'>未知</span>",
+                  "DISABLED": "<span class='text-gray-400'>停用</span>"
+                }
+              },
+              {
+                "name": "agent_url",
+                "label": "Agent 地址",
+                "type": "text",
+                "copyable": true
+              },
+              {
+                "name": "cpu_percent",
+                "label": "CPU",
+                "type": "progress",
+                "value": "${cpu_percent|default:0}",
+                "display": true
+              },
+              {
+                "name": "memory_percent",
+                "label": "内存",
+                "type": "progress",
+                "value": "${memory_percent|default:0}"
+              },
+              {
+                "name": "last_success_time",
+                "label": "最近成功",
+                "type": "datetime"
+              }
+            ]
+          }
+        },
+        {
+          "type": "alert",
+          "level": "info",
+          "className": "mt-4",
+          "showIcon": true,
+          "body": "首次使用请确认节点已生成签名密钥（节点详情 → 签名密钥），在“Agent 部署”下载二进制并按节点白名单要求安装；未配置签名密钥的节点不会被轮询，相关周期任务目标会标记 SKIPPED。"
+        }
+      ]
+    }
+  ]
+}

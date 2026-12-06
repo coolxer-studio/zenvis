@@ -1,0 +1,65 @@
+package com.coolxer.plugin.node.manager.controller;
+
+import com.coolxer.plugin.node.manager.api.ApiException;
+import com.coolxer.plugin.node.manager.api.ResponseWrap;
+import com.coolxer.plugin.node.manager.model.ApiModels.IdRequest;
+import com.coolxer.plugin.node.manager.model.ApiModels.TagUpsert;
+import com.coolxer.plugin.node.manager.model.ApiModels.TagView;
+import com.coolxer.plugin.node.manager.repository.TagRepository;
+import com.coolxer.plugin.node.manager.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/tags")
+public class TagController {
+
+    private final TagRepository repository;
+    private final AuthService auth;
+
+    public TagController(TagRepository repository, AuthService auth) {
+        this.repository = repository;
+        this.auth = auth;
+    }
+
+    @GetMapping
+    public ResponseWrap<List<TagView>> list() {
+        return ResponseWrap.success(repository.list());
+    }
+
+    @PostMapping("/create")
+    public ResponseWrap<Object> create(@RequestBody(required = false) TagUpsert request,
+                                       HttpServletRequest httpRequest) {
+        AuthService.Operator operator = auth.requireWrite(httpRequest);
+        long id = repository.create(request);
+        return ResponseWrap.success("标签创建成功", java.util.Map.of("id", id));
+    }
+
+    @PostMapping("/update")
+    public ResponseWrap<Object> update(@RequestBody(required = false) TagUpsert request,
+                                       HttpServletRequest httpRequest) {
+        if (request == null || request.id() == null) {
+            throw ApiException.badRequest("id 不能为空");
+        }
+        AuthService.Operator operator = auth.requireWrite(httpRequest);
+        repository.update(request.id(), request);
+        return ResponseWrap.success("标签更新成功", null);
+    }
+
+    @PostMapping("/delete")
+    public ResponseWrap<Object> delete(@RequestBody(required = false) IdRequest request,
+                                       HttpServletRequest httpRequest) {
+        if (request == null) {
+            throw ApiException.badRequest("id 不能为空");
+        }
+        AuthService.Operator operator = auth.requireWrite(httpRequest);
+        repository.delete(request.id());
+        return ResponseWrap.success("标签已删除", null);
+    }
+}

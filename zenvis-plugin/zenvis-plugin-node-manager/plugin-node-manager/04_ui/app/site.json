@@ -1,0 +1,47 @@
+{
+  "status": 0,
+  "msg": "",
+  "data": {
+    "pages": [
+      {
+        "label": "Home",
+        "url": "/",
+        "redirect": "/overview"
+      },
+      {
+        "children": [
+          {
+            "label": "节点总览",
+            "url": "/overview",
+            "icon": "fa-solid fa-server",
+            "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.node.manager.app/get?file_name=overview.json"
+          },
+          {
+            "label": "节点管理",
+            "url": "/nodes",
+            "icon": "fa-solid fa-hard-drive",
+            "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.node.manager.app/get?file_name=node-list.json"
+          },
+          {
+            "label": "任务中心",
+            "url": "/tasks",
+            "icon": "fa-solid fa-list-check",
+            "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.node.manager.app/get?file_name=task-list.json"
+          },
+          {
+            "label": "配置定义",
+            "url": "/settings",
+            "icon": "fa-solid fa-sliders",
+            "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.node.manager.app/get?file_name=settings.json"
+          },
+          {
+            "label": "Agent 部署",
+            "url": "/deploy",
+            "icon": "fa-solid fa-download",
+            "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.node.manager.app/get?file_name=deploy.json"
+          }
+        ]
+      }
+    ]
+  }
+}

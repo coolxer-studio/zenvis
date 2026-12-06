@@ -1,0 +1,583 @@
+{
+  "type": "page",
+  "title": "节点管理",
+  "subTitle": "仅 HOST 节点可用；GATEWAY/ROUTER/OTHER 已预留。Agent 地址必须能被平台访问，且平台出口地址需在 Agent 白名单中",
+  "body": [
+    {
+      "type": "crud",
+      "name": "nm-node-crud",
+      "syncLocation": false,
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes",
+        "adaptor": "var d=payload&&payload.data?payload.data:{},items=Array.isArray(d.items)?d.items:[];return {status:0,msg:'',data:{rows:items,total:Number(d.total||0)}};"
+      },
+      "defaultParams": {
+        "page": 1,
+        "per_page": 20
+      },
+      "filter": {
+        "title": "节点检索",
+        "body": [
+          {
+            "type": "input-text",
+            "name": "keyword",
+            "label": "关键字",
+            "placeholder": "名称 / agent_id / 地址 / 主机名",
+            "clearable": true
+          },
+          {
+            "type": "select",
+            "name": "status",
+            "label": "状态",
+            "clearable": true,
+            "options": [
+              {
+                "label": "在线",
+                "value": "ONLINE"
+              },
+              {
+                "label": "离线",
+                "value": "OFFLINE"
+              },
+              {
+                "label": "降级",
+                "value": "DEGRADED"
+              },
+              {
+                "label": "未知",
+                "value": "UNKNOWN"
+              },
+              {
+                "label": "停用",
+                "value": "DISABLED"
+              }
+            ]
+          },
+          {
+            "type": "select",
+            "name": "enabled",
+            "label": "启用",
+            "clearable": true,
+            "options": [
+              {
+                "label": "启用",
+                "value": true
+              },
+              {
+                "label": "停用",
+                "value": false
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "type": "reset",
+            "label": "重置"
+          },
+          {
+            "type": "submit",
+            "label": "查询",
+            "level": "primary"
+          }
+        ]
+      },
+      "headerToolbar": [
+        {
+          "type": "button",
+          "label": "新增节点",
+          "icon": "fa-solid fa-plus",
+          "level": "primary",
+          "actionType": "dialog",
+          "dialog": {
+            "title": "新增主机节点",
+            "size": "lg",
+            "body": {
+              "type": "form",
+              "name": "nm-node-create-form",
+              "mode": "horizontal",
+              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/create",
+              "reload": "nm-node-crud",
+              "body": [
+                {
+                  "type": "alert",
+                  "level": "info",
+                  "showIcon": true,
+                  "body": "创建节点后平台会自动生成该节点的签名密钥，请到节点详情页复制 Key ID 与公钥，写入 Agent 配置 platform_public_keys 后重启 Agent。"
+                },
+                {
+                  "type": "input-text",
+                  "name": "name",
+                  "label": "节点名称",
+                  "required": true
+                },
+                {
+                  "type": "input-text",
+                  "name": "agent_id",
+                  "label": "Agent ID",
+                  "required": true,
+                  "description": "必须与节点 agent.yaml 中的 agent_id 完全一致"
+                },
+                {
+                  "type": "input-text",
+                  "name": "agent_url",
+                  "label": "Agent 地址",
+                  "required": true,
+                  "placeholder": "http://10.0.0.12:18471"
+                },
+                {
+                  "type": "select",
+                  "name": "node_type",
+                  "label": "节点类型",
+                  "value": "HOST",
+                  "options": [
+                    {
+                      "label": "主机（首版可用）",
+                      "value": "HOST"
+                    }
+                  ]
+                },
+                {
+                  "type": "select",
+                  "name": "group_id",
+                  "label": "分组",
+                  "clearable": true,
+                  "source": {
+                    "method": "get",
+                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/groups/tree"
+                  },
+                  "labelField": "name",
+                  "valueField": "id"
+                },
+                {
+                  "type": "select",
+                  "name": "tag_ids",
+                  "label": "标签",
+                  "multiple": true,
+                  "clearable": true,
+                  "source": {
+                    "method": "get",
+                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tags"
+                  },
+                  "labelField": "name",
+                  "valueField": "id"
+                },
+                {
+                  "type": "switch",
+                  "name": "enabled",
+                  "label": "启用",
+                  "value": true
+                },
+                {
+                  "type": "switch",
+                  "name": "tls_skip_verify",
+                  "label": "跳过 TLS 校验",
+                  "description": "仅用于自签名实验环境，生产不建议开启"
+                },
+                {
+                  "type": "textarea",
+                  "name": "remark",
+                  "label": "说明",
+                  "visible": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "button",
+          "label": "批量操作",
+          "icon": "fa-solid fa-layer-group",
+          "actionType": "dialog",
+          "dialog": {
+            "title": "批量启停 / 删除 / 迁移",
+            "body": {
+              "type": "form",
+              "mode": "horizontal",
+              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/bulk",
+              "reload": "nm-node-crud",
+              "requestAdaptor": "var ids=(api.data.ids_text||'').split(',').map(function(x){return Number(String(x).trim())}).filter(function(x){return x>0});api.data={ids:ids,action:api.data.action,group_id:api.data.group_id?Number(api.data.group_id):null};return api;",
+              "body": [
+                {
+                  "type": "textarea",
+                  "name": "ids_text",
+                  "label": "节点 ID",
+                  "required": true,
+                  "placeholder": "逗号分隔，例如 1,2,3"
+                },
+                {
+                  "type": "select",
+                  "name": "action",
+                  "label": "动作",
+                  "required": true,
+                  "options": [
+                    {
+                      "label": "启用",
+                      "value": "ENABLE"
+                    },
+                    {
+                      "label": "停用",
+                      "value": "DISABLE"
+                    },
+                    {
+                      "label": "迁移分组",
+                      "value": "MOVE"
+                    },
+                    {
+                      "label": "删除",
+                      "value": "DELETE"
+                    }
+                  ]
+                },
+                {
+                  "type": "input-number",
+                  "name": "group_id",
+                  "label": "目标分组 ID",
+                  "visibleOn": "${action === 'MOVE'}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "button",
+          "label": "刷新",
+          "icon": "fa-solid fa-refresh",
+          "actionType": "reload",
+          "target": "nm-node-crud"
+        }
+      ],
+      "columns": [
+        {
+          "name": "name",
+          "label": "节点",
+          "type": "tpl",
+          "tpl": "<div class='font-semibold'>${name}</div><div class='text-xs text-gray-400'>${agent_id}</div>",
+          "minWidth": 180
+        },
+        {
+          "name": "status",
+          "label": "状态",
+          "type": "mapping",
+          "map": {
+            "ONLINE": "<span class='badge badge-success'>在线</span>",
+            "OFFLINE": "<span class='badge badge-danger'>离线</span>",
+            "DEGRADED": "<span class='badge badge-warning'>降级</span>",
+            "UNKNOWN": "<span class='badge badge-default'>未知</span>",
+            "DISABLED": "<span class='badge badge-default'>停用</span>"
+          }
+        },
+        {
+          "name": "agent_url",
+          "label": "Agent 地址",
+          "type": "text",
+          "copyable": true,
+          "minWidth": 200
+        },
+        {
+          "name": "group_name",
+          "label": "分组",
+          "placeholder": "-"
+        },
+        {
+          "name": "cpu_percent",
+          "label": "CPU",
+          "type": "progress",
+          "value": "${cpu_percent|default:0}",
+          "width": 120
+        },
+        {
+          "name": "memory_percent",
+          "label": "内存",
+          "type": "progress",
+          "value": "${memory_percent|default:0}",
+          "width": 120
+        },
+        {
+          "name": "last_success_time",
+          "label": "最近成功",
+          "type": "datetime"
+        },
+        {
+          "type": "operation",
+          "label": "操作",
+          "width": 320,
+          "buttons": [
+            {
+              "type": "button",
+              "label": "详情",
+              "level": "link",
+              "actionType": "dialog",
+              "dialog": {
+                "title": "节点详情：${name}",
+                "size": "xl",
+                "body": [
+                  {
+                    "type": "property",
+                    "column": 2,
+                    "items": [
+                      {
+                        "label": "状态",
+                        "content": "${status}"
+                      },
+                      {
+                        "label": "Agent ID",
+                        "content": "${agent_id}"
+                      },
+                      {
+                        "label": "Agent 地址",
+                        "content": "${agent_url}"
+                      },
+                      {
+                        "label": "操作系统",
+                        "content": "${os} / ${arch}"
+                      },
+                      {
+                        "label": "Agent 版本",
+                        "content": "${agent_version}"
+                      },
+                      {
+                        "label": "主机名",
+                        "content": "${hostname}"
+                      },
+                      {
+                        "label": "最近错误",
+                        "content": "${last_error|default:'-'}"
+                      },
+                      {
+                        "label": "标签",
+                        "content": "${tags}"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "panel",
+                    "title": "签名密钥",
+                    "className": "mt-3",
+                    "body": [
+                      {
+                        "type": "property",
+                        "column": 2,
+                        "items": [
+                          {
+                            "label": "Key ID",
+                            "content": "${signing_key_id|default:'-'}"
+                          },
+                          {
+                            "label": "状态",
+                            "content": "${signing_configured ? '已配置，请将公钥写入 Agent 的 platform_public_keys' : '未配置'}"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "button",
+                        "label": "查看并复制公钥",
+                        "level": "info",
+                        "className": "mt-2",
+                        "actionType": "dialog",
+                        "dialog": {
+                          "title": "节点 ${name} 签名公钥",
+                          "body": [
+                            {
+                              "type": "service",
+                              "name": "nm-node-key-detail",
+                              "api": {
+                                "method": "get",
+                                "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/${id}/key"
+                              },
+                              "body": [
+                                {
+                                  "type": "property",
+                                  "column": 1,
+                                  "items": [
+                                    {
+                                      "label": "Key ID",
+                                      "content": "${key_id}"
+                                    },
+                                    {
+                                      "label": "公钥",
+                                      "content": "${public_key}",
+                                      "copyable": true
+                                    },
+                                    {
+                                      "label": "协议版本",
+                                      "content": "${protocol_version}"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "alert",
+                                  "level": "info",
+                                  "showIcon": true,
+                                  "body": "将此公钥和 Key ID 写入 Agent 配置 platform_public_keys（可以是列表中的一项）后重启 Agent，新密钥才生效。"
+                                }
+                              ]
+                            }
+                          ],
+                          "actions": [
+                            {
+                              "type": "button",
+                              "label": "关闭",
+                              "actionType": "close"
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "footer": [
+                      {
+                        "type": "button",
+                        "label": "重新生成密钥",
+                        "level": "danger",
+                        "confirmText": "重新生成会使该节点旧密钥立即失效；请先复制新公钥更新 Agent，再点击确认。确认重新生成？",
+                        "actionType": "ajax",
+                        "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/${id}/key/rotate",
+                        "reload": "nm-node-crud"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "chart",
+                    "height": 360,
+                    "api": {
+                      "method": "get",
+                      "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/${id}/metrics?hours=24",
+                      "adaptor": "var rows=payload&&payload.data?payload.data:[];var labels=[],cpu=[],mem=[],disk=[];rows.forEach(function(r){labels.push((r.collect_time||'').replace('T',' ').substring(5,16));cpu.push(r.cpu_percent);mem.push(r.memory_percent);disk.push(r.disk_percent);});return {status:0,msg:'',data:{labels:labels,series:[{name:'CPU %',type:'line',smooth:true,data:cpu},{name:'内存 %',type:'line',smooth:true,data:mem},{name:'磁盘 %',type:'line',smooth:true,data:disk}]}};"
+                    },
+                    "config": {
+                      "title": {
+                        "text": "近 24 小时资源使用率"
+                      },
+                      "tooltip": {
+                        "trigger": "axis"
+                      },
+                      "legend": {},
+                      "grid": {
+                        "left": 40,
+                        "right": 20,
+                        "top": 60,
+                        "bottom": 40
+                      },
+                      "xAxis": {
+                        "type": "category",
+                        "data": "${labels}"
+                      },
+                      "yAxis": {
+                        "type": "value",
+                        "max": 100
+                      },
+                      "series": "${series}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "button",
+              "label": "终端",
+              "level": "link",
+              "actionType": "url",
+              "args": {
+                "url": "/zenvis/html-page/com.coolxer.plugin.node.manager/node-manager/webshell.html?node_id=${id}",
+                "blank": true
+              }
+            },
+            {
+              "type": "button",
+              "label": "刷新状态",
+              "level": "link",
+              "actionType": "ajax",
+              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/refresh",
+              "data": {
+                "id": "${id}"
+              },
+              "reload": "nm-node-crud"
+            },
+            {
+              "type": "button",
+              "label": "编辑",
+              "level": "link",
+              "actionType": "dialog",
+              "dialog": {
+                "title": "编辑节点：${name}",
+                "size": "lg",
+                "body": {
+                  "type": "form",
+                  "mode": "horizontal",
+                  "initApi": "get:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/${id}",
+                  "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/update",
+                  "reload": "nm-node-crud",
+                  "body": [
+                    {
+                      "type": "hidden",
+                      "name": "id"
+                    },
+                    {
+                      "type": "input-text",
+                      "name": "name",
+                      "label": "节点名称",
+                      "required": true
+                    },
+                    {
+                      "type": "input-text",
+                      "name": "agent_id",
+                      "label": "Agent ID",
+                      "required": true
+                    },
+                    {
+                      "type": "input-text",
+                      "name": "agent_url",
+                      "label": "Agent 地址",
+                      "required": true
+                    },
+                    {
+                      "type": "select",
+                      "name": "group_id",
+                      "label": "分组",
+                      "clearable": true,
+                      "source": {
+                        "method": "get",
+                        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/groups/tree"
+                      },
+                      "labelField": "name",
+                      "valueField": "id"
+                    },
+                    {
+                      "type": "switch",
+                      "name": "enabled",
+                      "label": "启用"
+                    },
+                    {
+                      "type": "switch",
+                      "name": "tls_skip_verify",
+                      "label": "跳过 TLS 校验"
+                    },
+                    {
+                      "type": "hidden",
+                      "name": "node_type",
+                      "value": "HOST"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "button",
+              "label": "删除",
+              "level": "link",
+              "className": "text-danger",
+              "actionType": "ajax",
+              "confirmText": "确认删除节点 ${name}？历史任务执行记录会保留（按名称快照）。",
+              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/delete",
+              "data": {
+                "id": "${id}"
+              },
+              "reload": "nm-node-crud"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>节点终端操作台</title>
+  <link rel="stylesheet" href="./vendor/xterm.css">
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { display: flex; flex-direction: column; background: #0b1220; color: #d7e1f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    header { display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: #111b2e; border-bottom: 1px solid #22304a; flex-wrap: wrap; }
+    header h1 { font-size: 14px; margin: 0 10px 0 0; font-weight: 600; }
+    select, button, input { background: #17233a; color: #d7e1f0; border: 1px solid #2d3e5c; border-radius: 6px; padding: 5px 9px; font-size: 12px; }
+    button { cursor: pointer; }
+    button.primary { background: #2563eb; border-color: #3b82f6; }
+    button.danger { background: #7f1d1d; border-color: #b91c1c; }
+    button.small { padding: 3px 7px; font-size: 11px; }
+    #status { margin-left: auto; font-size: 12px; color: #8ea3c0; }
+    #broadcast { min-width: 260px; flex: 0 1 420px; }
+    main { flex: 1; min-height: 0; display: flex; }
+    #sidebar { width: 260px; min-width: 180px; resize: horizontal; overflow: auto; border-right: 1px solid #22304a; background: #0d1526; padding: 8px; }
+    #sidebar h3 { font-size: 12px; margin: 10px 4px 4px; color: #8ea3c0; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+    .group-label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #9fb3d0; padding: 4px 6px; cursor: pointer; user-select: none; }
+    .group-label:hover { background: #16213a; border-radius: 4px; }
+    .group-label .count { color: #5b7290; font-size: 11px; }
+    .node-item { display: flex; align-items: center; gap: 6px; padding: 3px 6px 3px 20px; font-size: 12px; cursor: pointer; border-radius: 4px; }
+    .node-item:hover { background: #16213a; }
+    .node-item input { margin: 0; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+    .dot.ONLINE { background: #22c55e; }
+    .dot.OFFLINE { background: #ef4444; }
+    .dot.DEGRADED { background: #f59e0b; }
+    .dot.UNKNOWN, .dot.DISABLED { background: #64748b; }
+    .node-item .state { color: #5b7290; font-size: 11px; margin-left: auto; }
+    #grid { flex: 1; min-width: 0; display: grid; gap: 6px; padding: 8px; overflow: auto; align-content: start; }
+    #grid.cols-1 { grid-template-columns: 1fr; }
+    #grid.cols-2 { grid-template-columns: 1fr 1fr; }
+    #grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+    #grid.cols-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+    .cell { display: flex; flex-direction: column; min-height: 260px; border: 1px solid #22304a; border-radius: 8px; overflow: hidden; background: #0b1220; }
+    .cell-header { display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: #111b2e; border-bottom: 1px solid #22304a; font-size: 12px; }
+    .cell-header .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cell-header .idle { color: #5b7290; font-size: 11px; }
+    .cell-header .close { margin-left: auto; background: transparent; border: 0; color: #8ea3c0; font-size: 14px; line-height: 1; padding: 2px 6px; }
+    .cell-header .close:hover { color: #fca5a5; }
+    .term-host { flex: 1; min-height: 0; padding: 4px; }
+    .term-host .xterm { height: 100%; padding: 4px; }
+    #error { position: fixed; left: 50%; top: 60px; transform: translateX(-50%); max-width: 720px; background: #4c1d1d; border: 1px solid #b91c1c; padding: 12px 16px; border-radius: 8px; z-index: 50; display: none; white-space: pre-wrap; font-size: 13px; }
+    #modal-mask { position: fixed; inset: 0; background: rgba(2, 6, 17, .62); display: none; align-items: center; justify-content: center; z-index: 40; }
+    #modal { background: #111b2e; border: 1px solid #2d3e5c; border-radius: 10px; width: 560px; max-width: 92vw; padding: 18px; }
+    #modal h2 { margin: 0 0 12px; font-size: 15px; }
+    #modal label { display: block; margin: 10px 0 4px; font-size: 12px; color: #9fb3d0; }
+    #modal input, #modal select { width: 100%; }
+    #modal .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+    #modal-targets { margin: 4px 0 0; font-size: 12px; color: #8ea3c0; min-height: 18px; }
+    .hint { font-size: 11px; color: #5b7290; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>节点终端操作台</h1>
+  <span class="hint">分栏</span>
+  <select id="cols-select">
+    <option value="1">1 列</option>
+    <option value="2" selected>2 列</option>
+    <option value="3">3 列</option>
+    <option value="4">4 列</option>
+  </select>
+  <button id="select-all">全选</button>
+  <button id="connect-btn" class="primary">连接选中</button>
+  <button id="close-all" class="danger">关闭全部</button>
+  <button id="refresh-btn">刷新</button>
+  <button id="file-btn">文件下发</button>
+  <input id="broadcast" type="text" placeholder="广播输入：输入后按 Enter 发送到所有已连接终端">
+  <span id="status">未连接</span>
+</header>
+<main>
+  <aside id="sidebar"></aside>
+  <section id="grid" class="cols-2"></section>
+</main>
+<div id="error"></div>
+<div id="modal-mask">
+  <div id="modal">
+    <h2>批量文件下发</h2>
+    <div id="modal-targets"></div>
+    <label>upload_id（暂存文件 ID）</label>
+    <input id="file-upload-id" type="number" placeholder="先在文件暂存页上传分块得到 upload_id">
+    <label>目标绝对路径</label>
+    <input id="file-target-path" type="text" placeholder="必须位于 Agent security.allowed_file_roots 内，例如 /data/znm-files/a.tar.gz">
+    <label>权限</label>
+    <select id="file-mode">
+      <option value="0644" selected>0644</option>
+      <option value="0600">0600</option>
+      <option value="0755">0755</option>
+      <option value="0700">0700</option>
+    </select>
+    <label style="display:flex;align-items:center;gap:8px"><input id="file-overwrite" type="checkbox" style="width:auto">覆盖已存在文件</label>
+    <div class="actions">
+      <button id="file-cancel">取消</button>
+      <button id="file-submit" class="primary">开始下发</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import xterm from './vendor/xtermModule.js';
+
+  const API = '/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager';
+  const params = new URLSearchParams(location.search);
+  const grid = document.getElementById('grid');
+  const sidebar = document.getElementById('sidebar');
+  const statusEl = document.getElementById('status');
+  const errorEl = document.getElementById('error');
+  const broadcastInput = document.getElementById('broadcast');
+  const colsSelect = document.getElementById('cols-select');
+  const modalMask = document.getElementById('modal-mask');
+
+  let nodes = [];            // all enabled nodes (NodeView)
+  let sessions = new Map();  // nodeId -> {term, sessionId, cursor, polling, closed}
+  const checked = new Set(); // selected node ids
+
+  const THEME = { background: '#0b1220', foreground: '#d7e1f0', cursor: '#60a5fa', selectionBackground: '#334155' };
+
+  function showError(message) {
+    errorEl.textContent = message;
+    errorEl.style.display = 'block';
+    setTimeout(() => { errorEl.style.display = 'none'; }, 6000);
+  }
+  function setStatus(value) {
+    statusEl.textContent = value;
+  }
+  function nodeById(id) {
+    return nodes.find((node) => node.id === Number(id));
+  }
+  function b64encode(bytes) {
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+  function b64decode(value) {
+    if (!value) return new Uint8Array();
+    const binary = atob(value);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+  function b64encodeText(text) {
+    return b64encode(new TextEncoder().encode(text));
+  }
+  async function api(path, options = {}) {
+    const response = await fetch(API + path, {
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+      ...options
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok || body.status !== 0) {
+      throw new Error(body.msg || `请求失败（HTTP ${response.status}）`);
+    }
+    return body.data;
+  }
+
+  async function loadNodes() {
+    const [tree, page] = await Promise.all([
+      api('/groups/tree'),
+      api('/nodes?per_page=500&enabled=true')
+    ]);
+    nodes = page.items || [];
+    renderSidebar(tree);
+    if (params.get('node_id')) {
+      const requested = Number(params.get('node_id'));
+      if (nodes.some((node) => node.id === requested)) {
+        checked.add(requested);
+        updateSidebarChecks();
+        connectSelected();
+      }
+    }
+    setStatus(`共 ${nodes.length} 个启用节点`);
+  }
+
+  function connectSelected() {
+    const ids = nodes.filter((node) => checked.has(node.id)).map((node) => node.id);
+    if (!ids.length) {
+      showError('请先在左侧勾选要连接的节点');
+      return;
+    }
+    ids.forEach((id) => openTerminal(id));
+  }
+
+  function buildGroupTree(groups, parentId) {
+    return (groups || [])
+      .filter((group) => group.parent_id === parentId)
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((group) => {
+        const children = buildGroupTree(groups, group.id);
+        const groupNodes = nodes
+          .filter((node) => node.group_id === group.id)
+          .sort((a, b) => a.name.localeCompare(b.name, 'zh'));
+        return { ...group, children, groupNodes };
+      });
+  }
+
+  function renderSidebar(tree) {
+    sidebar.innerHTML = '<h3>未分组</h3>';
+    const ungrouped = nodes.filter((node) => !node.group_id || node.group_id === 0);
+    const rootFragment = document.createDocumentFragment();
+    ungrouped.forEach((node) => rootFragment.appendChild(nodeRow(node)));
+    sidebar.appendChild(rootFragment);
+
+    const roots = buildGroupTree(tree, 0);
+    roots.forEach((group) => renderGroup(sidebar, group));
+  }
+
+  function renderGroup(container, group) {
+    const label = document.createElement('div');
+    label.className = 'group-label';
+    const arrow = document.createElement('span');
+    arrow.textContent = '▾';
+    label.appendChild(arrow);
+    const name = document.createElement('span');
+    name.textContent = group.name + '（' + group.groupNodes.length + '）';
+    label.appendChild(name);
+    const childrenWrap = document.createElement('div');
+    label.addEventListener('click', () => {
+      childrenWrap.style.display = childrenWrap.style.display === 'none' ? '' : 'none';
+      arrow.textContent = childrenWrap.style.display === 'none' ? '▸' : '▾';
+    });
+    container.appendChild(label);
+    container.appendChild(childrenWrap);
+    group.groupNodes.forEach((node) => childrenWrap.appendChild(nodeRow(node)));
+    group.children.forEach((child) => renderGroup(childrenWrap, child));
+  }
+
+  function nodeRow(node) {
+    const row = document.createElement('label');
+    row.className = 'node-item';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.value = node.id;
+    box.checked = checked.has(node.id);
+    box.addEventListener('change', () => {
+      if (box.checked) checked.add(node.id); else checked.delete(node.id);
+    });
+    const dot = document.createElement('span');
+    dot.className = 'dot ' + node.status;
+    const text = document.createElement('span');
+    text.textContent = node.name;
+    const state = document.createElement('span');
+    state.className = 'state';
+    state.textContent = node.status === 'ONLINE' ? '在线' : node.status === 'OFFLINE' ? '离线' : node.status === 'DEGRADED' ? '降级' : node.enabled ? '未知' : '停用';
+    row.appendChild(box);
+    row.appendChild(dot);
+    row.appendChild(text);
+    row.appendChild(state);
+    return row;
+  }
+
+  function updateSidebarChecks() {
+    sidebar.querySelectorAll('input[type=checkbox]').forEach((box) => {
+      box.checked = checked.has(Number(box.value));
+    });
+  }
+
+  document.getElementById('select-all').addEventListener('click', () => {
+    if (checked.size === nodes.length) {
+      checked.clear();
+    } else {
+      nodes.forEach((node) => checked.add(node.id));
+    }
+    updateSidebarChecks();
+  });
+
+  document.getElementById('refresh-btn').addEventListener('click', async () => {
+    try {
+      const previous = new Set(sessions.keys());
+      await loadNodes();
+      previous.forEach((id) => { if (!nodeById(id)) closeSession(id); });
+    } catch (error) {
+      showError(`刷新节点失败：${error.message}`);
+    }
+  });
+
+  colsSelect.addEventListener('change', () => {
+    grid.className = 'cols-' + colsSelect.value;
+    const cells = document.querySelectorAll('.cell');
+    cells.forEach((cell) => {
+      const info = sessions.get(Number(cell.dataset.nodeId));
+      if (info) fitTerm(info);
+    });
+  });
+
+  document.getElementById('connect-btn').addEventListener('click', connectSelected);
+
+  document.getElementById('close-all').addEventListener('click', () => {
+    [...sessions.keys()].forEach((id) => closeSession(id));
+  });
+
+  function ensureCell(nodeId) {
+    let cell = document.querySelector(`.cell[data-node-id="${nodeId}"]`);
+    if (cell) return cell;
+    cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.dataset.nodeId = nodeId;
+    const header = document.createElement('div');
+    header.className = 'cell-header';
+    const name = document.createElement('span');
+    name.className = 'name';
+    const node = nodeById(nodeId);
+    name.textContent = node ? node.name : ('节点 #' + nodeId);
+    const idle = document.createElement('span');
+    idle.className = 'idle';
+    idle.textContent = '创建中...';
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'close';
+    closeBtn.textContent = '×';
+    closeBtn.title = '关闭此终端';
+    closeBtn.addEventListener('click', () => closeSession(nodeId));
+    header.appendChild(name);
+    header.appendChild(idle);
+    header.appendChild(closeBtn);
+    const host = document.createElement('div');
+    host.className = 'term-host';
+    cell.appendChild(header);
+    cell.appendChild(host);
+    grid.appendChild(cell);
+    return cell;
+  }
+
+  function removeCell(nodeId) {
+    const cell = document.querySelector(`.cell[data-node-id="${nodeId}"]`);
+    if (cell) cell.remove();
+  }
+
+  async function openTerminal(nodeId) {
+    if (sessions.has(nodeId)) return;
+    const node = nodeById(nodeId);
+    if (!node) return;
+    const cell = ensureCell(nodeId);
+    const host = cell.querySelector('.term-host');
+    const term = new xterm.Terminal({
+      cursorBlink: true,
+      fontSize: 13,
+      fontFamily: 'Menlo, Consolas, "DejaVu Sans Mono", monospace',
+      scrollback: 3000,
+      theme: THEME
+    });
+    const fit = new xterm.FitAddon();
+    term.loadAddon(fit);
+    term.open(host);
+    const info = { term, fit, sessionId: null, cursor: 0, polling: false, closed: false };
+    sessions.set(nodeId, info);
+    info.idleEl = cell.querySelector('.idle');
+    if (sessionCount() > maxSessionsHint()) {
+      term.writeln('\x1b[33m[提示] 会话较多，Agent 默认 shell.max_sessions=4，超出部分可能被拒绝；可调高 Agent 配置\x1b[0m');
+    }
+    try {
+      info.idleEl.textContent = '创建会话...';
+      const session = await api('/shell/sessions', {
+        method: 'POST',
+        body: JSON.stringify({ node_id: Number(nodeId), cols: term.cols, rows: term.rows })
+      });
+      info.sessionId = session.session_id;
+      info.cursor = 0;
+      info.idleEl.textContent = session.session_id.slice(0, 8);
+      term.clear();
+      term.focus();
+      pollOutput(nodeId);
+      setStatus(`已连接 ${sessions.size} 个终端`);
+    } catch (error) {
+      term.writeln(`\x1b[31m[创建终端失败] ${error.message}\x1b[0m`);
+      info.idleEl.textContent = '连接失败';
+      info.closed = true;
+      setStatus(`连接失败：${node.name}`);
+    }
+    term.onData((data) => sendInput(nodeId, data));
+    attachResize(nodeId);
+    fitTerm(info);
+  }
+
+  function sessionCount() {
+    let count = 0;
+    sessions.forEach((info) => { if (!info.closed && info.sessionId) count += 1; });
+    return count;
+  }
+  function maxSessionsHint() {
+    return 4;
+  }
+
+  function sendInput(nodeId, data) {
+    const info = sessions.get(nodeId);
+    if (!info || !info.sessionId) return;
+    api(`/shell/sessions/${info.sessionId}/input`, {
+      method: 'POST',
+      body: JSON.stringify({ data_base64: b64encodeText(data) })
+    }).catch((error) => {
+      if (info.sessionId) showError(`输入失败（${nodeById(nodeId)?.name}）：${error.message}`);
+    });
+  }
+
+  async function pollOutput(nodeId) {
+    const info = sessions.get(nodeId);
+    if (!info || info.polling) return;
+    info.polling = true;
+    while (info.sessionId && !info.closed) {
+      try {
+        const output = await api(`/shell/sessions/${info.sessionId}/output?cursor=${info.cursor}&wait_ms=20000`);
+        info.cursor = output.cursor;
+        if (output.gap) info.term.write('\r\n\x1b[33m[输出过快，已丢弃旧数据]\x1b[0m\r\n');
+        const bytes = b64decode(output.data_base64);
+        if (bytes.length) info.term.write(bytes);
+        if (output.eof) {
+          info.term.write('\r\n\x1b[90m[会话已结束]\x1b[0m\r\n');
+          info.closed = true;
+          info.idleEl.textContent = '已结束';
+          break;
+        }
+      } catch (error) {
+        info.term.write(`\r\n\x1b[31m[读取输出失败] ${error.message}\x1b[0m\r\n`);
+        info.closed = true;
+        info.idleEl.textContent = '异常';
+        break;
+      }
+    }
+    info.polling = false;
+  }
+
+  async function closeSession(nodeId) {
+    const info = sessions.get(nodeId);
+    if (!info) return;
+    const sessionId = info.sessionId;
+    info.sessionId = null;
+    info.closed = true;
+    if (info.term) {
+      try { info.term.dispose(); } catch (_) {}
+    }
+    sessions.delete(nodeId);
+    removeCell(nodeId);
+    if (sessionId) {
+      api(`/shell/sessions/${sessionId}/close`, { method: 'POST', body: '{}' }).catch(() => {});
+    }
+    setStatus(sessions.size ? `已连接 ${sessions.size} 个终端` : '未连接');
+  }
+
+  function attachResize(nodeId) {
+    const info = sessions.get(nodeId);
+    if (!info) return;
+    info.resizeTimer = null;
+    onResizeHandlers = onResizeHandlers.filter((handler) => handler.nodeId !== nodeId);
+    onResizeHandlers.push({ nodeId, info });
+  }
+  let onResizeHandlers = [];
+  window.addEventListener('resize', () => {
+    onResizeHandlers.forEach(({ info }) => fitTerm(info));
+  });
+
+  function fitTerm(info) {
+    if (!info.fit) return;
+    try { info.fit.fit(); } catch (_) {}
+    if (info.sessionId && !info.closed) {
+      clearTimeout(info.resizeTimer);
+      info.resizeTimer = setTimeout(() => {
+        api(`/shell/sessions/${info.sessionId}/resize`, {
+          method: 'POST',
+          body: JSON.stringify({ cols: info.term.cols, rows: info.term.rows })
+        }).catch(() => {});
+      }, 300);
+    }
+  }
+
+  broadcastInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    const text = broadcastInput.value;
+    if (!text) return;
+    const data = text + '\r';
+    let sent = 0;
+    sessions.forEach((info, nodeId) => {
+      if (info.sessionId && !info.closed) {
+        sendInput(nodeId, data);
+        sent += 1;
+      }
+    });
+    if (!sent) showError('没有已连接的终端可广播');
+    broadcastInput.value = '';
+  });
+
+  // ---- 批量文件下发 ----
+  let fileMode = '0644';
+  document.getElementById('file-btn').addEventListener('click', () => {
+    const ids = nodes.filter((node) => checked.has(node.id)).map((node) => node.id);
+    const connected = [...sessions.keys()].filter((id) => sessions.get(id) && !sessions.get(id).closed);
+    const targets = ids.length ? ids : connected;
+    const names = targets.map((id) => nodeById(id)?.name || id);
+    document.getElementById('modal-targets').textContent = targets.length
+      ? `目标（${targets.length}）：${names.join('、')}`
+      : '请先在左侧勾选目标节点';
+    modalMask.style.display = 'flex';
+  });
+  document.getElementById('file-cancel').addEventListener('click', () => { modalMask.style.display = 'none'; });
+  modalMask.addEventListener('click', (event) => { if (event.target === modalMask) modalMask.style.display = 'none'; });
+  document.getElementById('file-mode').addEventListener('change', (event) => { fileMode = event.target.value; });
+  document.getElementById('file-submit').addEventListener('click', async () => {
+    const uploadId = Number(document.getElementById('file-upload-id').value);
+    const targetPath = document.getElementById('file-target-path').value.trim();
+    const overwrite = document.getElementById('file-overwrite').checked;
+    const ids = nodes.filter((node) => checked.has(node.id)).map((node) => node.id);
+    const connected = [...sessions.keys()].filter((id) => sessions.get(id) && !sessions.get(id).closed);
+    const targets = ids.length ? ids : connected;
+    if (!targets.length) { showError('没有目标节点'); return; }
+    if (!uploadId) { showError('请填写 upload_id'); return; }
+    if (!targetPath) { showError('请填写目标绝对路径'); return; }
+    document.getElementById('file-submit').disabled = true;
+    try {
+      const results = await api('/console/file-run', {
+        method: 'POST',
+        body: JSON.stringify({ node_ids: targets, file_upload_id: uploadId, target_path: targetPath, file_mode: fileMode, overwrite })
+      });
+      results.forEach((item) => {
+        const info = sessions.get(item.node_id);
+        const name = nodeById(item.node_id)?.name || ('节点 #' + item.node_id);
+        if (info && info.term && !info.closed) {
+          if (item.status === 'SUCCESS') {
+            info.term.write(`\r\n\x1b[32m[文件下发成功] ${name}：${JSON.stringify(item.result)}\x1b[0m\r\n`);
+          } else {
+            info.term.write(`\r\n\x1b[31m[文件下发失败] ${name}：${item.error || '未知错误'}\x1b[0m\r\n`);
+          }
+        } else {
+          showError(`[文件下发${item.status === 'SUCCESS' ? '成功' : '失败'}] ${name}：${item.error || JSON.stringify(item.result)}`);
+        }
+      });
+    } catch (error) {
+      showError(`文件下发失败：${error.message}`);
+    } finally {
+      document.getElementById('file-submit').disabled = false;
+      modalMask.style.display = 'none';
+    }
+  });
+
+  window.addEventListener('beforeunload', () => {
+    sessions.forEach((info) => {
+      if (info.sessionId) {
+        navigator.sendBeacon(`${API}/shell/sessions/${info.sessionId}/close`, '{}');
+      }
+    });
+  });
+
+  loadNodes().catch((error) => showError(`加载节点失败：${error.message}`));
+</script>
+</body>
+</html>

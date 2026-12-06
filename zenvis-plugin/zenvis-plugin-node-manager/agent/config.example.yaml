@@ -1,0 +1,40 @@
+# Copy to /etc/znm-agent/config.yaml (Linux/macOS) or
+# %ProgramData%\Zenvis\znm-agent\config.yaml (Windows), then edit every value.
+listen: 0.0.0.0:18471
+agent_id: "00000000-0000-0000-0000-000000000000"
+data_dir: /var/lib/znm-agent
+
+platform_public_keys:
+  - key_id: "replace-with-key-id"
+    public_key: "replace-with-base64-ed25519-public-key"
+
+security:
+  # Platform egress IP/CIDR when it connects to this agent. Not the agent address.
+  allowed_source_cidrs:
+    - 203.0.113.10/32
+  trust_proxy_headers: false
+  trusted_proxy_cidrs: []
+  # File delivery is rejected while this list is empty.
+  allowed_file_roots:
+    - /data/znm-files
+
+jobs:
+  shell: ""
+  concurrency: 8
+  default_timeout_seconds: 300
+  max_timeout_seconds: 3600
+  max_output_bytes: 1048576
+
+shell:
+  enabled: true
+  shell: ""
+  max_sessions: 4
+  idle_timeout_seconds: 900
+
+files:
+  max_upload_bytes: 5368709120
+  chunk_bytes: 8388608
+
+tls:
+  cert_file: ""
+  key_file: ""

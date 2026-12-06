@@ -1,0 +1,131 @@
+{
+  "type": "page",
+  "title": "Agent 部署",
+  "subTitle": "Agent 不主动访问平台；所有健康、指标、任务和终端流量由平台主动发起。签名公钥在节点详情中生成，安装后必须配置平台出口 IP/CIDR 白名单",
+  "body": [
+    {
+      "type": "service",
+      "name": "nm-agent-manifest",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/agent/manifest",
+        "adaptor": "var d=payload&&payload.data?payload.data:{};return {status:0,msg:'',data:d};"
+      },
+      "body": [
+        {
+          "type": "alert",
+          "level": "warning",
+          "showIcon": true,
+          "body": "allowed_source_cidrs 填的是“平台访问 Agent 时使用的源 IP/CIDR”，不是 Agent 自身 IP；为空时 Agent 拒绝启动。签名公钥在“节点管理 → 详情 → 签名密钥”生成后写入 platform_public_keys。本机调试必须显式配置 127.0.0.1/32；0.0.0.0/0 仅限实验环境。"
+        },
+        {
+          "type": "panel",
+          "title": "下载",
+          "className": "mt-3",
+          "body": [
+            {
+              "type": "table",
+              "source": "${binaries}",
+              "columns": [
+                {
+                  "name": "os",
+                  "label": "系统"
+                },
+                {
+                  "name": "arch",
+                  "label": "架构"
+                },
+                {
+                  "name": "file_name",
+                  "label": "文件",
+                  "copyable": true
+                },
+                {
+                  "type": "operation",
+                  "label": "下载",
+                  "buttons": [
+                    {
+                      "type": "button",
+                      "label": "下载",
+                      "level": "link",
+                      "actionType": "url",
+                      "url": "${url}",
+                      "blank": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tpl",
+              "className": "mt-2",
+              "tpl": "SHA256 校验文件：<a href='${checksums_url}' target='_blank'>${checksums_url}</a>"
+            }
+          ]
+        },
+        {
+          "type": "panel",
+          "title": "配置模板",
+          "className": "mt-3",
+          "body": [
+            {
+              "type": "tpl",
+              "tpl": "<pre class='text-xs bg-gray-50 p-3 rounded overflow-auto' style='max-height:520px'>${config_template}</pre>"
+            }
+          ]
+        },
+        {
+          "type": "panel",
+          "title": "安装命令",
+          "className": "mt-3",
+          "body": [
+            {
+              "type": "table",
+              "source": "${binaries}",
+              "columns": [
+                {
+                  "name": "os",
+                  "label": "系统"
+                },
+                {
+                  "name": "arch",
+                  "label": "架构"
+                },
+                {
+                  "label": "安装命令",
+                  "type": "tpl",
+                  "tpl": "<code class='text-xs break-all'>${install_command}</code>"
+                },
+                {
+                  "label": "操作",
+                  "type": "operation",
+                  "buttons": [
+                    {
+                      "type": "button",
+                      "label": "复制",
+                      "level": "primary",
+                      "actionType": "copy",
+                      "content": "${install_command}"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tpl",
+              "className": "mt-2",
+              "tpl": "复制整行命令到目标主机粘贴执行：自动下载对应二进制，写入白名单与平台公钥并注册为系统服务。命令中的 <code>&lt;平台出口CIDR&gt;</code> 与 <code>&lt;公钥&gt;</code> 需替换为实际值。"
+            }
+          ]
+        },
+        {
+          "type": "alert",
+          "level": "info",
+          "className": "mt-3",
+          "showIcon": true,
+          "body": "代理场景：默认完全忽略 X-Forwarded-For。仅当 Agent 直接来源在 trusted_proxy_cidrs 中且 trust_proxy_headers=true 时，才从右向左跳过受信代理并取第一个非受信地址。锁死后可在本机执行 znm-agent stop，直接编辑配置文件补充本机白名单后重启。"
+        }
+      ]
+    }
+  ]
+}

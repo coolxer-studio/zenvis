@@ -1,0 +1,458 @@
+{
+  "entity": [
+    {
+      "id": 96010001,
+      "name": "node_manager_metric_sample",
+      "label": "节点资源指标",
+      "description": "节点管理器每 30 秒采集的 CPU、内存、磁盘、负载、网络和进程指标样本",
+      "table_name": "zenvis.node_manager_metric_sample",
+      "data_source": "clickhouse",
+      "sort_column": "collect_time",
+      "auto_create": {
+        "engine": "MergeTree()",
+        "order_by": ["node_uid", "collect_time"],
+        "partition_by": "toYYYYMM(zenvis_insert_time)"
+      },
+      "ttl": {
+        "column": "zenvis_insert_time",
+        "expire_after": 30,
+        "unit": "DAY"
+      }
+    },
+    {
+      "id": 96010002,
+      "name": "node_manager_heartbeat_event",
+      "label": "节点心跳事件",
+      "description": "节点管理器每次从平台拉取 Agent 健康状态的成功或失败记录",
+      "table_name": "zenvis.node_manager_heartbeat_event",
+      "data_source": "clickhouse",
+      "sort_column": "event_time",
+      "auto_create": {
+        "engine": "MergeTree()",
+        "order_by": ["node_uid", "event_time"],
+        "partition_by": "toYYYYMM(zenvis_insert_time)"
+      },
+      "ttl": {
+        "column": "zenvis_insert_time",
+        "expire_after": 30,
+        "unit": "DAY"
+      }
+    }
+  ],
+  "attribute": [
+    {
+      "id": 96011001,
+      "entity": "node_manager_metric_sample",
+      "name": "node_uid",
+      "label": "节点唯一标识",
+      "description": "节点管理器生成的节点 UUID，与 MySQL t_nm_node.node_uid 对应",
+      "column_name": "node_uid",
+      "column_type": "String",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "in"],
+      "display_selected": true,
+      "copyable": true
+    },
+    {
+      "id": 96011002,
+      "entity": "node_manager_metric_sample",
+      "name": "collect_time",
+      "label": "采集时间",
+      "description": "Agent 采集指标的时间，精确到毫秒，UTC",
+      "column_name": "collect_time",
+      "column_type": "DateTime64(3)",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": true,
+      "search_type": "datetime"
+    },
+    {
+      "id": 96011003,
+      "entity": "node_manager_metric_sample",
+      "name": "cpu_percent",
+      "label": "CPU 使用率",
+      "description": "CPU 总使用率百分比，0-100",
+      "column_name": "cpu_percent",
+      "column_type": "Float64",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": true
+    },
+    {
+      "id": 96011004,
+      "entity": "node_manager_metric_sample",
+      "name": "memory_used_bytes",
+      "label": "已用内存",
+      "description": "已使用物理内存字节数",
+      "column_name": "memory_used_bytes",
+      "column_type": "UInt64",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": true
+    },
+    {
+      "id": 96011005,
+      "entity": "node_manager_metric_sample",
+      "name": "memory_total_bytes",
+      "label": "总内存",
+      "description": "物理内存总字节数",
+      "column_name": "memory_total_bytes",
+      "column_type": "UInt64",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": false
+    },
+    {
+      "id": 96011006,
+      "entity": "node_manager_metric_sample",
+      "name": "memory_percent",
+      "label": "内存使用率",
+      "description": "物理内存使用率百分比，0-100",
+      "column_name": "memory_percent",
+      "column_type": "Float64",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": true
+    },
+    {
+      "id": 96011007,
+      "entity": "node_manager_metric_sample",
+      "name": "disk_used_bytes",
+      "label": "已用磁盘",
+      "description": "系统盘已使用字节数",
+      "column_name": "disk_used_bytes",
+      "column_type": "UInt64",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": false
+    },
+    {
+      "id": 96011008,
+      "entity": "node_manager_metric_sample",
+      "name": "disk_total_bytes",
+      "label": "磁盘总量",
+      "description": "系统盘总字节数",
+      "column_name": "disk_total_bytes",
+      "column_type": "UInt64",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": false
+    },
+    {
+      "id": 96011009,
+      "entity": "node_manager_metric_sample",
+      "name": "disk_percent",
+      "label": "磁盘使用率",
+      "description": "系统盘使用率百分比，0-100",
+      "column_name": "disk_percent",
+      "column_type": "Float64",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": true
+    },
+    {
+      "id": 96011010,
+      "entity": "node_manager_metric_sample",
+      "name": "load1",
+      "label": "1 分钟负载",
+      "description": "系统 1 分钟平均负载",
+      "column_name": "load1",
+      "column_type": "Float64",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": false
+    },
+    {
+      "id": 96011011,
+      "entity": "node_manager_metric_sample",
+      "name": "load5",
+      "label": "5 分钟负载",
+      "description": "系统 5 分钟平均负载",
+      "column_name": "load5",
+      "column_type": "Float64",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": false
+    },
+    {
+      "id": 96011012,
+      "entity": "node_manager_metric_sample",
+      "name": "load15",
+      "label": "15 分钟负载",
+      "description": "系统 15 分钟平均负载",
+      "column_name": "load15",
+      "column_type": "Float64",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": false
+    },
+    {
+      "id": 96011013,
+      "entity": "node_manager_metric_sample",
+      "name": "net_rx_rate",
+      "label": "网络接收速率",
+      "description": "自上次采集以来的接收速率，字节/秒",
+      "column_name": "net_rx_rate",
+      "column_type": "UInt64",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": false
+    },
+    {
+      "id": 96011014,
+      "entity": "node_manager_metric_sample",
+      "name": "net_tx_rate",
+      "label": "网络发送速率",
+      "description": "自上次采集以来的发送速率，字节/秒",
+      "column_name": "net_tx_rate",
+      "column_type": "UInt64",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": false
+    },
+    {
+      "id": 96011015,
+      "entity": "node_manager_metric_sample",
+      "name": "process_count",
+      "label": "进程数",
+      "description": "采集时系统进程总数",
+      "column_name": "process_count",
+      "column_type": "UInt32",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": false
+    },
+    {
+      "id": 96011016,
+      "entity": "node_manager_metric_sample",
+      "name": "uptime_seconds",
+      "label": "运行时长",
+      "description": "节点操作系统连续运行秒数",
+      "column_name": "uptime_seconds",
+      "column_type": "UInt64",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": false
+    },
+    {
+      "id": 96011017,
+      "entity": "node_manager_metric_sample",
+      "name": "agent_version",
+      "label": "Agent 版本",
+      "description": "上报指标的 znm-agent 版本",
+      "column_name": "agent_version",
+      "column_type": "String",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "in", "match"],
+      "display_selected": true
+    },
+    {
+      "id": 96011018,
+      "entity": "node_manager_metric_sample",
+      "name": "hostname",
+      "label": "主机名",
+      "description": "节点操作系统主机名",
+      "column_name": "hostname",
+      "column_type": "String",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "in", "match"],
+      "display_selected": true,
+      "copyable": true
+    },
+    {
+      "id": 96011019,
+      "entity": "node_manager_metric_sample",
+      "name": "os",
+      "label": "操作系统",
+      "description": "Agent 运行的操作系统，如 linux、windows、darwin",
+      "column_name": "os",
+      "column_type": "String",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "in"],
+      "display_selected": false
+    },
+    {
+      "id": 96011020,
+      "entity": "node_manager_metric_sample",
+      "name": "arch",
+      "label": "CPU 架构",
+      "description": "Agent 运行的 CPU 架构，如 amd64、arm64",
+      "column_name": "arch",
+      "column_type": "String",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "in"],
+      "display_selected": false
+    },
+    {
+      "id": 96011021,
+      "entity": "node_manager_metric_sample",
+      "name": "platform",
+      "label": "平台版本",
+      "description": "操作系统发行版或平台名称",
+      "column_name": "platform",
+      "column_type": "String",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "in", "match"],
+      "display_selected": false
+    },
+    {
+      "id": 96011031,
+      "entity": "node_manager_heartbeat_event",
+      "name": "node_uid",
+      "label": "节点唯一标识",
+      "description": "节点管理器生成的节点 UUID，与 MySQL t_nm_node.node_uid 对应",
+      "column_name": "node_uid",
+      "column_type": "String",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "in"],
+      "display_selected": true,
+      "copyable": true
+    },
+    {
+      "id": 96011032,
+      "entity": "node_manager_heartbeat_event",
+      "name": "event_time",
+      "label": "心跳时间",
+      "description": "平台发起健康检查的时间，精确到毫秒，UTC",
+      "column_name": "event_time",
+      "column_type": "DateTime64(3)",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": true,
+      "search_type": "datetime"
+    },
+    {
+      "id": 96011033,
+      "entity": "node_manager_heartbeat_event",
+      "name": "success",
+      "label": "是否成功",
+      "description": "健康检查和指标拉取是否成功",
+      "column_name": "success",
+      "column_type": "Bool",
+      "operators": ["equal", "notequal", "isnull", "isnotnull"],
+      "display_selected": true
+    },
+    {
+      "id": 96011034,
+      "entity": "node_manager_heartbeat_event",
+      "name": "latency_ms",
+      "label": "延迟",
+      "description": "平台请求 Agent 的总耗时，毫秒",
+      "column_name": "latency_ms",
+      "column_type": "UInt32",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": true
+    },
+    {
+      "id": 96011035,
+      "entity": "node_manager_heartbeat_event",
+      "name": "error_code",
+      "label": "错误码",
+      "description": "失败时平台生成的稳定错误码，如 TIMEOUT、AGENT_ERROR、INTERNAL",
+      "column_name": "error_code",
+      "column_type": "String",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "in"],
+      "display_selected": true
+    },
+    {
+      "id": 96011036,
+      "entity": "node_manager_heartbeat_event",
+      "name": "error_summary",
+      "label": "错误摘要",
+      "description": "脱敏后的失败摘要，不包含凭据和堆栈",
+      "column_name": "error_summary",
+      "column_type": "String",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "match"],
+      "display_selected": false
+    },
+    {
+      "id": 96011037,
+      "entity": "node_manager_heartbeat_event",
+      "name": "agent_version",
+      "label": "Agent 版本",
+      "description": "成功心跳时上报的 znm-agent 版本",
+      "column_name": "agent_version",
+      "column_type": "String",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "in", "match"],
+      "display_selected": false
+    },
+    {
+      "id": 96011038,
+      "entity": "node_manager_heartbeat_event",
+      "name": "status",
+      "label": "心跳状态",
+      "description": "ONLINE 或 FAILED",
+      "column_name": "status",
+      "column_type": "String",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "in"],
+      "display_selected": true
+    },
+    {
+      "id": 96011039,
+      "entity": "node_manager_heartbeat_event",
+      "name": "http_status",
+      "label": "HTTP 状态码",
+      "description": "失败时为平台推断的状态码，成功为 200",
+      "column_name": "http_status",
+      "column_type": "UInt16",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "greatthan", "greatequalthan", "lessthan", "lessequalthan", "between"],
+      "display_selected": false
+    },
+    {
+      "id": 96011040,
+      "entity": "node_manager_heartbeat_event",
+      "name": "error_kind",
+      "label": "错误类型",
+      "description": "TIMEOUT、NETWORK、INTERNAL 等错误分类",
+      "column_name": "error_kind",
+      "column_type": "String",
+      "operators": ["equal", "notequal", "isnull", "isnotnull", "in"],
+      "display_selected": false
+    }
+  ],
+  "operator": [
+    {
+      "id": 96012001,
+      "name": "equal",
+      "label": "等于",
+      "description": "字段值等于给定值"
+    },
+    {
+      "id": 96012002,
+      "name": "notequal",
+      "label": "不等于",
+      "description": "字段值不等于给定值"
+    },
+    {
+      "id": 96012003,
+      "name": "isnull",
+      "label": "为空",
+      "description": "字段值为空"
+    },
+    {
+      "id": 96012004,
+      "name": "isnotnull",
+      "label": "不为空",
+      "description": "字段值不为空"
+    },
+    {
+      "id": 96012005,
+      "name": "in",
+      "label": "包含于",
+      "description": "字段值属于给定集合"
+    },
+    {
+      "id": 96012006,
+      "name": "match",
+      "label": "文本匹配",
+      "description": "字段包含指定文本"
+    },
+    {
+      "id": 96012007,
+      "name": "greatthan",
+      "label": "大于",
+      "description": "字段值大于给定值"
+    },
+    {
+      "id": 96012008,
+      "name": "greatequalthan",
+      "label": "大于等于",
+      "description": "字段值大于或等于给定值"
+    },
+    {
+      "id": 96012009,
+      "name": "lessthan",
+      "label": "小于",
+      "description": "字段值小于给定值"
+    },
+    {
+      "id": 96012010,
+      "name": "lessequalthan",
+      "label": "小于等于",
+      "description": "字段值小于或等于给定值"
+    },
+    {
+      "id": 96012011,
+      "name": "between",
+      "label": "介于",
+      "description": "字段值位于给定区间"
+    }
+  ]
+}

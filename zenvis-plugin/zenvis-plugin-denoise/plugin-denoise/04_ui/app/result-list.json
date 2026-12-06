@@ -1,0 +1,151 @@
+{
+  "type": "page",
+  "title": "降噪结果",
+  "subTitle": "单事件结果与动态簇结果的成员数、风险分、优先级和判定原因",
+  "body": [
+    {
+      "type": "alert",
+      "level": "info",
+      "showIcon": true,
+      "body": "结果表保存精确成员总数、最多 1000 个成员 ID 和每类最多 200 个去重样本。默认展示最近 7 天，最长 31 天；筛选 P0/P1 可快速查看高风险结果。"
+    },
+    {
+      "type": "crud",
+      "name": "denoise-result-crud",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/results",
+        "adaptor": "var d=payload&&payload.data?payload.data:{},items=Array.isArray(d.items)?d.items:[];return {status:0,msg:'',data:{rows:items,total:Number(d.total||0)}};"
+      },
+      "defaultParams": {
+        "page": 1,
+        "perPage": 20
+      },
+      "filter": {
+        "title": "结果检索",
+        "body": [
+          {
+            "type": "input-datetime",
+            "name": "from",
+            "label": "开始时间",
+            "clearable": true,
+            "format": "YYYY-MM-DD HH:mm:ss",
+            "inputFormat": "YYYY-MM-DD HH:mm:ss",
+            "valueFormat": "YYYY-MM-DDTHH:mm:ssZ",
+            "timeZone": "Asia/Shanghai",
+            "displayTimeZone": "Asia/Shanghai",
+            "placeholder": "默认最近 7 天"
+          },
+          {
+            "type": "input-datetime",
+            "name": "to",
+            "label": "结束时间",
+            "clearable": true,
+            "format": "YYYY-MM-DD HH:mm:ss",
+            "inputFormat": "YYYY-MM-DD HH:mm:ss",
+            "valueFormat": "YYYY-MM-DDTHH:mm:ssZ",
+            "timeZone": "Asia/Shanghai",
+            "displayTimeZone": "Asia/Shanghai",
+            "placeholder": "默认当前时间"
+          },
+          {
+            "type": "select",
+            "name": "priority",
+            "label": "优先级",
+            "multiple": true,
+            "joinValues": true,
+            "delimiter": ",",
+            "clearable": true,
+            "options": [
+              {"label": "P0", "value": "P0"},
+              {"label": "P1", "value": "P1"},
+              {"label": "P2", "value": "P2"},
+              {"label": "P3", "value": "P3"}
+            ]
+          },
+          {
+            "type": "select",
+            "name": "result_type",
+            "label": "结果类型",
+            "clearable": true,
+            "options": [
+              {"label": "单事件 EVENT", "value": "EVENT"},
+              {"label": "精确去重 EXACT_DUPLICATE", "value": "EXACT_DUPLICATE"},
+              {"label": "时间窗口 TIME_WINDOW_GROUP", "value": "TIME_WINDOW_GROUP"}
+            ]
+          },
+          {
+            "type": "input-text",
+            "name": "source_id",
+            "label": "数据源ID",
+            "clearable": true
+          },
+          {
+            "type": "input-text",
+            "name": "keyword",
+            "label": "关键字",
+            "placeholder": "result_id / event_id / rule_id / IP / 用户 / 主机",
+            "clearable": true
+          }
+        ],
+        "actions": [
+          {"type": "reset", "label": "重置"},
+          {"type": "submit", "label": "查询", "level": "primary"}
+        ]
+      },
+      "columnsTogglable": "auto",
+      "placeholder": "暂无降噪结果",
+      "columns": [
+        {
+          "name": "priority",
+          "label": "优先级",
+          "width": 90,
+          "type": "mapping",
+          "map": {
+            "P0": "<span class='label label-danger'>P0</span>",
+            "P1": "<span class='label label-warning'>P1</span>",
+            "P2": "<span class='label label-info'>P2</span>",
+            "P3": "<span class='label label-default'>P3</span>"
+          }
+        },
+        {"name": "risk_score", "label": "风险分", "width": 90},
+        {"name": "result_type", "label": "结果类型", "width": 160},
+        {"name": "severity", "label": "严重度", "width": 100},
+        {"name": "member_count", "label": "成员数", "width": 90},
+        {"name": "source_name", "label": "数据源", "width": 150},
+        {"name": "first_event_time", "label": "首次事件", "type": "datetime", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai", "width": 190},
+        {"name": "last_event_time", "label": "最后事件", "type": "datetime", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai", "width": 190},
+        {"name": "src_ip", "label": "源IP", "width": 130},
+        {"name": "dst_ip", "label": "目的IP", "width": 130},
+        {
+          "name": "priority_reason",
+          "label": "优先级原因",
+          "type": "tpl",
+          "tpl": "<span class=\"text-truncate d-inline-block\" style=\"max-width:360px\">${priority_reason}</span>",
+          "popOver": {
+            "trigger": "hover",
+            "body": {
+              "type": "tpl",
+              "tpl": "<div style=\"white-space:pre-wrap;max-width:560px\">${priority_reason}</div>"
+            }
+          }
+        },
+        {
+          "type": "operation",
+          "label": "操作",
+          "width": 90,
+          "buttons": [
+            {
+              "type": "button",
+              "label": "详情",
+              "level": "link",
+              "actionType": "url",
+              "url": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail-result?record_id=${result_id}",
+              "blank": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

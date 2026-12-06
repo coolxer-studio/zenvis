@@ -1,0 +1,195 @@
+{
+  "type": "page",
+  "title": "风险评分 Profile",
+  "subTitle": "六维 100 分权重、枚举映射与 P0-P3 阈值；同一时间只允许一个 ACTIVE",
+  "body": [
+    {
+      "type": "service",
+      "name": "denoise-score-auth",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/auth",
+        "adaptor": "var d=payload&&payload.data?payload.data:{};return {status:0,msg:'',data:{can_write:!!d.can_write,auth_mode:d.auth_mode||'PAGE'}};"
+      },
+      "messages": {
+        "fetchFailed": "登录状态不可用，写操作保持隐藏"
+      },
+      "body": [
+        {
+          "type": "alert",
+          "level": "info",
+          "showIcon": true,
+          "visibleOn": "${can_write !== false}",
+          "body": "六维权重必须合计 100：severity 30、confidence 20、asset_criticality 15、attack_stage 15、frequency 10、breadth 10。修改从下一次运行生效，不自动重算历史结果。"
+        },
+        {
+          "type": "alert",
+          "level": "warning",
+          "showIcon": true,
+          "visibleOn": "${can_write === false}",
+          "body": "当前页面为只读模式：请先登录 ZenVis。API Bearer 调用仍可维护评分 Profile。"
+        },
+        {
+          "type": "crud",
+          "name": "denoise-score-crud",
+          "api": {
+            "method": "get",
+            "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/score-profiles",
+            "adaptor": "var d=payload&&payload.data?payload.data:{},items=Array.isArray(d.items)?d.items:[];return {status:0,msg:'',data:{rows:items,total:Number(d.total||0)}};"
+          },
+          "defaultParams": {
+            "page": 1,
+            "perPage": 20
+          },
+          "headerToolbar": [
+            {
+              "type": "button",
+              "label": "新建评分 Profile",
+              "icon": "fa-solid fa-plus",
+              "level": "primary",
+              "visibleOn": "${can_write}",
+              "actionType": "dialog",
+              "dialog": {
+                "title": "新建评分 Profile",
+                "size": "xl",
+                "body": {
+                  "type": "form",
+                  "name": "denoise-score-create",
+                  "mode": "horizontal",
+                  "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/score-profiles",
+                  "reload": "denoise-score-crud",
+                  "body": [
+                    {"type": "input-text", "name": "name", "label": "名称", "required": true, "maxLength": 120},
+                    {"type": "textarea", "name": "description", "label": "描述", "minRows": 2, "maxLength": 1000},
+                    {
+                      "type": "textarea",
+                      "name": "weights",
+                      "label": "权重 JSON",
+                      "value": "{\"severity\":30,\"confidence\":20,\"asset_criticality\":15,\"attack_stage\":15,\"frequency\":10,\"breadth\":10}",
+                      "minRows": 4,
+                      "maxLength": 4000
+                    },
+                    {
+                      "type": "textarea",
+                      "name": "mappings",
+                      "label": "映射 JSON",
+                      "minRows": 10,
+                      "maxLength": 20000,
+                      "placeholder": "留空使用默认严重度、资产重要性、攻击阶段、频次和影响广度映射"
+                    },
+                    {
+                      "type": "textarea",
+                      "name": "thresholds",
+                      "label": "阈值 JSON",
+                      "value": "{\"p0\":85,\"p1\":70,\"p2\":50}",
+                      "minRows": 3,
+                      "maxLength": 2000
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "columnsTogglable": "auto",
+          "placeholder": "暂无评分 Profile",
+          "columns": [
+            {"name": "id", "label": "ID", "width": 70, "sortable": true},
+            {"name": "name", "label": "名称", "width": 200},
+            {
+              "name": "active",
+              "label": "状态",
+              "width": 100,
+              "type": "mapping",
+              "map": {
+                "true": "<span class='label label-success'>ACTIVE</span>",
+                "false": "<span class='label label-default'>INACTIVE</span>"
+              }
+            },
+            {
+              "name": "weights",
+              "label": "权重",
+              "type": "tpl",
+              "tpl": "<span class=\"text-truncate d-inline-block\" style=\"max-width:360px\">${weights}</span>",
+              "popOver": {
+                "trigger": "hover",
+                "body": {
+                  "type": "tpl",
+                  "tpl": "<pre style=\"white-space:pre-wrap;max-width:720px\">${weights}</pre>"
+                }
+              }
+            },
+            {
+              "name": "thresholds",
+              "label": "阈值",
+              "type": "tpl",
+              "tpl": "<span class=\"text-truncate d-inline-block\" style=\"max-width:260px\">${thresholds}</span>",
+              "popOver": {
+                "trigger": "hover",
+                "body": {
+                  "type": "tpl",
+                  "tpl": "<pre style=\"white-space:pre-wrap;max-width:560px\">${thresholds}</pre>"
+                }
+              }
+            },
+            {"name": "create_time", "label": "创建时间", "width": 190},
+            {"name": "update_time", "label": "更新时间", "width": 190},
+            {
+              "type": "operation",
+              "label": "操作",
+              "width": 220,
+              "buttons": [
+                {
+                  "type": "button",
+                  "label": "编辑",
+                  "level": "link",
+                  "visibleOn": "${can_write}",
+                  "actionType": "dialog",
+                  "dialog": {
+                    "title": "编辑评分 Profile · ${name}",
+                    "size": "xl",
+                    "body": {
+                      "type": "form",
+                      "name": "denoise-score-edit",
+                      "mode": "horizontal",
+                      "initApi": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/score-profiles/${id}",
+                      "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/score-profiles/${id}/update",
+                      "reload": "denoise-score-crud",
+                      "body": [
+                        {"type": "input-text", "name": "name", "label": "名称", "required": true, "maxLength": 120},
+                        {"type": "textarea", "name": "description", "label": "描述", "minRows": 2, "maxLength": 1000},
+                        {"type": "textarea", "name": "weights", "label": "权重 JSON", "minRows": 4, "maxLength": 4000},
+                        {"type": "textarea", "name": "mappings", "label": "映射 JSON", "minRows": 10, "maxLength": 20000},
+                        {"type": "textarea", "name": "thresholds", "label": "阈值 JSON", "minRows": 3, "maxLength": 2000}
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "label": "激活",
+                  "level": "link",
+                  "visibleOn": "${can_write && !active}",
+                  "actionType": "ajax",
+                  "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/score-profiles/${id}/activate",
+                  "confirmText": "确定激活评分 Profile“${name}”吗？其他 Profile 将自动变为 INACTIVE。",
+                  "reload": "denoise-score-crud"
+                },
+                {
+                  "type": "button",
+                  "label": "删除",
+                  "level": "link",
+                  "className": "text-danger",
+                  "visibleOn": "${can_write && !active}",
+                  "actionType": "ajax",
+                  "api": "delete:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/score-profiles/${id}",
+                  "confirmText": "确定删除评分 Profile“${name}”吗？",
+                  "reload": "denoise-score-crud"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

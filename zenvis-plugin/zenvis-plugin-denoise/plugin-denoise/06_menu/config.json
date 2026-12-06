@@ -1,0 +1,12 @@
+[
+  {
+    "name": "日志降噪配置",
+    "type": "POLICY_CONFIG",
+    "params": "com.coolxer.plugin.denoise.app"
+  },
+  {
+    "name": "日志降噪",
+    "type": "LOW_CODE_APP",
+    "params": "com.coolxer.plugin.denoise.app"
+  }
+]

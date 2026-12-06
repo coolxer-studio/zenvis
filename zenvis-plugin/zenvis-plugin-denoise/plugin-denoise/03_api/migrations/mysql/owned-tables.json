@@ -1,0 +1,10 @@
+{
+  "tables": [
+    "t_denoise_rule",
+    "t_denoise_score_profile",
+    "t_denoise_run",
+    "t_denoise_schedule",
+    "t_denoise_worker_lease",
+    "t_denoise_audit"
+  ]
+}

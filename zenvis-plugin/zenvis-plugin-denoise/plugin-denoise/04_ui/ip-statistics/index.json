@@ -1,0 +1,700 @@
+{
+  "type": "page",
+  "title": "BTW IP 数据统计",
+  "subTitle": "在指定时间范围内调查当前 IP 在 BTW 原始日志中的真实对端关系与安全事件分布",
+  "body": [
+    {
+      "type": "form",
+      "id": "denoise_ip_relation_form",
+      "name": "ip_relation_form",
+      "title": "IP 安全调查（BTW 原始日志）",
+      "mode": "horizontal",
+      "wrapWithPanel": true,
+      "data": {
+        "ip": "${ip || params.ip || ''}",
+        "time_range": "${params.startTime || startTime || 'today-6days'},${params.endTime || endTime || 'now'}",
+        "limit": "${limit || params.limit || 50}",
+        "relation_query_failed": false,
+        "timeline_query_failed": false,
+        "type_statistics_query_failed": false
+      },
+      "target": "denoise_ip_relation_service,denoise_ip_timeline_service,denoise_ip_type_statistics_service",
+      "resetAfterSubmit": false,
+      "actions": [
+        {
+          "type": "button",
+          "label": "重置",
+          "onEvent": {
+            "click": {
+              "actions": [
+                {
+                  "actionType": "setValue",
+                  "componentId": "denoise_ip_relation_form",
+                  "args": {
+                    "value": {
+                      "ip": "",
+                      "time_range": "today-6days,now",
+                      "limit": 50,
+                      "relation_query_failed": false,
+                      "timeline_query_failed": false,
+                      "peer_rows": [],
+                      "graph_nodes": [],
+                      "graph_links": []
+                    }
+                  }
+                },
+                {
+                  "actionType": "setValue",
+                  "componentId": "denoise_ip_relation_service",
+                  "args": {
+                    "value": {
+                      "relation_query_failed": false,
+                      "total": null,
+                      "relation_total": null,
+                      "peer_count": null,
+                      "peer_total": null,
+                      "peer_rows": [],
+                      "graph_nodes": [],
+                      "graph_links": []
+                    }
+                  }
+                },
+                {
+                  "actionType": "setValue",
+                  "componentId": "denoise_ip_timeline_service",
+                  "args": {
+                    "value": {
+                      "timeline_total": null,
+                      "timeline_inbound_total": null,
+                      "timeline_outbound_total": null,
+                      "timeline_rows": [],
+                      "timeline_bucket_count": 0,
+                      "timeline_query_failed": false
+                    }
+                  }
+                },
+                {
+                  "actionType": "setValue",
+                  "componentId": "denoise_ip_type_statistics_service",
+                  "args": {
+                    "value": {
+                      "type_statistics_total": null,
+                      "type_statistics_mapping_count": null,
+                      "type_statistics_matched_count": null,
+                      "type_statistics_rows": [],
+                      "type_statistics_echarts_option": {},
+                      "type_statistics_query_failed": false
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "submit",
+          "label": "查询",
+          "level": "primary",
+          "icon": "fa-solid fa-diagram-project"
+        }
+      ],
+      "body": [
+        {
+          "type": "grid",
+          "columns": [
+            {
+              "md": 4,
+              "body": {
+                "type": "input-text",
+                "name": "ip",
+                "label": "中心 IP",
+                "required": true,
+                "clearable": true,
+                "placeholder": "请输入 IPv4 或 IPv6 地址"
+              }
+            },
+            {
+              "md": 5,
+              "body": {
+                "type": "input-datetime-range",
+                "name": "time_range",
+                "label": "查询时间",
+                "required": true,
+                "clearable": false,
+                "joinValues": true,
+                "delimiter": ",",
+                "format": "YYYY-MM-DD HH:mm:ss",
+                "inputFormat": "YYYY-MM-DD HH:mm:ss",
+                "displayFormat": "YYYY-MM-DD HH:mm:ss",
+                "valueFormat": "YYYY-MM-DD HH:mm:ss",
+                "timeFormat": "HH:mm:ss",
+                "placeholder": "开始时间,结束时间"
+              }
+            },
+            {
+              "md": 3,
+              "body": {
+                "type": "select",
+                "name": "limit",
+                "label": "关联 Top N",
+                "required": true,
+                "clearable": false,
+                "options": [
+                  {
+                    "label": "Top 20",
+                    "value": 20
+                  },
+                  {
+                    "label": "Top 50",
+                    "value": 50
+                  },
+                  {
+                    "label": "Top 100",
+                    "value": 100
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "alert",
+          "level": "info",
+          "showIcon": true,
+          "visibleOn": "${!ip}",
+          "body": "请输入中心 IP。默认统计包含今天在内的最近 7 个自然日，单次查询最长 90 天。"
+        },
+        {
+          "type": "service",
+          "id": "denoise_ip_relation_service",
+          "name": "denoise_ip_relation_service",
+          "initFetch": true,
+          "api": {
+            "method": "post",
+            "url": "/zenvis/api/v1/entity/relations/query",
+            "data": {
+              "ip": "${ip || params.ip || ''}",
+              "time_range": "${time_range || ''}",
+              "limit": "${limit || params.limit || 50}"
+            },
+            "sendOn": "${!!(ip || params.ip)}",
+            "requestAdaptor": "var raw = api.data || {}; var range = Array.isArray(raw.time_range) ? raw.time_range : String(raw.time_range || '').split(','); var pad = function(value) { return String(value).padStart(2, '0'); }; var formatDate = function(date) { return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds()); }; var resolveDate = function(value) { var text = String(value || '').trim(); if (text === 'now') return formatDate(new Date()); if (text === 'today-6days') { var date = new Date(); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() - 6); return formatDate(date); } var normalized = text.replace('T', ' '); var fraction = normalized.substring(20); if (normalized.length > 20 && normalized.charAt(19) === '.' && fraction.length <= 9 && fraction.split('').every(function(character) { return character >= '0' && character <= '9'; })) normalized = normalized.substring(0, 19); return normalized; }; var parseDate = function(value) { var match = String(value).match(/^(\\d{4})-(\\d{2})-(\\d{2}) (\\d{2}):(\\d{2}):(\\d{2})$/); if (!match) throw new Error('时间格式必须为 yyyy-MM-dd HH:mm:ss'); var date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6])); if (formatDate(date) !== value) throw new Error('时间值不合法'); return date; }; var startTime = resolveDate(range[0] || 'today-6days'); var endTime = resolveDate(range[1] || 'now'); var start = parseDate(startTime); var end = parseDate(endTime); if (start.getTime() > end.getTime()) throw new Error('开始时间不得晚于结束时间'); if (end.getTime() - start.getTime() > 90 * 24 * 60 * 60 * 1000) throw new Error('查询时间跨度不得超过 90 天'); var entities = ['denoise_btw_0001_controlled_event','denoise_btw_0002_security_threat_event','denoise_btw_0003_propagation_event','denoise_btw_0004_topic_event']; var mappings = [{entity:'denoise_btw_0001_controlled_event',source_field:'src_ip',target_field:'dst_ip',time_field:'found_time'},{entity:'denoise_btw_0002_security_threat_event',source_field:'src_ip',target_field:'dst_ip',time_field:'found_time'},{entity:'denoise_btw_0003_propagation_event',source_field:'src_ip',target_field:'dst_ip',time_field:'found_time'},{entity:'denoise_btw_0004_topic_event',source_field:'src_ip',target_field:'dest_ip',time_field:'event_time'}]; api.data = {focus_value:String(raw.ip || '').trim(),time_range:{preset:'CUSTOM',start_time:startTime.replace(' ','T'),end_time:endTime.replace(' ','T')},limit:Number(raw.limit || 50),mappings:mappings}; return api;",
+            "adaptor": "var __d=payload&&payload.data&&payload.data.result?payload.data:(payload&&payload.result?payload:{});var __r=__d.result||{},__m=__d.meta||{};__r.ip=__r.focus_value;__r.total=Number(__r.relation_total||0);var __normalizeTime=function(value){var text=String(value||'').replace('T',' '),fraction=text.substring(20);if(text.length>20&&text.charAt(19)==='.'&&fraction.length<=9&&fraction.split('').every(function(character){return character>='0'&&character<='9';}))text=text.substring(0,19);return text;};__r.start_time=__normalizeTime(__m.start_time);__r.end_time=__normalizeTime(__m.end_time);__r.time_zone=__m.time_zone;(Array.isArray(__r.peers)?__r.peers:[]).forEach(function(p){p.ip=p.value;});payload={status:0,data:__r};var response = payload || {}; if (response.status === undefined && response.data && response.data.status !== undefined) response = response.data; if (response.status !== undefined && Number(response.status) !== 0) return response; var data = response.status !== undefined ? (response.data || {}) : response; var peers = Array.isArray(data.peers) ? data.peers : []; var centerIp = String(data.ip || ''); var colors = {center:'#1d4ed8',inbound:'#0891b2',outbound:'#f59e0b',both:'#7c3aed'}; var nodes = [{id:'center',name:centerIp,value:Number(data.relation_total || 0),symbolSize:82,category:0,fixed:true,x:500,y:300,peer:false,itemStyle:{color:colors.center,borderColor:'#dbeafe',borderWidth:6},label:{show:true,fontSize:15,fontWeight:700,color:'#0f172a'}}]; var links = []; var peerRows = []; peers.forEach(function(peer, index) { var inbound = Number(peer.inbound || 0); var outbound = Number(peer.outbound || 0); var total = Number(peer.total || 0); var direction = inbound > 0 && outbound > 0 ? 'both' : (inbound > 0 ? 'inbound' : 'outbound'); var directionLabel = direction === 'both' ? '双向' : (direction === 'inbound' ? '入站' : '出站'); var angle = peers.length ? Math.PI * 2 * index / peers.length : 0; var radius = 210 + (index % 3) * 28; var entities = Array.isArray(peer.entities) ? peer.entities : []; nodes.push({id:'peer-' + index,name:String(peer.ip || ''),ip:String(peer.ip || ''),startTime:String(data.start_time || ''),endTime:String(data.end_time || ''),value:total,inbound:inbound,outbound:outbound,direction:direction,directionLabel:directionLabel,entityText:entities.map(function(item) { return String(item.label || item.entity || '') + ' ' + Number(item.total || 0); }).join('；'),symbolSize:Math.min(68, 24 + Math.log(total + 1) * 9),category:direction === 'inbound' ? 1 : (direction === 'outbound' ? 2 : 3),x:500 + Math.cos(angle) * radius,y:300 + Math.sin(angle) * radius,peer:true,itemStyle:{color:colors[direction],borderColor:'#ffffff',borderWidth:2},label:{show:index < 20,fontSize:11,color:'#334155'}}); if (outbound > 0) links.push({source:'center',target:'peer-' + index,value:outbound,direction:'出站',lineStyle:{color:colors.outbound,width:Math.min(6,1.5 + Math.log(outbound + 1)),curveness:inbound > 0 ? 0.14 : 0.04},symbol:['none','arrow'],symbolSize:[0,9]}); if (inbound > 0) links.push({source:'peer-' + index,target:'center',value:inbound,direction:'入站',lineStyle:{color:colors.inbound,width:Math.min(6,1.5 + Math.log(inbound + 1)),curveness:outbound > 0 ? 0.14 : 0.04},symbol:['none','arrow'],symbolSize:[0,9]}); peerRows.push({ip:String(peer.ip || ''),startTime:String(data.start_time || ''),endTime:String(data.end_time || ''),total:total,inbound:inbound,outbound:outbound,direction:directionLabel,entities_text:entities.map(function(item) { return String(item.label || item.entity || '') + '（' + Number(item.total || 0) + '）'; }).join('、')}); }); data.graph_nodes = nodes; data.graph_links = links; data.peer_rows = peerRows; data.relation_query_failed = false; if (data.start_time && data.end_time) data.time_range = data.start_time + ',' + data.end_time; return {status:0,msg:String(response.msg || ''),data:data};"
+          },
+          "messages": {
+            "fetchSuccess": "关系查询完成",
+            "fetchFailed": "关系查询失败，请检查接口返回信息、时间范围和字段映射。"
+          },
+          "onEvent": {
+            "fetchSucc": {
+              "actions": [
+                {
+                  "actionType": "setValue",
+                  "componentId": "denoise_ip_relation_service",
+                  "args": {
+                    "value": {
+                      "relation_query_failed": false
+                    }
+                  }
+                }
+              ]
+            },
+            "fetchFail": {
+              "actions": [
+                {
+                  "actionType": "setValue",
+                  "componentId": "denoise_ip_relation_service",
+                  "args": {
+                    "value": {
+                      "relation_query_failed": true,
+                      "peer_rows": [],
+                      "graph_nodes": [],
+                      "graph_links": []
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "body": [
+            {
+              "type": "container",
+              "visibleOn": "${!!ip}",
+              "body": [
+                {
+                  "type": "tpl",
+                  "visibleOn": "${peer_count > 0 && !relation_query_failed}",
+                  "tpl": "<div style=\"color:#475569;margin:0 0 8px\">中心 IP：${ip}　时间：${start_time} 至 ${end_time}（${time_zone}）。方向以中心 IP 为参照，橙色为出站、青色为入站、紫色为双向。</div>"
+                },
+                {
+                  "type": "tpl",
+                  "visibleOn": "${has_more && !relation_query_failed}",
+                  "tpl": "<div style=\"color:#b45309;margin:-4px 0 8px\">关联对端超过 Top ${limit}，当前仅展示流量最高的 ${peer_count} 个 IP；可提高 Top N 或缩小时间范围。</div>"
+                },
+                {
+                  "type": "grid",
+                  "visibleOn": "${peer_count !== undefined && !relation_query_failed}",
+                  "columns": [
+                    {
+                      "md": 3,
+                      "body": {
+                        "type": "panel",
+                        "title": "命中记录",
+                        "body": "<div style='font-size:30px;font-weight:750;color:#1d4ed8'>${total || 0}</div><div style='color:#64748b;margin-top:4px'>时间范围内去重记录数</div>"
+                      }
+                    },
+                    {
+                      "md": 3,
+                      "body": {
+                        "type": "panel",
+                        "title": "关联总量",
+                        "body": "<div style='font-size:30px;font-weight:750;color:#7c3aed'>${relation_total || 0}</div><div style='color:#64748b;margin-top:4px'>排除空对端与自环</div>"
+                      }
+                    },
+                    {
+                      "md": 3,
+                      "body": {
+                        "type": "panel",
+                        "title": "关联 IP",
+                        "body": "<div style='font-size:30px;font-weight:750;color:#0891b2'>${peer_count || 0}<span style='font-size:15px;color:#64748b'> / ${peer_total || 0}</span></div><div style='color:#64748b;margin-top:4px'>当前展示 / 全部对端</div>"
+                      }
+                    },
+                    {
+                      "md": 3,
+                      "body": {
+                        "type": "panel",
+                        "title": "命中数据类型",
+                        "body": "<div style='font-size:30px;font-weight:750;color:#16a34a'>${matched_mapping_count || 0}<span style='font-size:15px;color:#64748b'> / ${mapping_count || 0}</span></div><div style='color:#64748b;margin-top:4px'>命中 / 统计实体</div>"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "tabs",
+                  "tabsMode": "line",
+                  "tabs": [
+                    {
+                      "title": "IP 关系图谱",
+                      "body": [
+                        {
+                          "type": "alert",
+                          "level": "warning",
+                          "showIcon": true,
+                          "visibleOn": "${peer_count === 0 && !relation_query_failed}",
+                          "body": "当前时间范围内没有可展示的真实对端 IP。可调整时间范围，或确认该实体是否包含成对 IP 字段。"
+                        },
+                        {
+                          "type": "chart",
+                          "height": 660,
+                          "visibleOn": "${peer_count > 0}",
+                          "trackExpression": "${graph_nodes}",
+                          "onEvent": {
+                            "click": {
+                              "actions": [
+                                {
+                                  "actionType": "url",
+                                  "expression": "${data.peer === true}",
+                                  "args": {
+                                    "url": "/#/service/low-code-page/com.coolxer.plugin.denoise.ip-statistics?ip=${data.ip|url_encode}&startTime=${data.startTime|url_encode}&endTime=${data.endTime|url_encode}&limit=${limit}",
+                                    "blank": true
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "config": {
+                            "backgroundColor": "#f8fafc",
+                            "animationDurationUpdate": 500,
+                            "tooltip": {
+                              "trigger": "item",
+                              "confine": true,
+                              "formatter": "function(params) { var d = params.data || {}; if (params.dataType === 'edge') return (d.direction || '') + '关联：' + (d.value || 0); if (!d.peer) return '<b>中心 IP</b><br/>' + (d.name || '') + '<br/>关联总量：' + (d.value || 0); return '<b>' + (d.name || '') + '</b><br/>关系：' + (d.directionLabel || '') + '<br/>总量：' + (d.value || 0) + '<br/>入站：' + (d.inbound || 0) + '　出站：' + (d.outbound || 0) + (d.entityText ? '<br/>实体：' + d.entityText : ''); }"
+                            },
+                            "legend": {
+                              "top": 16,
+                              "data": [
+                                "中心 IP",
+                                "入站关联",
+                                "出站关联",
+                                "双向关联"
+                              ]
+                            },
+                            "series": [
+                              {
+                                "type": "graph",
+                                "layout": "force",
+                                "symbol": "circle",
+                                "roam": true,
+                                "draggable": true,
+                                "data": "${graph_nodes || []}",
+                                "links": "${graph_links || []}",
+                                "categories": [
+                                  {
+                                    "name": "中心 IP",
+                                    "itemStyle": {
+                                      "color": "#1d4ed8"
+                                    }
+                                  },
+                                  {
+                                    "name": "入站关联",
+                                    "itemStyle": {
+                                      "color": "#0891b2"
+                                    }
+                                  },
+                                  {
+                                    "name": "出站关联",
+                                    "itemStyle": {
+                                      "color": "#f59e0b"
+                                    }
+                                  },
+                                  {
+                                    "name": "双向关联",
+                                    "itemStyle": {
+                                      "color": "#7c3aed"
+                                    }
+                                  }
+                                ],
+                                "force": {
+                                  "repulsion": 400,
+                                  "gravity": 0.06,
+                                  "edgeLength": [
+                                    135,
+                                    250
+                                  ],
+                                  "layoutAnimation": true
+                                },
+                                "lineStyle": {
+                                  "opacity": 0.72
+                                },
+                                "label": {
+                                  "position": "right",
+                                  "formatter": "{b}"
+                                },
+                                "emphasis": {
+                                  "focus": "adjacency",
+                                  "lineStyle": {
+                                    "width": 6,
+                                    "opacity": 1
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "table",
+                          "title": "关联 IP 明细",
+                          "source": "${peer_rows || []}",
+                          "visibleOn": "${peer_count > 0}",
+                          "columns": [
+                            {
+                              "name": "ip",
+                              "label": "对端 IP",
+                              "type": "link",
+                              "body": {
+                                "type": "tpl",
+                                "tpl": "${ip}"
+                              },
+                              "href": "/#/service/low-code-page/com.coolxer.plugin.denoise.ip-statistics?ip=${ip|url_encode}&startTime=${startTime|url_encode}&endTime=${endTime|url_encode}&limit=${limit}",
+                              "blank": false,
+                              "copyable": true
+                            },
+                            {
+                              "name": "direction",
+                              "label": "关系方向"
+                            },
+                            {
+                              "name": "total",
+                              "label": "关联总量",
+                              "sortable": true
+                            },
+                            {
+                              "name": "inbound",
+                              "label": "入站",
+                              "sortable": true
+                            },
+                            {
+                              "name": "outbound",
+                              "label": "出站",
+                              "sortable": true
+                            },
+                            {
+                              "name": "entities_text",
+                              "label": "实体分布"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "title": "安全事件时间轴",
+                      "body": {
+                        "type": "service",
+                        "id": "denoise_ip_timeline_service",
+                        "name": "denoise_ip_timeline_service",
+                        "initFetch": true,
+                        "trackExpression": "${ip}|${time_range}|${start_time}|${end_time}",
+                        "api": {
+                          "method": "post",
+                          "url": "/zenvis/api/v1/entity/relation-timeline/query",
+                          "data": {
+                            "ip": "${ip || params.ip || ''}",
+                            "time_range": "${time_range || ''}",
+                            "start_time": "${start_time || startTime || params.startTime || ''}",
+                            "end_time": "${end_time || endTime || params.endTime || ''}"
+                          },
+                          "sendOn": "${!!(ip || params.ip)}",
+                          "requestAdaptor": "var raw = api.data || {}; var range = Array.isArray(raw.time_range) ? raw.time_range : String(raw.time_range || '').split(','); var pad = function(value) { return String(value).padStart(2, '0'); }; var formatDate = function(date) { return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds()); }; var resolveDate = function(value) { var text = String(value || '').trim(); if (text === 'now') return formatDate(new Date()); if (text === 'today-6days') { var date = new Date(); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() - 6); return formatDate(date); } var normalized = text.replace('T', ' '); var fraction = normalized.substring(20); if (normalized.length > 20 && normalized.charAt(19) === '.' && fraction.length <= 9 && fraction.split('').every(function(character) { return character >= '0' && character <= '9'; })) normalized = normalized.substring(0, 19); return normalized; }; var parseDate = function(value) { var match = String(value).match(/^(\\d{4})-(\\d{2})-(\\d{2}) (\\d{2}):(\\d{2}):(\\d{2})$/); if (!match) throw new Error('时间格式必须为 yyyy-MM-dd HH:mm:ss'); var date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6])); if (formatDate(date) !== value) throw new Error('时间值不合法'); return date; }; var startTime = resolveDate(range[0] || raw.start_time || 'today-6days'); var endTime = resolveDate(range[1] || raw.end_time || 'now'); var start = parseDate(startTime); var end = parseDate(endTime); if (start.getTime() > end.getTime()) throw new Error('开始时间不得晚于结束时间'); if (end.getTime() - start.getTime() > 90 * 24 * 60 * 60 * 1000) throw new Error('查询时间跨度不得超过 90 天'); api.data = {focus_value:String(raw.ip || '').trim(),time_range:{preset:'CUSTOM',start_time:startTime.replace(' ','T'),end_time:endTime.replace(' ','T')},granularity:'AUTO',category_limit:20,mappings:[{entity:'denoise_btw_0001_controlled_event',source_field:'src_ip',target_field:'dst_ip',time_field:'found_time',category_field:'event_id',category_extraction:{type:'SUBSTRING',start:2,length:6}},{entity:'denoise_btw_0002_security_threat_event',source_field:'src_ip',target_field:'dst_ip',time_field:'found_time',category_field:'event_id',category_extraction:{type:'SUBSTRING',start:2,length:6}},{entity:'denoise_btw_0003_propagation_event',source_field:'src_ip',target_field:'dst_ip',time_field:'found_time',category_field:'event_id',category_extraction:{type:'SUBSTRING',start:2,length:6}},{entity:'denoise_btw_0004_topic_event',source_field:'src_ip',target_field:'dest_ip',time_field:'event_time',category_field:'event_id',category_extraction:{type:'SUBSTRING',start:2,length:6}}]}; return api;",
+                          "adaptor": "var __d=payload&&payload.data&&payload.data.result?payload.data:(payload&&payload.result?payload:{});var __r=__d.result||{},__rows=Array.isArray(__r.rows)?__r.rows:[],__index={},__total=0,__inbound=0,__outbound=0;__rows.forEach(function(r){var b=__index[r.bucket];if(!b)b=__index[r.bucket]={time:r.bucket,inbound_total:0,outbound_total:0,inbound:[],outbound:[]};var n=Number(r.value||0),dir=r.direction==='inbound'?'inbound':'outbound';b[dir].push({event_type:r.category,total:n});b[dir+'_total']+=n;__total+=n;if(dir==='inbound')__inbound+=n;else __outbound+=n;});payload={status:0,data:{ip:__r.focus_value,granularity:__d.meta&&__d.meta.granularity,total:__total,inbound_total:__inbound,outbound_total:__outbound,buckets:Object.keys(__index).sort().map(function(k){return __index[k];})}};var response = payload || {}; if (response.status === undefined && response.data && response.data.status !== undefined) response = response.data; if (response.status !== undefined && Number(response.status) !== 0) return response; var data = response.status !== undefined ? (response.data || {}) : response; var names = {\"999999\":\"其他\",\"000000\":\"非安全事件\",\"010101\":\"僵尸网络\",\"010102\":\"远控木马\",\"010103\":\"勒索软件\",\"010104\":\"蠕虫程序\",\"010105\":\"挖矿程序\",\"010106\":\"流氓软件\",\"010100\":\"其他受控事件\",\"010200\":\"网页篡改事件\",\"010300\":\"数据泄漏事件\",\"010401\":\"仿冒钓鱼\",\"010402\":\"水坑攻击钓鱼\",\"010403\":\"鱼叉攻击钓鱼\",\"010404\":\"邮件链接钓鱼\",\"010501\":\"IP欺骗\",\"010502\":\"DNS欺骗\",\"010503\":\"ARP缓存欺骗\",\"010504\":\"WLAN劫持\",\"010505\":\"BGP劫持\",\"010506\":\"广播欺诈\",\"010500\":\"其他协议欺骗\",\"010601\":\"违规加密流量事件\",\"010602\":\"隐匿隧道事件\",\"010603\":\"违规网络连接\",\"010701\":\"DNS探测\",\"010702\":\"FTP探测\",\"010703\":\"邮件探测\",\"010704\":\"SNMP探测\",\"010705\":\"SSH探测\",\"010706\":\"Telnet探测\",\"010707\":\"应用扫描\",\"010708\":\"主机扫描\",\"010709\":\"端口扫描\",\"010710\":\"数据库扫描\",\"010801\":\"硬件漏洞利用\",\"010802\":\"操作系统漏洞利用\",\"010803\":\"应用软件漏洞利用\",\"010804\":\"业务逻辑漏洞利用\",\"010805\":\"协议漏洞利用\",\"010901\":\"注入攻击\",\"010902\":\"跨站脚本攻击\",\"010903\":\"跨站请求伪造攻击\",\"010904\":\"文件上传攻击\",\"010905\":\"命令执行攻击\",\"010906\":\"反序列化攻击\",\"010907\":\"身份验证和会话管理攻击\",\"010908\":\"访问控制攻击\",\"010909\":\"目录穿越攻击\",\"011001\":\"违规登录\",\"011002\":\"暴力破解\",\"011003\":\"账号行为异常\",\"011004\":\"凭据攻击\",\"011101\":\"主机非法外联\",\"011102\":\"主机对外攻击\",\"011103\":\"主机进程异常\",\"011104\":\"主机资源异常\",\"011201\":\"操作系统后门利用\",\"011202\":\"应用软件后门利用\",\"011203\":\"协议后门利用\",\"011204\":\"Webshell利用\",\"011301\":\"Flood攻击\",\"011302\":\"电子邮件炸弹\",\"011303\":\"反射攻击\",\"011304\":\"扫段攻击\",\"011305\":\"CC攻击\",\"011306\":\"其他拒绝服务攻击\",\"011307\":\"信号干扰\",\"011401\":\"域名劫持事件\",\"011402\":\"域名转嫁事件\",\"011403\":\"DNS污染事件\",\"011500\":\"APT事件\",\"011600\":\"其他安全事件\",\"011700\":\"网络欺诈事件\",\"020100\":\"恶意IP\",\"020200\":\"恶意域名\",\"020300\":\"恶意URL\",\"020400\":\"恶意电子邮件\",\"020500\":\"恶意短信/彩信\",\"020600\":\"恶意即时通信\",\"020700\":\"恶意网络标识\",\"020800\":\"恶意码号\",\"020900\":\"恶意社交网站账号\",\"021000\":\"其他恶意网络资源\",\"030101\":\"邮件蠕虫\",\"030102\":\"即时消息蠕虫\",\"030103\":\"U盘蠕虫\",\"030104\":\"漏洞利用蠕虫\",\"030105\":\"IRC蠕虫\",\"030106\":\"P2P蠕虫\",\"030107\":\"WEB蠕虫\",\"030108\":\"其他网络蠕虫\",\"030201\":\"盗号木马\",\"030202\":\"网银木马\",\"030203\":\"窃密木马\",\"030204\":\"远程控制木马\",\"030205\":\"广告木马\",\"030206\":\"间谍木马\",\"030207\":\"流量劫持木马\",\"030208\":\"下载者木马\",\"030209\":\"其他特洛伊木马\",\"030210\":\"暗链植入\",\"030301\":\"IRC僵尸软件\",\"030302\":\"HTTP僵尸软件\",\"030303\":\"P2P僵尸软件\",\"030304\":\"TCP僵尸软件\",\"030305\":\"UDP僵尸软件\",\"030306\":\"DDoS 僵尸软件\",\"030307\":\"其他僵尸软件\",\"030401\":\"恶意扣费\",\"030402\":\"信息窃取\",\"030403\":\"远程控制\",\"030404\":\"恶意传播\",\"030405\":\"资费消耗\",\"030406\":\"系统破坏\",\"030407\":\"诱骗欺诈\",\"030408\":\"流氓行为\",\"030500\":\"勒索软件\",\"030601\":\"挖矿病毒\",\"030602\":\"控制挖矿APP\",\"030603\":\"挖矿C&C主机受控\",\"030604\":\"网页挖矿\",\"030605\":\"计算机病毒\",\"030606\":\"恶意代码内嵌网页\",\"030607\":\"恶意代码宿主站点\",\"030608\":\"混合攻击程序\",\"030700\":\"其他恶意程序\",\"040101\":\"硬件漏洞\",\"040102\":\"操作系统漏洞\",\"040103\":\"应用软件漏洞\",\"040104\":\"业务逻辑漏洞\",\"040105\":\"协议漏洞\",\"040201\":\"注入类漏洞\",\"040202\":\"跨站脚本漏洞\",\"040203\":\"跨站请求伪造漏洞\",\"040204\":\"文件上传漏洞\",\"040205\":\"命令执行漏洞\",\"040206\":\"反序列化漏洞\",\"040207\":\"身份认证和会话管理漏洞\",\"040208\":\"访问控制漏洞\",\"040209\":\"目录穿越漏洞\",\"040301\":\"操作系统后门\",\"040302\":\"应用软件后门\",\"040303\":\"web后门\",\"040304\":\"网络协议后门\",\"040401\":\"弱口令配置\",\"040402\":\"明文传输\",\"040403\":\"web配置\",\"040404\":\"中间件配置\",\"040405\":\"数据库配置\",\"040406\":\"网络设备配置\",\"040407\":\"安全设备配置\",\"040408\":\"虚拟化配置\",\"040500\":\"其他安全隐患\",\"050101\":\"SDK攻击\",\"050102\":\"开发环境攻击\",\"050103\":\"其他供应链攻击\",\"050201\":\"软件故障\",\"050202\":\"硬件故障\",\"050301\":\"钓鱼\",\"050302\":\"调虎离山\",\"050303\":\"假托\",\"050304\":\"等价交换\",\"050305\":\"下饵\",\"050401\":\"数据篡改事件\",\"050402\":\"数据假冒事件\",\"050403\":\"数据泄露事件\",\"050404\":\"数据窃取事件\",\"050405\":\"数据拦截事件\",\"050406\":\"位置检测事件\",\"050407\":\"数据投毒事件\",\"050408\":\"数据滥用事件\",\"050409\":\"隐私侵犯事件\",\"050410\":\"数据损失事件\",\"050411\":\"其他数据安全事件\"}; var escapeHtml = function(value) { return String(value === undefined || value === null ? '' : value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;'); }; var side = function(items, emptyText) { var list = Array.isArray(items) ? items.slice() : []; list.sort(function(a,b) { var count = Number(b.total || 0) - Number(a.total || 0); return count || String(a.event_type || '').localeCompare(String(b.event_type || '')); }); var normalized = list.map(function(item) { var code = String(item.event_type || 'unknown'); return {code:code,name:names[code] || '未识别分类',total:Number(item.total || 0)}; }); var html = normalized.slice(0,5).map(function(item) { return '<div style=\\'display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dashed rgba(100,116,139,.22)\\'><span style=\\'min-width:0;overflow-wrap:anywhere\\'>' + escapeHtml(item.name) + '<small style=\\'display:block;color:#64748b;margin-top:1px\\'>' + escapeHtml(item.code) + '</small></span><b style=\\'flex:none;font-size:15px\\'>' + item.total + '</b></div>'; }).join(''); if (!html) html = '<div style=\\'color:#94a3b8;padding:12px 0\\'>' + emptyText + '</div>'; var tooltip = normalized.map(function(item) { return item.name + '（' + item.code + '）× ' + item.total; }).join('；') || emptyText; return {html:html,tooltip:escapeHtml(tooltip)}; }; var buckets = Array.isArray(data.buckets) ? data.buckets.slice() : []; buckets.sort(function(a,b) { return String(b.time || '').localeCompare(String(a.time || '')); }); data.timeline_rows = buckets.map(function(bucket) { var inbound = side(bucket.inbound, '无目的 IP 命中事件'); var outbound = side(bucket.outbound, '无源 IP 命中事件'); return {time:String(bucket.time || ''),inbound_total:Number(bucket.inbound_total || 0),outbound_total:Number(bucket.outbound_total || 0),inbound_html:inbound.html,outbound_html:outbound.html,inbound_tooltip:inbound.tooltip,outbound_tooltip:outbound.tooltip}; }); data.timeline_total = Number(data.total || 0); data.timeline_inbound_total = Number(data.inbound_total || 0); data.timeline_outbound_total = Number(data.outbound_total || 0); data.timeline_bucket_count = data.timeline_rows.length; data.timeline_granularity_label = data.granularity === 'hour' ? '按小时' : '按自然日'; data.timeline_query_failed = false; return {status:0,msg:String(response.msg || ''),data:data};"
+                        },
+                        "messages": {
+                          "fetchSuccess": "安全事件时间轴查询完成",
+                          "fetchFailed": "安全事件时间轴查询失败，请检查时间范围、事件字段映射和后端服务状态。"
+                        },
+                        "onEvent": {
+                          "fetchSucc": {
+                            "actions": [
+                              {
+                                "actionType": "setValue",
+                                "componentId": "denoise_ip_timeline_service",
+                                "args": {
+                                  "value": {
+                                    "timeline_query_failed": false
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "fetchFail": {
+                            "actions": [
+                              {
+                                "actionType": "setValue",
+                                "componentId": "denoise_ip_timeline_service",
+                                "args": {
+                                  "value": {
+                                    "timeline_total": null,
+                                    "timeline_inbound_total": null,
+                                    "timeline_outbound_total": null,
+                                    "timeline_rows": [],
+                                    "timeline_bucket_count": 0,
+                                    "timeline_query_failed": true
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "body": [
+                          {
+                            "type": "alert",
+                            "level": "danger",
+                            "showIcon": true,
+                            "visibleOn": "${timeline_query_failed && !!ip}",
+                            "body": "安全事件时间轴查询失败，关系图谱结果不受影响。请根据接口错误提示检查时间范围、事件字段映射及后端服务状态后重试。"
+                          },
+                          {
+                            "type": "alert",
+                            "level": "info",
+                            "showIcon": true,
+                            "visibleOn": "${timeline_total > 0 && !timeline_query_failed}",
+                            "body": "时间轴独立统计 0001–0004 安全事件。左侧为目的 IP 命中（入站），右侧为源 IP 命中（出站）；当前按 ${timeline_granularity_label} 聚合，分类取事件编号第 2–7 位。"
+                          },
+                          {
+                            "type": "grid",
+                            "visibleOn": "${timeline_total !== undefined}",
+                            "columns": [
+                              {
+                                "md": 4,
+                                "body": {
+                                  "type": "panel",
+                                  "title": "安全事件总量",
+                                  "body": "<div style='font-size:30px;font-weight:750;color:#334155'>${timeline_total || 0}</div><div style='color:#64748b;margin-top:4px'>已排除当前 IP 自环事件</div>"
+                                }
+                              },
+                              {
+                                "md": 4,
+                                "body": {
+                                  "type": "panel",
+                                  "title": "目的 IP 为当前 IP",
+                                  "body": "<div style='font-size:30px;font-weight:750;color:#0891b2'>${timeline_inbound_total || 0}</div><div style='color:#64748b;margin-top:4px'>入站安全事件</div>"
+                                }
+                              },
+                              {
+                                "md": 4,
+                                "body": {
+                                  "type": "panel",
+                                  "title": "源 IP 为当前 IP",
+                                  "body": "<div style='font-size:30px;font-weight:750;color:#f59e0b'>${timeline_outbound_total || 0}</div><div style='color:#64748b;margin-top:4px'>出站安全事件</div>"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "alert",
+                            "level": "warning",
+                            "showIcon": true,
+                            "visibleOn": "${timeline_total === 0 && !timeline_query_failed}",
+                            "body": "当前时间范围内，0001–0004 事件实体没有匹配该 IP 的安全事件。"
+                          },
+                          {
+                            "type": "container",
+                            "visibleOn": "${timeline_total > 0}",
+                            "style": {
+                              "maxHeight": "${timeline_bucket_count > 12 ? '960px' : 'none'}",
+                              "overflowY": "${timeline_bucket_count > 12 ? 'auto' : 'visible'}",
+                              "paddingRight": "${timeline_bucket_count > 12 ? '10px' : '0'}",
+                              "zoom": "${timeline_bucket_count > 12 ? 0.92 : 1}"
+                            },
+                            "body": {
+                              "type": "each",
+                              "source": "${timeline_rows || []}",
+                              "placeholder": "暂无安全事件时间轴数据",
+                              "items": {
+                                "type": "tpl",
+                                "tpl": "<div style='display:grid;grid-template-columns:minmax(280px,1fr) 170px minmax(280px,1fr);gap:18px;align-items:stretch;min-height:156px'><div title='${item.inbound_tooltip}' style='align-self:center;background:linear-gradient(135deg,#ecfeff,#f0fdfa);border:1px solid #a5f3fc;border-radius:12px;padding:12px 14px;box-shadow:0 6px 18px rgba(8,145,178,.08)'><div style='display:flex;justify-content:space-between;gap:12px;margin-bottom:4px;color:#0e7490'><b>目的 IP 为当前 IP</b><strong style='font-size:18px'>${item.inbound_total}</strong></div>${item.inbound_html|raw}</div><div style='position:relative;display:flex;align-items:center;justify-content:center;text-align:center'><div style='position:absolute;left:50%;top:0;bottom:0;width:2px;background:linear-gradient(#cbd5e1,#94a3b8,#cbd5e1)'></div><div style='position:relative;z-index:1;background:#fff;border:2px solid #64748b;border-radius:999px;padding:9px 12px;font-weight:700;color:#334155;box-shadow:0 3px 10px rgba(15,23,42,.12)'>${item.time}</div></div><div title='${item.outbound_tooltip}' style='align-self:center;background:linear-gradient(135deg,#fffbeb,#fff7ed);border:1px solid #fed7aa;border-radius:12px;padding:12px 14px;box-shadow:0 6px 18px rgba(245,158,11,.08)'><div style='display:flex;justify-content:space-between;gap:12px;margin-bottom:4px;color:#c2410c'><b>源 IP 为当前 IP</b><strong style='font-size:18px'>${item.outbound_total}</strong></div>${item.outbound_html|raw}</div></div>"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "title": "数据类型统计",
+                      "body": {
+                        "type": "service",
+                        "id": "denoise_ip_type_statistics_service",
+                        "name": "denoise_ip_type_statistics_service",
+                        "initFetch": true,
+                        "trackExpression": "${ip}|${time_range}",
+                        "api": {
+                          "method": "post",
+                          "url": "/zenvis/api/v1/entity/value-statistics/query",
+                          "data": {
+                            "ip": "${ip || params.ip || ''}",
+                            "time_range": "${time_range || ''}",
+                            "start_time": "${start_time || startTime || params.startTime || ''}",
+                            "end_time": "${end_time || endTime || params.endTime || ''}"
+                          },
+                          "sendOn": "${!!(ip || params.ip)}",
+                          "requestAdaptor": "var raw = api.data || {}; var range = Array.isArray(raw.time_range) ? raw.time_range : String(raw.time_range || '').split(','); var pad = function(value) { return String(value).padStart(2, '0'); }; var formatDate = function(date) { return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds()); }; var resolveDate = function(value) { var text = String(value || '').trim(); if (text === 'now') return formatDate(new Date()); if (text === 'today-6days') { var date = new Date(); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() - 6); return formatDate(date); } var normalized = text.replace('T', ' '); var fraction = normalized.substring(20); if (normalized.length > 20 && normalized.charAt(19) === '.' && fraction.length <= 9 && fraction.split('').every(function(character) { return character >= '0' && character <= '9'; })) normalized = normalized.substring(0, 19); return normalized; }; var parseDate = function(value) { var match = String(value).match(/^(\\d{4})-(\\d{2})-(\\d{2}) (\\d{2}):(\\d{2}):(\\d{2})$/); if (!match) throw new Error('时间格式必须为 yyyy-MM-dd HH:mm:ss'); var date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6])); if (formatDate(date) !== value) throw new Error('时间值不合法'); return date; }; var startTime = resolveDate(range[0] || raw.start_time || 'today-6days'); var endTime = resolveDate(range[1] || raw.end_time || 'now'); var start = parseDate(startTime); var end = parseDate(endTime); if (start.getTime() > end.getTime()) throw new Error('开始时间不得晚于结束时间'); if (end.getTime() - start.getTime() > 90 * 24 * 60 * 60 * 1000) throw new Error('查询时间跨度不得超过 90 天'); api.data = {focus_value:String(raw.ip || '').trim(),time_range:{preset:'CUSTOM',start_time:startTime.replace(' ','T'),end_time:endTime.replace(' ','T')},mappings:[{entity:'denoise_btw_0001_controlled_event',match_fields:['src_ip','dst_ip'],time_field:'found_time'},{entity:'denoise_btw_0002_security_threat_event',match_fields:['src_ip','dst_ip'],time_field:'found_time'},{entity:'denoise_btw_0003_propagation_event',match_fields:['src_ip','dst_ip'],time_field:'found_time'},{entity:'denoise_btw_0004_topic_event',match_fields:['src_ip','dest_ip'],time_field:'event_time'}]}; return api;",
+                          "adaptor": "var __d=payload&&payload.data&&payload.data.result?payload.data:(payload&&payload.result?payload:{});var __r=__d.result||{},__timeFields={denoise_btw_0001_controlled_event:'found_time',denoise_btw_0002_security_threat_event:'found_time',denoise_btw_0003_propagation_event:'found_time',denoise_btw_0004_topic_event:'event_time'},__rows=(Array.isArray(__r.rows)?__r.rows:[]).map(function(row){return {entity:String(row.entity||''),label:String(row.label||row.entity||''),match_fields:Array.isArray(row.match_fields)?row.match_fields:[],time_field:__timeFields[row.entity]||'',count:Number(row.count||0)};});__rows.sort(function(a,b){return b.count-a.count||a.label.localeCompare(b.label);});var __chartRows=__rows.slice().sort(function(a,b){return a.count-b.count||b.label.localeCompare(a.label);}),__option=__d.echarts&&__d.echarts.option?__d.echarts.option:{};__option.dataset={source:__chartRows};__option.grid={left:260,right:80,top:60,bottom:40};__option.xAxis={type:'value',minInterval:1};__option.yAxis={type:'category'};var __series=Array.isArray(__option.series)?__option.series:[];if(!__series.length)__series=[{name:'命中记录',type:'bar'}];__series.forEach(function(series){series.type='bar';series.encode={x:'count',y:'label'};series.label={show:true,position:'right'};});__option.series=__series;return {status:0,msg:'',data:{type_statistics_total:Number(__r.total||0),type_statistics_mapping_count:__rows.length,type_statistics_matched_count:__rows.filter(function(row){return row.count>0;}).length,type_statistics_rows:__rows,type_statistics_echarts_option:__option,type_statistics_query_failed:false}};"
+                        },
+                        "messages": {
+                          "fetchSuccess": "数据类型统计完成",
+                          "fetchFailed": "数据类型统计失败，请检查接口返回信息、时间范围和字段映射。"
+                        },
+                        "onEvent": {
+                          "fetchSucc": {
+                            "actions": [
+                              {
+                                "actionType": "setValue",
+                                "componentId": "denoise_ip_type_statistics_service",
+                                "args": {
+                                  "value": {
+                                    "type_statistics_query_failed": false
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "fetchFail": {
+                            "actions": [
+                              {
+                                "actionType": "setValue",
+                                "componentId": "denoise_ip_type_statistics_service",
+                                "args": {
+                                  "value": {
+                                    "type_statistics_total": null,
+                                    "type_statistics_mapping_count": null,
+                                    "type_statistics_matched_count": null,
+                                    "type_statistics_rows": [],
+                                    "type_statistics_echarts_option": {},
+                                    "type_statistics_query_failed": true
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "body": [
+                          {
+                            "type": "alert",
+                            "level": "danger",
+                            "showIcon": true,
+                            "visibleOn": "${type_statistics_query_failed && !!ip}",
+                            "body": "数据类型统计查询失败，关系图谱和安全事件时间轴不受影响。请根据接口错误提示检查时间范围及字段映射后重试。"
+                          },
+                          {
+                            "type": "alert",
+                            "level": "info",
+                            "showIcon": true,
+                            "visibleOn": "${type_statistics_total > 0 && !type_statistics_query_failed}",
+                            "body": "按实体内源/目的 IP 字段 OR 匹配并按记录去重；当前统计 ${type_statistics_mapping_count || 0} 类数据，命中 ${type_statistics_matched_count || 0} 类，共 ${type_statistics_total || 0} 条记录。"
+                          },
+                          {
+                            "type": "alert",
+                            "level": "warning",
+                            "showIcon": true,
+                            "visibleOn": "${type_statistics_total === 0 && !type_statistics_query_failed}",
+                            "body": "当前时间范围内没有数据类型命中该 IP。"
+                          },
+                          {
+                            "type": "chart",
+                            "height": 560,
+                            "visibleOn": "${type_statistics_total > 0}",
+                            "source": "${type_statistics_echarts_option}",
+                            "trackExpression": "${type_statistics_echarts_option}",
+                            "replaceChartOption": true
+                          },
+                          {
+                            "type": "table",
+                            "title": "数据类型统计明细",
+                            "visibleOn": "${type_statistics_total !== undefined && !type_statistics_query_failed}",
+                            "source": "${type_statistics_rows || []}",
+                            "columns": [
+                              {
+                                "name": "label",
+                                "label": "数据类型"
+                              },
+                              {
+                                "name": "entity",
+                                "label": "实体",
+                                "copyable": true
+                              },
+                              {
+                                "name": "match_fields",
+                                "label": "匹配字段",
+                                "type": "tpl",
+                                "tpl": "${match_fields|join:'、'}"
+                              },
+                              {
+                                "name": "time_field",
+                                "label": "时间字段"
+                              },
+                              {
+                                "name": "count",
+                                "label": "命中数量",
+                                "sortable": true
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "alert",
+              "level": "danger",
+              "showIcon": true,
+              "visibleOn": "${relation_query_failed && !!ip}",
+              "body": "关系查询失败，未返回关系图谱数据。请根据接口错误提示检查时间范围、实体字段映射及后端服务状态后重试。"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

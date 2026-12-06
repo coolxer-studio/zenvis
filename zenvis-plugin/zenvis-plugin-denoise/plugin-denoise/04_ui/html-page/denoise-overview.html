@@ -1,0 +1,1766 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>日志降噪态势</title>
+<style>
+:root{--bg:#06111d;--panel:#0b1f33;--panel-soft:#081827;--line:#54d6ff2e;--line-strong:#54d6ff5c;--text:#eaf8ff;--muted:#84a4b7;--cyan:#54d6ff;--teal:#3ce6c1;--amber:#ffc857;--rose:#ff718f;--violet:#a78bfa;--shadow:0 18px 44px #00000059}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{width:100%;height:100%;min-height:0;margin:0;overflow:hidden}
+body{color:var(--text);font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;background:radial-gradient(circle at 50% -18%,#1b78a844,transparent 46%),linear-gradient(135deg,#040a12,#081827 62%,#06121f)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.2;background-image:linear-gradient(#54d6ff11 1px,transparent 1px),linear-gradient(90deg,#54d6ff11 1px,transparent 1px);background-size:42px 42px}
+button,select{font:inherit}
+button{color:inherit}
+.dashboard{position:relative;display:flex;flex-direction:column;gap:10px;width:100%;height:100%;min-height:0;padding:14px 16px 16px}
+.app-header{display:flex;flex:0 0 auto;align-items:center;gap:14px;min-height:48px}
+.brand{flex:0 0 auto;color:var(--muted);font-size:10px;letter-spacing:.18em;white-space:nowrap}
+.title-wrap{flex:1 1 auto;min-width:0}
+h1{margin:0;font-size:23px;line-height:1.2;letter-spacing:.08em;white-space:nowrap;text-shadow:0 0 24px #54d6ff44}
+.subtitle{margin-top:3px;color:var(--muted);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actions{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:8px;color:var(--muted);font-size:10.5px;white-space:nowrap}
+.status-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--line);border-radius:999px;background:#54d6ff0f;color:#b7d9e8;font-size:10px;line-height:16px}
+.status-dot{width:6px;height:6px;border-radius:50%;background:#7b98aa;box-shadow:0 0 8px currentColor}
+.status-chip[data-tone="ok"]{border-color:#3ce6c14d;background:#3ce6c112;color:var(--teal)}
+.status-chip[data-tone="ok"] .status-dot{background:var(--teal)}
+.status-chip[data-tone="failed"]{border-color:#ff718f59;background:#ff718f12;color:#ff9eb2}
+.status-chip[data-tone="failed"] .status-dot{background:var(--rose)}
+.status-chip[data-tone="running"]{border-color:#ffc85759;background:#ffc85712;color:var(--amber)}
+.status-chip[data-tone="running"] .status-dot{background:var(--amber);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+.run-picker{display:inline-flex;align-items:center;gap:5px}
+.run-picker select{width:210px;max-width:30vw;padding:4px 22px 4px 7px;border:1px solid var(--line-strong);border-radius:6px;background:#061522;color:#d8effa;font-size:10px;outline:none;cursor:pointer}
+.run-picker select:focus{border-color:var(--cyan)}
+.run-picker select:disabled{opacity:.55;cursor:default}
+.mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+.toggle{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
+.toggle input{width:12px;height:12px;margin:0;accent-color:var(--cyan);cursor:pointer}
+.btn{border:1px solid var(--line-strong);border-radius:6px;padding:5px 10px;background:#54d6ff14;color:var(--text);font-size:10.5px;cursor:pointer;transition:background .15s,border-color .15s}
+.btn:hover{background:#54d6ff26;border-color:#54d6ff8c}
+.btn:disabled{opacity:.5;cursor:wait}
+.error-banner{display:none;flex:0 0 auto;align-items:center;gap:8px;padding:6px 10px;border:1px solid #ff718f66;border-radius:7px;background:#50152bc7;color:#ffd2dc;font-size:11px}
+.error-banner.visible{display:flex}
+.error-banner strong{flex:0 0 auto;color:var(--rose);white-space:nowrap}
+.error-banner span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpis{display:grid;flex:0 0 auto;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+.kpi{position:relative;min-width:0;overflow:hidden;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:linear-gradient(150deg,#102b43d9,var(--panel-soft));box-shadow:var(--shadow);--accent:var(--cyan)}
+.kpi::after{content:"";position:absolute;top:0;left:0;width:100%;height:2px;background:linear-gradient(90deg,var(--accent),transparent 76%);opacity:.85}
+.kpi.suppress{--accent:var(--amber)}.kpi.keep{--accent:var(--teal)}.kpi.merge{--accent:var(--violet)}.kpi.result{--accent:var(--cyan)}.kpi.risk{--accent:var(--rose)}
+.kpi-label{display:flex;align-items:center;justify-content:space-between;gap:5px;color:var(--muted);font-size:9.5px;white-space:nowrap}
+.kpi-label span:last-child{opacity:.55;font-family:"SFMono-Regular",Consolas,monospace}
+.kpi-value{margin-top:2px;overflow:hidden;text-overflow:ellipsis;font-family:"SFMono-Regular",Consolas,monospace;font-size:20px;font-weight:800;line-height:1.08;white-space:nowrap}
+.kpi-sub{margin-top:1px;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:8.5px;white-space:nowrap}
+.main-grid{display:grid;flex:1 1 auto;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px;min-height:0}
+.panel{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;border:1px solid var(--line);border-radius:9px;background:linear-gradient(155deg,#0e283ed9,var(--panel));box-shadow:var(--shadow)}
+.panel-head{display:flex;flex:0 0 auto;align-items:flex-start;justify-content:space-between;gap:8px;padding:8px 11px 7px;border-bottom:1px solid #54d6ff1f;background:linear-gradient(90deg,#54d6ff0b,transparent 72%)}
+.panel-title{min-width:0;color:#dff4ff;font-size:12.5px;font-weight:700;line-height:1.25}
+.panel-title small{display:block;margin-top:2px;overflow:hidden;color:var(--muted);font-size:9px;font-weight:400;text-overflow:ellipsis;white-space:nowrap}
+.panel-meta{flex:0 0 auto;color:var(--muted);font-size:9px;line-height:1.35;text-align:right;white-space:nowrap}
+.panel-meta b{color:#c7e8f7;font-weight:600}
+.panel-body{flex:1 1 auto;min-height:0;overflow:auto;padding:8px 11px 10px;scrollbar-color:#54d6ff42 transparent;scrollbar-width:thin}
+.panel-body::-webkit-scrollbar,.runs-list::-webkit-scrollbar{width:5px;height:5px}
+.panel-body::-webkit-scrollbar-thumb,.runs-list::-webkit-scrollbar-thumb{border-radius:5px;background:#54d6ff42}
+.sankey-panel{grid-column:1;grid-row:1}
+.sankey-body{display:flex;flex-direction:column;gap:5px;overflow:hidden;padding:5px 8px 7px}
+.sankey-stage{position:relative;flex:1 1 auto;min-height:0}
+#sankeyChart{display:block;width:100%;height:100%}
+.sankey-foot{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding-top:3px;border-top:1px solid #54d6ff14;color:var(--muted);font-size:8.5px;line-height:1.35}
+.sankey-foot span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sankey-foot #sankeyLegend{flex:1 1 auto}
+.sankey-foot .note{flex:0 1 auto;max-width:52%;overflow:visible;color:var(--amber);text-align:right;text-overflow:clip;white-space:normal}
+.side-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,.9fr) minmax(0,1fr) minmax(0,1.16fr);gap:10px;min-height:0}
+.summary-panel{grid-column:1/-1;grid-row:1}
+.priority-panel{grid-column:1;grid-row:2}
+.sources-panel{grid-column:2;grid-row:2}
+.runs-panel{grid-column:1;grid-row:3}
+.trend-panel{grid-column:2;grid-row:3}
+.summary-body{overflow:auto}
+.summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px 10px}
+.summary-item{min-width:0}
+.summary-item.range{grid-column:span 2}
+.summary-label{color:var(--muted);font-size:8.5px;line-height:1.3;white-space:nowrap}
+.summary-value{margin-top:1px;overflow:hidden;color:#d8eef9;font-size:10.5px;font-weight:600;line-height:1.35;text-overflow:ellipsis;white-space:nowrap}
+.summary-value.ok{color:var(--teal)}.summary-value.failed{color:#ff9eb2}.summary-value.running{color:var(--amber)}
+.summary-error{margin-top:6px;padding:4px 7px;border-left:2px solid var(--rose);border-radius:3px;background:#50152b73;color:#ffc1cf;font-size:9.5px;line-height:1.4;overflow-wrap:anywhere}
+.priority-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.priority-card{min-width:0;padding:4px 6px;border:1px solid #54d6ff1c;border-radius:5px;background:#06111e80}
+.priority-top{display:flex;align-items:center;justify-content:space-between;gap:5px;color:var(--muted);font-size:9px;white-space:nowrap}
+.priority-top b{color:var(--text);font-family:"SFMono-Regular",Consolas,monospace;font-size:14px;line-height:1.1}
+.priority-card.p0 .priority-top span{color:#ff9eb2}.priority-card.p1 .priority-top span{color:var(--amber)}.priority-card.p2 .priority-top span{color:var(--cyan)}.priority-card.p3 .priority-top span{color:var(--teal)}
+.track{height:3px;margin-top:4px;overflow:hidden;border-radius:4px;background:#7a97a826}
+.track span{display:block;width:0;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--cyan),var(--teal));transition:width .35s ease}
+.priority-card.p0 .track span{background:linear-gradient(90deg,#ff718f,#ff9eb2)}
+.priority-card.p1 .track span{background:linear-gradient(90deg,#ffc857,#ffe6a3)}
+.priority-card.p2 .track span{background:linear-gradient(90deg,#54d6ff,#8ce8ff)}
+.priority-card.p3 .track span{background:linear-gradient(90deg,#3ce6c1,#8ff7e2)}
+.split-row{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;color:var(--muted);font-size:8.8px;line-height:1.4}
+.split-row b{color:#d8eef9;font-family:"SFMono-Regular",Consolas,monospace;font-weight:600}
+.panel-note{margin-top:4px;color:var(--muted);font-size:8.5px;line-height:1.4;overflow-wrap:anywhere}
+.panel-note.error{color:#ff9eb2}
+.sources-list{display:flex;flex-direction:column;gap:2px}
+.sources-body{display:flex;flex-direction:column}
+.source-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 8px;min-width:0;padding:2px 0 3px;border-bottom:1px solid #54d6ff0f}
+.source-row:last-child{border-bottom:0}
+.source-name{overflow:hidden;color:#cfe8f5;font-size:9.6px;line-height:1.3;text-overflow:ellipsis;white-space:nowrap}
+.source-count{color:#dff4ff;font-family:"SFMono-Regular",Consolas,monospace;font-size:9.4px;font-weight:600;line-height:1.3;white-space:nowrap}
+.source-track{grid-column:1/-1;height:3px;overflow:hidden;border-radius:4px;background:#7a97a822}
+.source-track span{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#54d6ff,#3ce6c1)}
+.runs-body{display:flex;flex-direction:column;overflow:hidden;padding:0}
+.runs-list{display:flex;flex:1 1 auto;flex-direction:column;gap:1px;min-height:0;overflow:auto;padding:4px 6px;scrollbar-color:#54d6ff42 transparent;scrollbar-width:thin}
+.run-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 6px;width:100%;min-width:0;padding:4px 6px;border:1px solid transparent;border-radius:5px;background:transparent;color:#cfe8f5;text-align:left;cursor:pointer;transition:background .14s,border-color .14s}
+.run-row:hover{background:#54d6ff0d;border-color:#54d6ff1f}
+.run-row.active{border-color:#54d6ff4d;background:#54d6ff18}
+.run-line{display:flex;align-items:center;gap:5px;min-width:0;font-size:9.2px;white-space:nowrap}
+.run-line .run-time{overflow:hidden;text-overflow:ellipsis}
+.run-line .run-mode{color:var(--muted);font-size:8.5px}
+.run-dot{flex:0 0 auto;width:5px;height:5px;border-radius:50%;background:#7b98aa}
+.run-dot.SUCCEEDED{background:var(--teal)}.run-dot.RUNNING{background:var(--amber);animation:pulse 1.2s ease-in-out infinite}.run-dot.FAILED{background:var(--rose)}.run-dot.INTERRUPTED{background:var(--amber)}
+.run-counts{color:var(--muted);font-family:"SFMono-Regular",Consolas,monospace;font-size:8.2px;white-space:nowrap}
+.run-id{grid-column:1/-1;overflow:hidden;color:#6f91a4;font-family:"SFMono-Regular",Consolas,monospace;font-size:7.8px;text-overflow:ellipsis;white-space:nowrap}
+.trend-body{display:flex;overflow:hidden;padding:3px 7px 5px}
+.trend-stage{position:relative;flex:1 1 auto;min-width:0;min-height:0}
+.trend-stage>.empty-inline{position:absolute;inset:0;min-height:0}
+#trendChart{display:block;width:100%;height:100%}
+.empty-inline{display:flex;flex:1 1 auto;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:8px;color:var(--muted);font-size:10px;line-height:1.4;text-align:center}
+.empty-inline strong{color:#d8eef9;font-size:11px;font-weight:600}
+.empty-inline.error{color:#ff9eb2}
+.chart-tooltip{position:absolute;z-index:5;max-width:240px;padding:5px 7px;border:1px solid var(--line-strong);border-radius:6px;background:#04101df2;box-shadow:0 10px 24px #0008;color:#d8eef9;font-size:9.5px;line-height:1.45;opacity:0;pointer-events:none;transform:translateY(4px);transition:opacity .12s,transform .12s}
+.chart-tooltip.visible{opacity:1;transform:translateY(0)}
+.overlay{position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:20px;background:#030a12c9;backdrop-filter:blur(3px)}
+.overlay.visible{display:flex}
+.overlay-card{display:flex;flex-direction:column;align-items:center;gap:7px;width:min(420px,100%);padding:20px 24px;border:1px solid var(--line-strong);border-radius:11px;background:linear-gradient(155deg,#102b43f7,#081724);box-shadow:0 30px 80px #000a;text-align:center}
+.overlay-card strong{font-size:15px}
+.overlay-card span{color:var(--muted);font-size:11px;line-height:1.55}
+.overlay-card .btn{margin-top:4px}
+.spinner{width:26px;height:26px;border:2px solid #54d6ff33;border-top-color:var(--cyan);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (max-width:1500px){
+  .brand{display:none}
+  h1{font-size:20px}
+  .run-picker select{width:178px}
+  .actions{gap:6px}
+}
+@media (max-width:1180px){
+  .subtitle{display:none}
+  .actions .toggle{display:none}
+  .kpi{padding:5px 7px}
+  .kpi-value{font-size:17px}
+  .main-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+}
+@media (max-height:760px){
+  .dashboard{gap:7px;padding:9px 12px 10px}
+  .app-header{min-height:38px;gap:10px}
+  h1{font-size:18px}
+  .subtitle{display:none}
+  .actions{gap:6px;font-size:9.5px}
+  .run-picker select{width:170px;padding-top:3px;padding-bottom:3px;font-size:9.5px}
+  .btn{padding:4px 8px;font-size:9.5px}
+  .status-chip{padding:2px 6px;font-size:9px}
+  .kpis{gap:6px}
+  .kpi{padding:4px 7px}
+  .kpi-label{font-size:8.5px}
+  .kpi-value{font-size:17px}
+  .kpi-sub{font-size:7.8px}
+  .main-grid,.side-grid{gap:7px}
+  .panel-head{padding:5px 9px}
+  .panel-title{font-size:11px}
+  .panel-title small{font-size:8px}
+  .panel-meta{font-size:8px}
+  .panel-body{padding:5px 8px 6px}
+  .sankey-body{padding:3px 7px 5px}
+  .sankey-foot{font-size:7.8px}
+  .summary-grid{gap:3px 8px}
+  .summary-label{font-size:7.8px}
+  .summary-value{font-size:9.3px}
+  .summary-error{margin-top:4px;font-size:8.5px}
+  .priority-card{padding:3px 5px}
+  .priority-top{font-size:8px}
+  .priority-top b{font-size:12px}
+  .split-row{gap:3px 7px;margin-top:4px;font-size:8px}
+  .panel-note{font-size:7.8px}
+  .source-row{padding:1px 0 2px}
+  .source-name{font-size:8.8px}
+  .source-count{font-size:8.6px}
+  .run-row{padding:3px 5px}
+  .run-line{font-size:8.6px}
+  .run-counts{font-size:7.8px}
+  .run-id{font-size:7.4px}
+  .trend-body{padding:2px 6px 3px}
+  .empty-inline{font-size:9px}
+}
+@media (max-height:640px){
+  .dashboard{gap:6px;padding:8px 10px 9px}
+  .kpi-sub{display:none}
+  .kpi-value{margin-top:1px;font-size:16px}
+  .panel-title small{display:none}
+  .side-grid{grid-template-rows:minmax(0,.92fr) minmax(0,1fr) minmax(0,1.12fr)}
+}
+
+/* 浅色玻璃态视觉，参考 OneSOC 资产关系图谱的蓝色科技风 */
+:root{
+  color-scheme:light;
+  --bg:#f7fbff;
+  --panel:rgba(255,255,255,.78);
+  --panel-soft:#f3f9ff;
+  --line:#d3e3f4;
+  --line-strong:#a9caeb;
+  --text:#173c72;
+  --muted:#6b87a8;
+  --cyan:#2d82ee;
+  --teal:#13b08b;
+  --amber:#ed9a22;
+  --rose:#df4b58;
+  --violet:#726be0;
+  --shadow:0 10px 28px rgba(50,105,168,.085);
+}
+html,body{background:#f7fbff}
+body{color:var(--text);font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",Arial,sans-serif;-webkit-font-smoothing:antialiased;background:#f7fbff}
+body::before{display:none}
+.dashboard{gap:9px;padding:0 14px 10px;background:radial-gradient(ellipse at 50% 0,rgba(137,198,255,.25),transparent 46%),linear-gradient(rgba(71,140,212,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(71,140,212,.055) 1px,transparent 1px),#f8fbff;background-size:auto,24px 24px,24px 24px,auto}
+.dashboard::before{content:"";position:absolute;z-index:3;top:0;left:14px;right:14px;height:2px;background:linear-gradient(90deg,transparent 0,#4d9ff0 22%,#9fe5ff 50%,#4d9ff0 78%,transparent 100%);box-shadow:0 0 10px rgba(52,141,230,.3);pointer-events:none}
+.app-header{min-height:58px;padding:0 10px;border-bottom:1px solid rgba(179,211,241,.72);background:linear-gradient(90deg,rgba(255,255,255,.72),rgba(239,248,255,.2) 50%,rgba(255,255,255,.72))}
+.brand{color:#5f83ab;font-size:10.5px;font-weight:600;letter-spacing:.16em}
+h1{color:#0d4f9f;font-size:clamp(22px,1.7vw,30px);font-weight:750;letter-spacing:.01em;text-shadow:none}
+.subtitle{margin-top:1px;color:#6d89aa;font-size:10.8px}
+.actions{color:#56779c;font-size:10.5px}
+.status-chip{border-color:#c6dcf2;background:rgba(255,255,255,.7);color:#3d658f;box-shadow:0 2px 7px rgba(50,105,168,.06)}
+.status-chip[data-tone="ok"]{border-color:#a9e1d2;background:#effbf7;color:#0d9b7d}
+.status-chip[data-tone="failed"]{border-color:#f1bdc3;background:#fff3f5;color:#d84453}
+.status-chip[data-tone="running"]{border-color:#f2d39c;background:#fff9ec;color:#c98210}
+.status-chip[data-tone="ok"] .status-dot{background:#13b08b}
+.status-chip[data-tone="failed"] .status-dot{background:#df4b58}
+.status-chip[data-tone="running"] .status-dot{background:#ed9a22}
+.run-picker select{height:30px;border-color:#c6dcf2;background:rgba(255,255,255,.84);color:#244f7e;box-shadow:0 2px 7px rgba(50,105,168,.05);font-size:10.5px}
+.run-picker select:focus{border-color:#4b97e6;box-shadow:0 0 0 3px rgba(50,139,230,.1)}
+.toggle input{accent-color:#2d82ee}
+.btn{height:30px;border-color:#b6d3ee;background:rgba(255,255,255,.82);color:#2165b3;box-shadow:0 2px 7px rgba(50,105,168,.06);font-weight:600}
+.btn:hover{border-color:#7db4e9;background:#eaf5ff}
+.btn:disabled{opacity:.55}
+.error-banner{border-color:#f2b9c0;background:#fff1f3;color:#a73b48}
+.error-banner strong{color:#cf3d4d}
+.kpis{gap:0;padding:7px 12px;border-color:var(--line);border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(247,252,255,.74));box-shadow:var(--shadow);backdrop-filter:blur(10px)}
+.kpi{padding:4px 14px;border:0;border-left:1px solid #dae8f6;border-radius:0;background:transparent;box-shadow:none;overflow:hidden}
+.kpi:first-child{padding-left:18px;border-left:0}
+.kpi:last-child{padding-right:18px}
+.kpi::after{content:none}
+.kpi-label{align-items:center;color:#6b87a8;font-size:9.4px;font-weight:600;letter-spacing:.01em}
+.kpi-label span:last-child{color:#91a9c1;opacity:1;font-size:7.8px;letter-spacing:.08em}
+.kpi-label>span:first-child{display:inline-flex;align-items:center;gap:6px}
+.kpi-label>span:first-child::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(45,130,238,.09)}
+.kpi-value{margin-top:2px;color:#155fae;font-size:20px;font-weight:750;letter-spacing:-.02em}
+.kpi-sub{margin-top:1px;color:#7894b3;font-size:8.5px}
+.kpi.suppress .kpi-value{color:#d88a14}.kpi.keep .kpi-value{color:#0c9e7f}.kpi.merge .kpi-value{color:#5e5bcf}.kpi.risk .kpi-value{color:#d84453}
+.panel{position:relative;border-color:var(--line);border-radius:11px;background:linear-gradient(160deg,rgba(255,255,255,.86),rgba(246,251,255,.72));box-shadow:var(--shadow);backdrop-filter:blur(9px)}
+.panel::before,.panel::after{content:"";position:absolute;z-index:2;width:22px;height:10px;pointer-events:none;border-color:#67a9ec;border-style:solid}
+.panel::before{top:0;left:0;border-width:2px 0 0 2px;border-radius:10px 0 0}
+.panel::after{right:0;bottom:0;border-width:0 2px 2px 0;border-radius:0 0 10px}
+.sankey-panel{background:radial-gradient(circle at 28% 32%,rgba(220,241,255,.52),transparent 56%),linear-gradient(160deg,rgba(255,255,255,.9),rgba(246,251,255,.74))}
+.side-grid{grid-template-rows:minmax(112px,.42fr) minmax(0,.85fr) minmax(0,1.45fr)}
+.panel-head{min-height:38px;height:38px;padding:0 13px;align-items:center;border-bottom-color:#dce9f5;background:linear-gradient(90deg,rgba(222,240,255,.62),rgba(255,255,255,.05) 78%)}
+.panel-title{color:#1261bb;font-size:13px;font-weight:700}
+.panel-title small{margin-top:1px;color:#718dac;font-size:9px}
+.panel-meta{color:#718eae;font-size:8.8px}
+.panel-meta b{color:#1c62b7}
+.panel-meta.legend{display:flex;align-items:center;gap:9px}
+.panel-meta.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend-dot{display:inline-block;width:6px;height:6px;border-radius:50%;box-shadow:0 0 0 2px rgba(45,130,238,.08)}
+.legend-dot.raw{background:#2d82ee}.legend-dot.kept{background:#13b08b}.legend-dot.suppressed{background:#df4b58}
+.panel-body{padding:8px 12px 10px;scrollbar-color:#a9caeb66 transparent}
+.panel-body::-webkit-scrollbar-thumb,.runs-list::-webkit-scrollbar-thumb{background:#a9caeb88}
+.sankey-body{gap:4px;padding:4px 9px 7px}
+.sankey-foot{padding-top:4px;border-top-color:#dce9f5;color:#6b87a8}
+.sankey-foot .note{color:#b9780e}
+.summary-grid{gap:5px 14px}
+.summary-label{color:#7894b3;font-size:8.5px}
+.summary-value{color:#244f7e;font-size:10.6px;font-weight:650}
+.summary-value.ok{color:#0c9e7f}.summary-value.failed{color:#d84453}.summary-value.running{color:#c98210}
+.summary-error{margin-top:5px;border-left-color:#df4b58;background:#fff1f3;color:#b23f4c}
+.priority-grid{gap:7px}
+.priority-card{padding:5px 7px;border-color:#dce9f5;border-radius:6px;background:rgba(255,255,255,.55);box-shadow:0 3px 8px rgba(62,115,176,.04)}
+.priority-card.p0{border-color:#f2c6cc;background:#fff5f6}
+.priority-card.p1{border-color:#f0d8a8;background:#fffaf0}
+.priority-card.p2{border-color:#c9e2f5;background:#f4faff}
+.priority-card.p3{border-color:#c8ebe1;background:#f3fcf9}
+.priority-top{color:#5e7ea2;font-size:8.8px}
+.priority-top b{color:#1b5ca5;font-size:15px}
+.priority-card.p0 .priority-top b{color:#d84453}.priority-card.p1 .priority-top b{color:#c98210}.priority-card.p2 .priority-top b{color:#1e78c9}.priority-card.p3 .priority-top b{color:#0c9e7f}
+.track{height:4px;background:#e5eef8}
+.split-row{color:#6b87a8}
+.split-row b{color:#244f7e}
+.panel-note{color:#7894b3}
+.panel-note.error{color:#cf4553}
+.source-row{border-bottom-color:#e4eef8;padding:2px 0 4px}
+.source-name{color:#315b8b;font-size:9.7px}
+.source-count{color:#155fae;font-size:9.4px}
+.source-track{height:4px;background:#e5eef8}
+.source-track span{background:linear-gradient(90deg,#2d82ee,#22b6d8)}
+.runs-list{padding:5px 7px}
+.run-row{border-radius:6px;color:#315b8b}
+.run-row:hover{border-color:#dce9f5;background:#f1f8ff}
+.run-row.active{border-color:#b8d8f5;background:#e9f4ff;box-shadow:inset 3px 0 0 #2d82ee}
+.run-line{color:#315b8b;font-size:9.1px}
+.run-line .run-mode{color:#8099b6}
+.run-counts{color:#6b87a8}
+.run-id{color:#94a9bf}
+.run-dot.SUCCEEDED{background:#13b08b}.run-dot.RUNNING{background:#ed9a22}.run-dot.FAILED{background:#df4b58}.run-dot.INTERRUPTED{background:#ed9a22}
+.trend-body{padding:4px 8px 6px}
+.empty-inline{color:#7894b3}
+.empty-inline strong{color:#3b628e}
+.empty-inline.error{color:#cf4553}
+.chart-tooltip{border-color:#a9caeb;background:rgba(255,255,255,.97);box-shadow:0 10px 26px rgba(45,101,165,.18);color:#244f7e}
+.overlay{background:rgba(238,247,255,.66);backdrop-filter:blur(4px)}
+.overlay-card{border-color:#b7d6f1;background:rgba(255,255,255,.95);box-shadow:0 24px 70px rgba(38,88,145,.18)}
+.overlay-card strong{color:#0d4f9f}
+.overlay-card span{color:#6b87a8}
+.spinner{border-color:#c9e2f7;border-top-color:#2d82ee}
+@media (max-width:1500px){
+  h1{font-size:21px}
+  .run-picker select{width:178px}
+  .kpi{padding-left:10px;padding-right:10px}
+  .kpi:first-child{padding-left:14px}.kpi:last-child{padding-right:14px}
+}
+@media (max-width:1180px){
+  .kpi{padding:4px 7px}
+  .kpi-value{font-size:17px}
+  .panel-head{padding:0 10px}
+}
+@media (max-height:760px){
+  .dashboard{gap:7px;padding:0 10px 8px}
+  .app-header{min-height:44px}
+  h1{font-size:19px}
+  .actions{gap:6px;font-size:9.5px}
+  .run-picker select{width:170px;height:27px;font-size:9.5px}
+  .btn{height:27px;padding:3px 8px;font-size:9.5px}
+  .status-chip{padding:2px 6px;font-size:9px}
+  .kpis{padding:4px 8px}
+  .kpi{padding:3px 9px}
+  .kpi:first-child{padding-left:12px}.kpi:last-child{padding-right:12px}
+  .kpi-label{font-size:8.2px}
+  .kpi-label span:last-child{font-size:7.2px}
+  .kpi-value{font-size:17px}
+  .kpi-sub{font-size:7.7px}
+  .panel-head{height:34px;min-height:34px;padding:0 10px}
+  .panel-title{font-size:11.5px}
+  .panel-title small{font-size:8px}
+  .panel-meta{font-size:8px}
+  .panel-body{padding:5px 9px 7px}
+  .sankey-body{padding:3px 8px 5px}
+  .sankey-foot{font-size:7.8px}
+  .summary-grid{gap:3px 10px}
+  .summary-label{font-size:7.8px}
+  .summary-value{font-size:9.3px}
+  .priority-card{padding:3px 5px}
+  .priority-top{font-size:8px}
+  .priority-top b{font-size:12px}
+  .split-row{font-size:8px}
+  .panel-note{font-size:7.8px}
+  .source-row{padding:1px 0 3px}
+  .source-name{font-size:8.8px}
+  .source-count{font-size:8.5px}
+  .run-row{padding:3px 5px}
+  .run-line{font-size:8.5px}
+  .run-counts{font-size:7.8px}
+  .run-id{font-size:7.3px}
+  .trend-body{padding:2px 6px 4px}
+  .empty-inline{font-size:9px}
+}
+@media (max-height:640px){
+  .dashboard{gap:6px;padding:0 9px 7px}
+  .app-header{min-height:40px}
+  .kpi{padding-top:2px;padding-bottom:2px}
+  .kpi-value{margin-top:1px;font-size:16px}
+  .panel-head{height:31px;min-height:31px}
+}
+</style>
+</head>
+<body>
+<main class="dashboard">
+  <header class="app-header">
+    <div class="title-wrap">
+      <h1>日志降噪态势</h1>
+      <div class="subtitle">单轮运行流量拆解 · 静态抑制 · 动态合并 · 风险结果</div>
+    </div>
+    <div class="actions">
+      <span class="status-chip" id="runStatusChip" data-tone="neutral"><span class="status-dot"></span><span id="runStatus">未选择运行</span></span>
+      <label class="run-picker">最近运行<select id="runSelect" aria-label="选择降噪运行" disabled></select></label>
+      <span id="updated">尚未更新</span>
+      <span class="mono" id="clock">--:--:--</span>
+      <label class="toggle"><input id="autoRefresh" type="checkbox" checked>自动刷新</label>
+      <button class="btn" id="refresh" type="button">刷新</button>
+    </div>
+  </header>
+
+  <div class="error-banner" id="errorBanner"><strong>数据读取失败</strong><span id="errorText"></span></div>
+
+  <section class="kpis" aria-label="本轮关键指标">
+    <article class="kpi">
+      <div class="kpi-label"><span>扫描事件</span><span>SCAN</span></div>
+      <div class="kpi-value" id="kpiScanned">—</div>
+      <div class="kpi-sub" id="kpiScannedSub">原始事件计数</div>
+    </article>
+    <article class="kpi suppress">
+      <div class="kpi-label"><span>静态抑制</span><span>SUPPRESS</span></div>
+      <div class="kpi-value" id="kpiSuppressed">—</div>
+      <div class="kpi-sub" id="kpiSuppressedSub">白名单 / 上游处置</div>
+    </article>
+    <article class="kpi keep">
+      <div class="kpi-label"><span>动态保留</span><span>KEEP</span></div>
+      <div class="kpi-value" id="kpiKept">—</div>
+      <div class="kpi-sub" id="kpiKeptSub">进入动态分析</div>
+    </article>
+    <article class="kpi merge">
+      <div class="kpi-label"><span>合并成员</span><span>MEMBERS</span></div>
+      <div class="kpi-value" id="kpiMergedEvents">—</div>
+      <div class="kpi-sub" id="kpiMergedEventsSub">合并簇成员数</div>
+    </article>
+    <article class="kpi merge">
+      <div class="kpi-label"><span>合并簇</span><span>CLUSTERS</span></div>
+      <div class="kpi-value" id="kpiMergedClusters">—</div>
+      <div class="kpi-sub" id="kpiMergedClustersSub">多成员结果簇</div>
+    </article>
+    <article class="kpi result">
+      <div class="kpi-label"><span>时间窗结果总数</span><span>RESULTS</span></div>
+      <div class="kpi-value" id="kpiResults">—</div>
+      <div class="kpi-sub" id="kpiResultsSub">本轮时间窗</div>
+    </article>
+    <article class="kpi risk">
+      <div class="kpi-label"><span>P0/P1 结果</span><span>HIGH RISK</span></div>
+      <div class="kpi-value" id="kpiHighRisk">—</div>
+      <div class="kpi-sub" id="kpiHighRiskSub">P0 0 · P1 0</div>
+    </article>
+    <article class="kpi">
+      <div class="kpi-label"><span>本轮耗时</span><span>DURATION</span></div>
+      <div class="kpi-value" id="kpiDuration">—</div>
+      <div class="kpi-sub" id="kpiDurationSub">开始 → 结束</div>
+    </article>
+  </section>
+
+  <section class="main-grid">
+    <article class="panel sankey-panel">
+      <div class="panel-head">
+        <div class="panel-title">单轮降噪流量<small id="sankeyScope">选择一轮运行后展示事件流向</small></div>
+        <div class="panel-meta" id="sankeyBadge">本轮</div>
+      </div>
+      <div class="panel-body sankey-body">
+        <div class="sankey-stage" id="sankeyStage">
+          <svg id="sankeyChart" role="img" aria-label="日志降噪桑基图"></svg>
+          <div class="chart-tooltip" id="sankeyTooltip" aria-hidden="true"></div>
+          <div class="empty-inline" id="sankeyEmpty"><strong>暂无运行数据</strong><span>执行一次降噪后查看流量拆解</span></div>
+        </div>
+        <div class="sankey-foot">
+          <span id="sankeyLegend">扫描 — → 抑制 — · 保留 — → 单成员 — · 合并成员 —</span>
+          <span class="note" id="sankeyNote" hidden></span>
+        </div>
+      </div>
+    </article>
+
+    <div class="side-grid">
+      <article class="panel summary-panel">
+        <div class="panel-head">
+          <div class="panel-title">运行摘要<small>本轮的调度、范围与执行信息</small></div>
+          <div class="panel-meta" id="summaryRunId">—</div>
+        </div>
+        <div class="panel-body summary-body">
+          <div class="summary-grid">
+            <div class="summary-item">
+              <div class="summary-label">模式</div>
+              <div class="summary-value" id="summaryMode">—</div>
+            </div>
+            <div class="summary-item">
+              <div class="summary-label">状态</div>
+              <div class="summary-value" id="summaryStatus">—</div>
+            </div>
+            <div class="summary-item">
+              <div class="summary-label">操作人</div>
+              <div class="summary-value" id="summaryOperator">—</div>
+            </div>
+            <div class="summary-item">
+              <div class="summary-label">计划时点</div>
+              <div class="summary-value" id="summaryScheduled">—</div>
+            </div>
+            <div class="summary-item range">
+              <div class="summary-label">数据范围（Asia/Shanghai）</div>
+              <div class="summary-value" id="summaryRange">—</div>
+            </div>
+            <div class="summary-item">
+              <div class="summary-label">开始时间</div>
+              <div class="summary-value" id="summaryStarted">—</div>
+            </div>
+            <div class="summary-item">
+              <div class="summary-label">结束时间</div>
+              <div class="summary-value" id="summaryFinished">—</div>
+            </div>
+          </div>
+          <div class="summary-error" id="summaryError" hidden></div>
+        </div>
+      </article>
+
+      <article class="panel priority-panel">
+        <div class="panel-head">
+          <div class="panel-title">结果优先级<small>本轮时间窗结果</small></div>
+          <div class="panel-meta">P0–P3</div>
+        </div>
+        <div class="panel-body">
+          <div class="priority-grid">
+            <div class="priority-card p0">
+              <div class="priority-top"><span>P0 紧急</span><b id="priorityP0">—</b></div>
+              <div class="track"><span id="priorityBarP0"></span></div>
+            </div>
+            <div class="priority-card p1">
+              <div class="priority-top"><span>P1 高危</span><b id="priorityP1">—</b></div>
+              <div class="track"><span id="priorityBarP1"></span></div>
+            </div>
+            <div class="priority-card p2">
+              <div class="priority-top"><span>P2 关注</span><b id="priorityP2">—</b></div>
+              <div class="track"><span id="priorityBarP2"></span></div>
+            </div>
+            <div class="priority-card p3">
+              <div class="priority-top"><span>P3 提示</span><b id="priorityP3">—</b></div>
+              <div class="track"><span id="priorityBarP3"></span></div>
+            </div>
+          </div>
+          <div class="split-row">
+            <span>单事件结果 <b id="splitEventResults">—</b></span>
+            <span>簇结果 <b id="splitClusterResults">—</b></span>
+            <span>合并簇 <b id="splitMergedClusters">—</b></span>
+          </div>
+          <div class="panel-note" id="priorityNote"></div>
+        </div>
+      </article>
+
+      <article class="panel sources-panel">
+        <div class="panel-head">
+          <div class="panel-title">数据源 Top 5<small>本轮时间窗原始事件</small></div>
+          <div class="panel-meta">TOP 5</div>
+        </div>
+        <div class="panel-body sources-body" id="sourcesBody">
+          <div class="empty-inline"><strong>等待运行数据</strong><span>选择一轮运行后加载</span></div>
+        </div>
+      </article>
+
+      <article class="panel runs-panel">
+        <div class="panel-head">
+          <div class="panel-title">最近轮次<small>最近 20 轮 · 点击切换桑基图</small></div>
+          <div class="panel-meta" id="runsCount">—</div>
+        </div>
+        <div class="panel-body runs-body">
+          <div class="runs-list" id="runsList">
+            <div class="empty-inline"><strong>暂无运行</strong><span>等待首次降噪任务</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel trend-panel">
+        <div class="panel-head">
+          <div class="panel-title">按小时事件趋势<small id="trendScope">本轮时间窗</small></div>
+          <div class="panel-meta legend"><span><i class="legend-dot raw"></i>原始</span><span><i class="legend-dot kept"></i>保留</span><span><i class="legend-dot suppressed"></i>抑制</span></div>
+        </div>
+        <div class="panel-body trend-body">
+          <div class="trend-stage" id="trendStage">
+            <svg id="trendChart" role="img" aria-label="按小时事件趋势"></svg>
+            <div class="chart-tooltip" id="trendTooltip" aria-hidden="true"></div>
+            <div class="empty-inline" id="trendEmpty"><strong>等待运行数据</strong><span>选择一轮运行后加载</span></div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <div class="overlay" id="stateOverlay">
+    <div class="overlay-card">
+      <div class="spinner" id="overlaySpinner"></div>
+      <strong id="overlayTitle">正在加载降噪运行</strong>
+      <span id="overlayText">读取最近运行与统计范围</span>
+      <button class="btn" id="overlayAction" type="button" hidden>重试</button>
+    </div>
+  </div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const PACKAGE = 'com.coolxer.plugin.denoise';
+  const API_PATH = '/plugin/' + PACKAGE;
+  const BASES = [
+    location.pathname.startsWith('/zenvis/') ? '/zenvis/api/v1' : '/api/v1',
+    '/zenvis/api/v1',
+    '/api/v1'
+  ].filter((item, index, all) => all.indexOf(item) === index);
+  const MAX_STATS_DAYS = 31;
+  const $ = id => document.getElementById(id);
+  const numberFormat = new Intl.NumberFormat('zh-CN');
+  const compactFormat = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 });
+  const dateTimeFormat = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false
+  });
+  const dateTimeFullFormat = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+  });
+  const timeFormat = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+  });
+  const hourFormat = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false
+  });
+
+  const MODE_LABELS = { AUTO: '定时', MANUAL: '手动' };
+  const STATUS_LABELS = { SUCCEEDED: '成功', RUNNING: '运行中', FAILED: '失败', INTERRUPTED: '中断' };
+  const PRIORITY_KEYS = ['P0', 'P1', 'P2', 'P3'];
+
+  const state = {
+    runs: [],
+    selectedId: null,
+    detail: null,
+    stats: null,
+    sankey: null,
+    trend: null,
+    busy: false,
+    authExpired: false,
+    timer: null
+  };
+
+  class AuthError extends Error {
+    constructor(message) {
+      super(message || '登录已失效');
+      this.auth = true;
+    }
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
+  }
+
+  function numeric(value) {
+    if (value == null || value === '') return null;
+    const result = Number(value);
+    return Number.isFinite(result) ? result : null;
+  }
+
+  function num(value) {
+    const result = numeric(value);
+    return result == null ? 0 : result;
+  }
+
+  function formatNumber(value) {
+    const result = numeric(value);
+    if (result == null) return '—';
+    return Math.abs(result) >= 10000000 ? compactFormat.format(result) : numberFormat.format(result);
+  }
+
+  function parseDate(value) {
+    if (value == null || value === '') return null;
+    const text = String(value);
+    const date = new Date(text.includes(' ') ? text.replace(' ', 'T') : text);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function formatDateTime(value) {
+    const date = parseDate(value);
+    return date ? dateTimeFormat.format(date) : '—';
+  }
+
+  function formatDateTimeFull(value) {
+    const date = parseDate(value);
+    return date ? dateTimeFullFormat.format(date) : '—';
+  }
+
+  function formatTime(value) {
+    const date = parseDate(value);
+    return date ? timeFormat.format(date) : '—';
+  }
+
+  function formatClock(date) {
+    return timeFormat.format(date || new Date());
+  }
+
+  function formatDuration(value) {
+    const seconds = numeric(value);
+    if (seconds == null || seconds < 0) return '—';
+    if (seconds < 60) {
+      const rounded = Math.round(seconds * 10) / 10;
+      return (Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)) + ' 秒';
+    }
+    const total = Math.round(seconds);
+    if (total < 3600) return Math.floor(total / 60) + ' 分 ' + (total % 60) + ' 秒';
+    if (total < 86400) return Math.floor(total / 3600) + ' 时 ' + Math.floor((total % 3600) / 60) + ' 分';
+    return Math.floor(total / 86400) + ' 天 ' + Math.floor((total % 86400) / 3600) + ' 时';
+  }
+
+  function percent(value, total) {
+    const denominator = num(total);
+    if (denominator <= 0) return '0.0%';
+    return (num(value) * 100 / denominator).toFixed(1) + '%';
+  }
+
+  function modeLabel(value) {
+    return MODE_LABELS[value] || value || '—';
+  }
+
+  function statusLabel(value) {
+    return STATUS_LABELS[value] || value || '未知';
+  }
+
+  function statusTone(value) {
+    if (value === 'SUCCEEDED') return 'ok';
+    if (value === 'RUNNING') return 'running';
+    if (value === 'FAILED') return 'failed';
+    if (value === 'INTERRUPTED') return 'running';
+    return 'neutral';
+  }
+
+  function setText(id, value) {
+    const node = $(id);
+    if (node) node.textContent = value == null ? '—' : String(value);
+  }
+
+  function setTitle(id, value) {
+    const node = $(id);
+    if (node) node.title = value == null ? '' : String(value);
+  }
+
+  function deepLinkRunId() {
+    try {
+      return new URLSearchParams(location.search).get('run_id');
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function updateUrl(runId, push) {
+    if (!runId) return;
+    try {
+      const url = new URL(location.href);
+      url.searchParams.set('run_id', runId);
+      history[push ? 'pushState' : 'replaceState']({}, '', url);
+    } catch (error) {
+      // 嵌入环境不允许修改 history 时仍保持当前选择的页面状态。
+    }
+  }
+
+  async function request(path) {
+    let lastError = null;
+    const endpoint = path.startsWith(API_PATH) ? path : API_PATH + path;
+    for (const base of BASES) {
+      let response;
+      try {
+        response = await fetch(base + endpoint, {
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' }
+        });
+      } catch (error) {
+        lastError = error;
+        continue;
+      }
+      if (response.status === 404) {
+        lastError = new Error('HTTP 404');
+        continue;
+      }
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch (error) {
+        payload = null;
+      }
+      if (payload && Number(payload.status) === 101) {
+        throw new AuthError(payload.msg);
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new AuthError(payload && payload.msg);
+      }
+      if (!response.ok) {
+        throw new Error((payload && payload.msg) || ('HTTP ' + response.status));
+      }
+      if (payload && payload.status != null && Number(payload.status) !== 0) {
+        throw new Error(payload.msg || '业务错误');
+      }
+      return payload && payload.data != null ? payload.data : payload;
+    }
+    throw lastError || new Error('无法访问 Zenvis API');
+  }
+
+  function showError(message) {
+    setText('errorText', message || '数据加载失败');
+    $('errorBanner').classList.add('visible');
+  }
+
+  function hideError() {
+    $('errorBanner').classList.remove('visible');
+  }
+
+  function showOverlay(title, text, loading, actionLabel, action) {
+    setText('overlayTitle', title);
+    setText('overlayText', text);
+    $('overlaySpinner').hidden = !loading;
+    const button = $('overlayAction');
+    if (actionLabel) {
+      button.hidden = false;
+      button.textContent = actionLabel;
+      button.onclick = action || null;
+    } else {
+      button.hidden = true;
+      button.onclick = null;
+    }
+    $('stateOverlay').classList.add('visible');
+  }
+
+  function hideOverlay() {
+    $('stateOverlay').classList.remove('visible');
+  }
+
+  function clearTimer() {
+    if (state.timer) {
+      clearTimeout(state.timer);
+      state.timer = null;
+    }
+  }
+
+  function schedule() {
+    clearTimer();
+    if (!$('autoRefresh').checked || state.authExpired) return;
+    const delay = state.detail && state.detail.status === 'RUNNING' ? 15000 : 60000;
+    state.timer = setTimeout(async () => {
+      state.timer = null;
+      if (document.visibilityState === 'visible') {
+        await loadAll({ silent: true });
+      } else {
+        schedule();
+      }
+    }, delay);
+  }
+
+  function handleError(error) {
+    if (error && error.auth) {
+      state.authExpired = true;
+      clearTimer();
+      hideError();
+      setText('runStatus', '登录失效');
+      $('runStatusChip').dataset.tone = 'failed';
+      showOverlay('登录已失效', error.message || '请重新登录 ZenVis 后刷新看板。', false, '重新登录', () => location.reload());
+      return;
+    }
+    showError(error && error.message ? error.message : '数据加载失败');
+  }
+
+  function renderRunOptions(runs, activeId) {
+    const select = $('runSelect');
+    select.innerHTML = '';
+    const rows = Array.isArray(runs) ? runs.slice(0, 20) : [];
+    if (activeId && !rows.some(run => run.run_id === activeId)) {
+      rows.unshift({ run_id: activeId, status: state.detail && state.detail.status, mode: state.detail && state.detail.mode,
+        started_at: state.detail && state.detail.started_at, scheduled_for: state.detail && state.detail.scheduled_for });
+    }
+    rows.forEach(run => {
+      const option = document.createElement('option');
+      option.value = run.run_id;
+      option.textContent = formatDateTime(run.started_at || run.scheduled_for) + ' · '
+        + modeLabel(run.mode) + ' · ' + statusLabel(run.status);
+      if (run.run_id === activeId) option.selected = true;
+      select.appendChild(option);
+    });
+    select.disabled = rows.length === 0;
+  }
+
+  function renderHeader(detail) {
+    const status = detail.status;
+    setText('runStatus', statusLabel(status));
+    $('runStatusChip').dataset.tone = statusTone(status);
+  }
+
+  function renderSummary(detail) {
+    if (!detail) {
+      ['summaryMode', 'summaryStatus', 'summaryOperator', 'summaryScheduled', 'summaryRange',
+        'summaryStarted', 'summaryFinished', 'summaryRunId'].forEach(id => setText(id, '—'));
+      $('summaryError').hidden = true;
+      return;
+    }
+    setText('summaryRunId', detail.run_id || '—');
+    setTitle('summaryRunId', detail.run_id || '');
+    setText('summaryMode', modeLabel(detail.mode) + (detail.mode ? ' · ' + detail.mode : ''));
+    setText('summaryStatus', statusLabel(detail.status));
+    const statusNode = $('summaryStatus');
+    statusNode.className = 'summary-value ' + (detail.status === 'SUCCEEDED' ? 'ok'
+      : detail.status === 'RUNNING' ? 'running' : detail.status === 'FAILED' || detail.status === 'INTERRUPTED' ? 'failed' : '');
+    setText('summaryOperator', detail.operator || (detail.mode === 'AUTO' ? '定时任务' : '—'));
+    setText('summaryScheduled', formatDateTime(detail.scheduled_for));
+    setTitle('summaryScheduled', formatDateTimeFull(detail.scheduled_for));
+    const range = formatDateTime(detail.range_from) + ' → ' + formatDateTime(detail.range_to);
+    setText('summaryRange', range);
+    setTitle('summaryRange', formatDateTimeFull(detail.range_from) + ' → ' + formatDateTimeFull(detail.range_to));
+    setText('summaryStarted', formatDateTime(detail.started_at));
+    setTitle('summaryStarted', formatDateTimeFull(detail.started_at));
+    setText('summaryFinished', formatDateTime(detail.finished_at));
+    setTitle('summaryFinished', formatDateTimeFull(detail.finished_at));
+    const errorNode = $('summaryError');
+    if (detail.error_message) {
+      errorNode.hidden = false;
+      errorNode.textContent = detail.error_message;
+    } else {
+      errorNode.hidden = true;
+      errorNode.textContent = '';
+    }
+  }
+
+  function renderKpis(detail, stats) {
+    if (!detail) {
+      ['kpiScanned', 'kpiSuppressed', 'kpiKept', 'kpiMergedEvents', 'kpiMergedClusters',
+        'kpiResults', 'kpiHighRisk', 'kpiDuration'].forEach(id => setText(id, '—'));
+      return;
+    }
+    const scanned = num(detail.scanned_events);
+    const suppressed = num(detail.suppressed_events);
+    const kept = num(detail.kept_events);
+    const mergedEvents = num(detail.merged_events);
+    const mergedClusters = num(detail.merged_clusters);
+    const considered = suppressed + kept;
+    const duration = detail.duration_seconds != null ? detail.duration_seconds : durationSeconds(detail);
+    setText('kpiScanned', formatNumber(scanned));
+    setText('kpiScannedSub', '原始事件入库计数');
+    setText('kpiSuppressed', formatNumber(suppressed));
+    setText('kpiSuppressedSub', '抑制率 ' + percent(suppressed, considered));
+    setText('kpiKept', formatNumber(kept));
+    setText('kpiKeptSub', '抑制后再进入动态');
+    setText('kpiMergedEvents', formatNumber(mergedEvents));
+    setText('kpiMergedEventsSub', formatNumber(mergedClusters) + ' 个合并簇');
+    setText('kpiMergedClusters', formatNumber(mergedClusters));
+    setText('kpiMergedClustersSub', '多成员结果簇');
+    setText('kpiDuration', formatDuration(duration));
+    setText('kpiDurationSub', formatTime(detail.started_at) + ' → ' + formatTime(detail.finished_at));
+
+    let totalResults = null;
+    let p0 = null;
+    let p1 = null;
+    if (stats && stats.priority) {
+      const amounts = priorityAmounts(stats.priority);
+      totalResults = PRIORITY_KEYS.reduce((sum, key) => sum + amounts[key], 0);
+      p0 = amounts.P0;
+      p1 = amounts.P1;
+    } else if (stats && stats.overview) {
+      p0 = num(stats.overview.p0_results);
+      p1 = num(stats.overview.p1_results);
+    }
+    if (totalResults != null) {
+      setText('kpiResults', formatNumber(totalResults));
+      setText('kpiResultsSub', '本轮时间窗结果');
+    } else if (stats && stats.gate && stats.gate.short) {
+      setText('kpiResults', '—');
+      setText('kpiResultsSub', stats.gate.short);
+    } else if (stats) {
+      setText('kpiResults', '—');
+      setText('kpiResultsSub', '统计不可用');
+    } else {
+      setText('kpiResults', '—');
+      setText('kpiResultsSub', '读取中');
+    }
+    if (p0 != null && p1 != null) {
+      setText('kpiHighRisk', formatNumber(p0 + p1));
+      setText('kpiHighRiskSub', 'P0 ' + formatNumber(p0) + ' · P1 ' + formatNumber(p1));
+    } else {
+      setText('kpiHighRisk', '—');
+      setText('kpiHighRiskSub', stats && stats.gate ? stats.gate.short : '统计不可用');
+    }
+  }
+
+  function durationSeconds(detail) {
+    const start = parseDate(detail.started_at);
+    const finish = parseDate(detail.finished_at);
+    if (!start || !finish) return null;
+    return Math.max(0, (finish.getTime() - start.getTime()) / 1000);
+  }
+
+  function statsGate(detail) {
+    if (!detail) return { skip: true, short: '无运行', message: '暂无可统计的运行。' };
+    if (detail.status === 'RUNNING') {
+      return {
+        skip: true,
+        code: 'running',
+        short: '运行中',
+        message: '运行中仅展示已落库运行计数，统计接口将在运行结束后刷新。'
+      };
+    }
+    const from = parseDate(detail.range_from);
+    const to = parseDate(detail.range_to);
+    if (!from || !to) {
+      return { skip: true, code: 'range', short: '范围缺失', message: '运行时间范围不完整，无法读取统计。' };
+    }
+    if (to.getTime() - from.getTime() > MAX_STATS_DAYS * 86400000) {
+      return {
+        skip: true,
+        code: 'range',
+        short: '范围超过 31 天',
+        message: '本轮范围超过 31 天，统计接口不可用；桑基图与运行摘要仍按运行记录展示。'
+      };
+    }
+    return { skip: false };
+  }
+
+  function priorityAmounts(points) {
+    const result = { P0: 0, P1: 0, P2: 0, P3: 0 };
+    if (!Array.isArray(points)) return result;
+    points.forEach(point => {
+      const key = point && point.priority;
+      if (key in result) result[key] = num(point.amount);
+    });
+    return result;
+  }
+
+  function renderStatsLoading() {
+    PRIORITY_KEYS.forEach(key => {
+      setText('priority' + key, '—');
+      $('priorityBar' + key).style.width = '0%';
+    });
+    setText('splitEventResults', '—');
+    setText('splitClusterResults', '—');
+    setText('splitMergedClusters', state.detail ? formatNumber(state.detail.merged_clusters) : '—');
+    const note = $('priorityNote');
+    note.className = 'panel-note';
+    note.textContent = '正在读取本轮时间窗统计…';
+    renderSourcesLoading();
+    renderTrendLoading();
+  }
+
+  function renderStatsSkipped(detail, gate) {
+    PRIORITY_KEYS.forEach(key => {
+      setText('priority' + key, '—');
+      $('priorityBar' + key).style.width = '0%';
+    });
+    setText('splitEventResults', '—');
+    setText('splitClusterResults', '—');
+    setText('splitMergedClusters', formatNumber(detail.merged_clusters));
+    const note = $('priorityNote');
+    note.className = 'panel-note' + (gate.code === 'range' ? ' error' : '');
+    note.textContent = gate.message;
+    renderSourcesEmpty(gate.message, gate.code === 'range');
+    renderTrendEmpty(gate.message, gate.code === 'range');
+    renderKpis(detail, { gate });
+  }
+
+  function renderPriority(detail, stats) {
+    if (!detail) {
+      PRIORITY_KEYS.forEach(key => {
+        setText('priority' + key, '—');
+        $('priorityBar' + key).style.width = '0%';
+      });
+      return;
+    }
+    if (stats.gate && stats.gate.skip) {
+      PRIORITY_KEYS.forEach(key => {
+        setText('priority' + key, '—');
+        $('priorityBar' + key).style.width = '0%';
+      });
+      setText('splitEventResults', '—');
+      setText('splitClusterResults', '—');
+      setText('splitMergedClusters', formatNumber(detail.merged_clusters));
+      const note = $('priorityNote');
+      note.className = 'panel-note' + (stats.gate.code === 'range' ? ' error' : '');
+      note.textContent = stats.gate.message;
+      return;
+    }
+
+    let amounts = { P0: 0, P1: 0, P2: 0, P3: 0 };
+    let total = null;
+    let clusterResults = null;
+    let noteText = '';
+    let noteError = false;
+
+    if (stats.overview) {
+      clusterResults = num(stats.overview.cluster_results);
+    }
+    if (stats.priority) {
+      amounts = priorityAmounts(stats.priority);
+      total = PRIORITY_KEYS.reduce((sum, key) => sum + amounts[key], 0);
+    } else {
+      if (stats.overview) {
+        amounts.P0 = num(stats.overview.p0_results);
+        amounts.P1 = num(stats.overview.p1_results);
+      }
+      const error = stats.priorityError || stats.overviewError;
+      if (error) {
+        noteText = '优先级分布读取失败：' + error;
+        noteError = true;
+      } else {
+        noteText = '本轮时间窗暂无优先级结果。';
+      }
+    }
+
+    PRIORITY_KEYS.forEach(key => {
+      const value = stats.priority ? amounts[key] : (key === 'P0' || key === 'P1') && stats.overview ? amounts[key] : null;
+      setText('priority' + key, value == null ? '—' : formatNumber(value));
+      const width = total && total > 0 && value != null ? Math.max(1, num(value) * 100 / total) : 0;
+      $('priorityBar' + key).style.width = width + '%';
+    });
+    setText('splitEventResults', total == null || clusterResults == null ? '—' : formatNumber(Math.max(0, total - clusterResults)));
+    setText('splitClusterResults', clusterResults == null ? '—' : formatNumber(clusterResults));
+    setText('splitMergedClusters', formatNumber(detail.merged_clusters));
+    if (!noteError && total === 0) noteText = '本轮时间窗暂无降噪结果。';
+    const note = $('priorityNote');
+    note.className = 'panel-note' + (noteError ? ' error' : '');
+    note.textContent = noteText;
+  }
+
+  function renderSourcesLoading() {
+    renderSourcesEmpty('正在读取本轮数据源…', false, '加载中', '');
+  }
+
+  function renderSourcesEmpty(message, isError, title, detailLine) {
+    const body = $('sourcesBody');
+    body.innerHTML = '';
+    const wrap = document.createElement('div');
+    wrap.className = 'empty-inline' + (isError ? ' error' : '');
+    const strong = document.createElement('strong');
+    strong.textContent = title || (isError ? '数据源读取失败' : '暂无数据源记录');
+    const span = document.createElement('span');
+    span.textContent = detailLine || message || '本轮时间窗暂无原始事件';
+    wrap.appendChild(strong);
+    wrap.appendChild(span);
+    body.appendChild(wrap);
+  }
+
+  function renderSources(stats) {
+    if (stats.gate && stats.gate.skip) {
+      renderSourcesEmpty(stats.gate.message, stats.gate.code === 'range', '统计范围不可用', stats.gate.message);
+      return;
+    }
+    if (!stats.sources) {
+      renderSourcesEmpty(stats.sourcesError || '本轮时间窗暂无数据源记录', Boolean(stats.sourcesError),
+        stats.sourcesError ? '数据源读取失败' : '暂无数据源记录', stats.sourcesError || '本轮时间窗暂无原始事件');
+      return;
+    }
+    const sources = Array.isArray(stats.sources) ? stats.sources.slice(0, 5) : [];
+    if (!sources.length) {
+      renderSourcesEmpty('本轮时间窗暂无数据源记录', false, '暂无数据源记录', '本轮时间窗暂无原始事件');
+      return;
+    }
+    const body = $('sourcesBody');
+    body.innerHTML = '';
+    const list = document.createElement('div');
+    list.className = 'sources-list';
+    const max = Math.max(...sources.map(source => num(source.amount)), 1);
+    sources.forEach(source => {
+      const row = document.createElement('div');
+      row.className = 'source-row';
+      const name = document.createElement('span');
+      name.className = 'source-name';
+      name.textContent = source.source_name || source.source_id || '未知数据源';
+      name.title = (source.source_name || '') + (source.source_id ? ' · ' + source.source_id : '');
+      const count = document.createElement('span');
+      count.className = 'source-count';
+      count.textContent = formatNumber(source.amount);
+      const track = document.createElement('div');
+      track.className = 'source-track';
+      const fill = document.createElement('span');
+      fill.style.width = Math.max(2, num(source.amount) * 100 / max) + '%';
+      track.appendChild(fill);
+      row.appendChild(name);
+      row.appendChild(count);
+      row.appendChild(track);
+      list.appendChild(row);
+    });
+    body.appendChild(list);
+  }
+
+  function renderTrendLoading() {
+    renderTrendEmpty('正在读取本轮小时趋势…', false, '加载中', '');
+  }
+
+  function renderTrendEmpty(message, isError, title, detailLine) {
+    state.trend = null;
+    $('trendChart').innerHTML = '';
+    const empty = $('trendEmpty');
+    empty.hidden = false;
+    empty.className = 'empty-inline' + (isError ? ' error' : '');
+    empty.innerHTML = '';
+    const strong = document.createElement('strong');
+    strong.textContent = title || (isError ? '趋势读取失败' : '暂无小时趋势');
+    const span = document.createElement('span');
+    span.textContent = detailLine || message || '本轮时间窗暂无小时事件';
+    empty.appendChild(strong);
+    empty.appendChild(span);
+  }
+
+  function buildHourlySeries(points) {
+    if (!Array.isArray(points) || !points.length) return [];
+    let sorted = points.map(point => {
+      const date = parseDate(point.bucket);
+      if (!date) return null;
+      return {
+        time: date.getTime(),
+        raw: num(point.raw_events),
+        suppressed: num(point.suppressed_events),
+        kept: num(point.kept_events)
+      };
+    }).filter(Boolean).sort((a, b) => a.time - b.time);
+    if (!sorted.length) return [];
+    if (sorted.length > 72) sorted = sorted.slice(-72);
+    const map = new Map(sorted.map(point => [point.time, point]));
+    const start = Math.floor(sorted[0].time / 3600000) * 3600000;
+    const end = Math.floor(sorted[sorted.length - 1].time / 3600000) * 3600000;
+    const series = [];
+    for (let time = start; time <= end && series.length < 96; time += 3600000) {
+      const point = map.get(time);
+      series.push(point || { time, raw: 0, suppressed: 0, kept: 0 });
+    }
+    return series;
+  }
+
+  function renderTrend(detail, stats) {
+    if (stats.gate && stats.gate.skip) {
+      setText('trendScope', stats.gate.code === 'range' ? '范围超过 31 天' : stats.gate.short);
+      renderTrendEmpty(stats.gate.message, stats.gate.code === 'range', '统计范围不可用', stats.gate.message);
+      return;
+    }
+    if (!stats.trend) {
+      setText('trendScope', '本轮时间窗');
+      renderTrendEmpty(stats.trendError || '本轮时间窗暂无小时趋势', Boolean(stats.trendError),
+        stats.trendError ? '趋势读取失败' : '暂无小时趋势', stats.trendError || '本轮时间窗暂无小时事件');
+      return;
+    }
+    const series = buildHourlySeries(stats.trend);
+    if (!series.length) {
+      setText('trendScope', '本轮时间窗');
+      renderTrendEmpty('本轮时间窗暂无小时趋势', false, '暂无小时趋势', '本轮时间窗暂无小时事件');
+      return;
+    }
+    state.trend = series;
+    setText('trendScope', series.length > 24 ? '最近 ' + series.length + ' 小时' : '本轮时间窗 · 按小时');
+    $('trendEmpty').hidden = true;
+    drawTrend();
+  }
+
+  function buildSankey(detail) {
+    const scanned = Math.max(0, num(detail.scanned_events));
+    const suppressed = Math.max(0, num(detail.suppressed_events));
+    const kept = Math.max(0, num(detail.kept_events));
+    const mergedRaw = Math.max(0, num(detail.merged_events));
+    const mergedClusters = Math.max(0, num(detail.merged_clusters));
+    const total = Math.max(scanned, suppressed + kept);
+    if (total <= 0) return null;
+    const mergedMembers = Math.min(mergedRaw, kept);
+    const singleMembers = Math.max(0, kept - mergedMembers);
+    return {
+      scanned, suppressed, kept, mergedRaw, mergedClusters, mergedMembers, singleMembers, total,
+      notes: [
+        scanned !== suppressed + kept ? '扫描 ' + scanned + ' 与抑制+保留 ' + (suppressed + kept) + ' 存在差异' : '',
+        mergedRaw > kept ? '合并成员可能包含重放或迟到事件' : ''
+      ].filter(Boolean)
+    };
+  }
+
+  function renderSankey(detail) {
+    const empty = $('sankeyEmpty');
+    if (!detail) {
+      state.sankey = null;
+      $('sankeyChart').innerHTML = '';
+      empty.hidden = false;
+      setText('sankeyScope', '选择一轮运行后展示事件流向');
+      setText('sankeyBadge', '本轮');
+      setText('sankeyLegend', '扫描 — → 抑制 — · 保留 — → 单成员 — · 合并成员 —');
+      $('sankeyNote').hidden = true;
+      return;
+    }
+    const data = buildSankey(detail);
+    state.sankey = data;
+    setText('sankeyScope', formatDateTime(detail.range_from) + ' → ' + formatDateTime(detail.range_to) + ' · 单轮运行');
+    setText('sankeyBadge', '合并簇 ' + formatNumber(detail.merged_clusters));
+    if (!data) {
+      $('sankeyChart').innerHTML = '';
+      empty.hidden = false;
+      empty.innerHTML = '';
+      const strong = document.createElement('strong');
+      strong.textContent = '本轮没有可绘制的事件';
+      const span = document.createElement('span');
+      span.textContent = '扫描计数为 0，运行结束后再刷新';
+      empty.appendChild(strong);
+      empty.appendChild(span);
+      setText('sankeyLegend', '扫描 0 → 无事件流入');
+      $('sankeyNote').hidden = true;
+      return;
+    }
+    empty.hidden = true;
+    setText('sankeyLegend', '扫描 ' + formatNumber(data.scanned) + ' → 抑制 ' + formatNumber(data.suppressed)
+      + ' · 保留 ' + formatNumber(data.kept) + ' → 单成员 ' + formatNumber(data.singleMembers)
+      + ' · 合并成员 ' + formatNumber(data.mergedMembers));
+    const note = $('sankeyNote');
+    if (data.notes.length) {
+      note.hidden = false;
+      note.textContent = data.notes.join('；');
+      note.title = data.notes.join('；');
+    } else {
+      note.hidden = true;
+      note.textContent = '';
+    }
+    requestAnimationFrame(renderSankeyChart);
+  }
+
+  function renderSankeyChart() {
+    const data = state.sankey;
+    const stage = $('sankeyStage');
+    if (!data || !stage) return;
+    const rect = stage.getBoundingClientRect();
+    const width = Math.max(0, rect.width);
+    const height = Math.max(0, rect.height);
+    if (width < 180 || height < 120) return;
+
+    const svg = $('sankeyChart');
+    const pad = { top: 38, right: 6, bottom: 12, left: 6 };
+    const innerW = width - pad.left - pad.right;
+    const innerH = height - pad.top - pad.bottom;
+    const nodeW = Math.max(9, Math.min(14, width * 0.016));
+    const xs = [pad.left, pad.left + innerW * 0.47, pad.left + innerW - nodeW];
+    const maxNodes = 2;
+    const gap = Math.max(12, Math.min(28, innerH * 0.055));
+    const scale = Math.max(0.01, (innerH - gap * (maxNodes - 1) - 6) / data.total);
+    const h = value => value > 0 ? Math.max(2, value * scale) : 2;
+
+    const raw = { x: xs[0], y: pad.top, w: nodeW, h: Math.max(2, data.total * scale), value: data.scanned, color: '#2d82ee' };
+    const suppressed = { x: xs[1], y: 0, w: nodeW, h: h(data.suppressed), value: data.suppressed, color: '#e06b76' };
+    const dynamic = { x: xs[1], y: 0, w: nodeW, h: h(data.kept), value: data.kept, color: '#13b08b' };
+    const single = { x: xs[2], y: 0, w: nodeW, h: h(data.singleMembers), value: data.singleMembers, color: '#22a9f1' };
+    const merged = { x: xs[2], y: 0, w: nodeW, h: h(data.mergedMembers), value: data.mergedMembers, color: '#726be0' };
+
+    function layoutColumn(nodes) {
+      const sum = nodes.reduce((totalH, node) => totalH + node.h, 0) + gap * (nodes.length - 1);
+      let y = pad.top + Math.max(0, (innerH - sum) / 2);
+      nodes.forEach(node => {
+        node.y = y;
+        y += node.h + gap;
+      });
+    }
+    layoutColumn([suppressed, dynamic]);
+    layoutColumn([single, merged]);
+
+    const rawOutH = (data.suppressed + data.kept) * scale;
+    const rawOutY = raw.y + Math.max(0, (raw.h - rawOutH) / 2);
+    const links = [
+      {
+        name: 'raw-suppressed', source: raw, target: suppressed, value: data.suppressed,
+        sourceY: rawOutY, targetY: suppressed.y, color: '#e06b76',
+        tip: '原始事件 → 静态抑制：' + formatNumber(data.suppressed) + ' 条（' + percent(data.suppressed, data.total) + '）'
+      },
+      {
+        name: 'raw-dynamic', source: raw, target: dynamic, value: data.kept,
+        sourceY: rawOutY + h(data.suppressed), targetY: dynamic.y, color: '#13b08b',
+        tip: '原始事件 → 动态分析：' + formatNumber(data.kept) + ' 条（' + percent(data.kept, data.total) + '）'
+      },
+      {
+        name: 'dynamic-single', source: dynamic, target: single, value: data.singleMembers,
+        sourceY: dynamic.y, targetY: single.y, color: '#22a9f1',
+        tip: '动态分析 → 单成员结果：' + formatNumber(data.singleMembers) + ' 条（' + percent(data.singleMembers, data.total) + '）'
+      },
+      {
+        name: 'dynamic-merged', source: dynamic, target: merged, value: data.mergedMembers,
+        sourceY: dynamic.y + h(data.singleMembers), targetY: merged.y, color: '#726be0',
+        tip: '动态分析 → 合并簇成员：' + formatNumber(data.mergedMembers) + ' 条（' + percent(data.mergedMembers, data.total) + '），'
+          + formatNumber(data.mergedClusters) + ' 个合并簇'
+      }
+    ];
+
+    function curvePath(link) {
+      const x0 = link.source.x + link.source.w;
+      const x1 = link.target.x;
+      const y0 = link.sourceY;
+      const y1 = link.targetY;
+      const thickness = Math.max(0, link.value * scale);
+      const curve = Math.max(18, (x1 - x0) * 0.48);
+      return 'M ' + x0 + ' ' + y0
+        + ' C ' + (x0 + curve) + ' ' + y0 + ', ' + (x1 - curve) + ' ' + y1 + ', ' + x1 + ' ' + y1
+        + ' L ' + x1 + ' ' + (y1 + thickness)
+        + ' C ' + (x1 - curve) + ' ' + (y1 + thickness) + ', ' + (x0 + curve) + ' ' + (y0 + thickness) + ', ' + x0 + ' ' + (y0 + thickness)
+        + ' Z';
+    }
+
+    let defs = '';
+    links.forEach((link, index) => {
+      defs += '<linearGradient id="sankeyLink' + index + '" x1="0" y1="0" x2="1" y2="0">'
+        + '<stop offset="0%" stop-color="' + link.source.color + '" stop-opacity=".42"/>'
+        + '<stop offset="100%" stop-color="' + link.color + '" stop-opacity=".28"/>'
+        + '</linearGradient>';
+    });
+
+    const linkNodes = links.map((link, index) => {
+      const labelX = link.source.x + link.source.w + (link.target.x - link.source.x - link.source.w) * 0.55;
+      const labelY = link.sourceY + Math.max(0, (link.value * scale) / 2) + 3;
+      const label = formatNumber(link.value) + ' · ' + percent(link.value, data.total);
+      return '<path d="' + curvePath(link) + '" fill="url(#sankeyLink' + index + ')" opacity=".8" '
+        + 'data-tip="' + escapeHtml(link.tip) + '"></path>'
+        + '<text x="' + labelX + '" y="' + labelY + '" fill="#315b8b" font-size="9" font-weight="600" text-anchor="middle" '
+        + 'stroke="#f8fbff" stroke-width="3.2" paint-order="stroke" pointer-events="none">' + escapeHtml(label) + '</text>';
+    }).join('');
+
+    function nodeLabel(node, text, anchor, x) {
+      const pct = node.value === data.scanned && node === raw ? '100.0%' : percent(node.value, data.total);
+      const label = text + ' · ' + formatNumber(node.value) + ' · ' + pct;
+      const tip = text + '：' + formatNumber(node.value) + ' 条（' + pct + '）';
+      return '<text x="' + x + '" y="' + Math.max(12, node.y - 8) + '" fill="#173c72" font-size="10.5" '
+        + 'font-weight="700" text-anchor="' + anchor + '" paint-order="stroke" stroke="#f8fbff" stroke-width="3.2">'
+        + escapeHtml(label) + '</text>'
+        + '<rect x="' + node.x + '" y="' + node.y + '" width="' + node.w + '" height="' + node.h + '" rx="3" '
+        + 'fill="' + node.color + '" opacity=".94" stroke="#ffffff" stroke-opacity=".9" stroke-width="1.2" '
+        + 'filter="drop-shadow(0 2px 3px rgba(42,101,168,.18))" '
+        + 'data-tip="' + escapeHtml(tip) + '"></rect>';
+    }
+
+    const nodeNodes = [
+      nodeLabel(raw, '原始事件', 'start', pad.left),
+      nodeLabel(suppressed, '静态抑制', 'middle', suppressed.x + nodeW / 2),
+      nodeLabel(dynamic, '动态分析', 'middle', dynamic.x + nodeW / 2),
+      nodeLabel(single, '单成员结果', 'end', width - pad.right),
+      nodeLabel(merged, '合并簇成员', 'end', width - pad.right)
+    ].join('');
+
+    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.innerHTML = '<defs>' + defs + '</defs><g>' + linkNodes + nodeNodes + '</g>';
+  }
+
+  function renderRuns(runs, activeId, detail) {
+    const list = $('runsList');
+    list.innerHTML = '';
+    const rows = Array.isArray(runs) ? runs.slice() : [];
+    if (detail && !rows.some(run => run.run_id === detail.run_id)) {
+      rows.unshift(detail);
+    }
+    const items = rows.slice(0, 20);
+    setText('runsCount', items.length + ' 轮');
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-inline';
+      const strong = document.createElement('strong');
+      strong.textContent = '暂无运行';
+      const span = document.createElement('span');
+      span.textContent = '等待首次降噪任务';
+      empty.appendChild(strong);
+      empty.appendChild(span);
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach(run => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'run-row' + (run.run_id === activeId ? ' active' : '');
+      button.dataset.run = run.run_id;
+      button.title = run.run_id || '';
+
+      const line = document.createElement('span');
+      line.className = 'run-line';
+      const dot = document.createElement('span');
+      dot.className = 'run-dot ' + (run.status || '');
+      const time = document.createElement('span');
+      time.className = 'run-time';
+      time.textContent = formatDateTime(run.started_at || run.scheduled_for);
+      const status = document.createElement('span');
+      status.className = 'run-mode';
+      status.textContent = statusLabel(run.status);
+      const mode = document.createElement('span');
+      mode.className = 'run-mode';
+      mode.textContent = modeLabel(run.mode);
+      line.appendChild(dot);
+      line.appendChild(time);
+      line.appendChild(status);
+      line.appendChild(mode);
+
+      const counts = document.createElement('span');
+      counts.className = 'run-counts';
+      counts.textContent = '扫描 ' + formatNumber(run.scanned_events) + ' · 保留 ' + formatNumber(run.kept_events);
+
+      const runId = document.createElement('span');
+      runId.className = 'run-id';
+      runId.textContent = run.run_id || '';
+
+      button.appendChild(line);
+      button.appendChild(counts);
+      button.appendChild(runId);
+      list.appendChild(button);
+    });
+  }
+
+  function drawTrend() {
+    const series = state.trend;
+    const stage = $('trendStage');
+    if (!series || !series.length || !stage) return;
+    const rect = stage.getBoundingClientRect();
+    const width = Math.max(0, rect.width);
+    const height = Math.max(0, rect.height);
+    if (width < 120 || height < 60) return;
+
+    const pad = { left: 28, right: 5, top: 9, bottom: 17 };
+    const innerW = width - pad.left - pad.right;
+    const innerH = height - pad.top - pad.bottom;
+    const maxValue = Math.max(...series.map(point => Math.max(point.raw, point.kept, point.suppressed)), 1);
+    const step = innerW / series.length;
+    const x = index => pad.left + step * index + step / 2;
+    const y = value => pad.top + innerH - (num(value) / maxValue) * innerH;
+    const baseY = pad.top + innerH;
+
+    let grid = '';
+    [0, 0.5, 1].forEach(ratio => {
+      const gy = pad.top + innerH * (1 - ratio);
+      grid += '<line x1="' + pad.left + '" y1="' + gy + '" x2="' + (width - pad.right) + '" y2="' + gy + '" '
+        + 'stroke="#dce9f5" stroke-width="1"/>';
+      grid += '<text x="' + (pad.left - 4) + '" y="' + (gy + 3) + '" fill="#7d95b0" font-size="7.5" '
+        + 'text-anchor="end">' + formatNumber(Math.round(maxValue * ratio)) + '</text>';
+    });
+
+    const barWidth = Math.max(1.5, Math.min(9, step * 0.62));
+    let bars = '';
+    series.forEach((point, index) => {
+      const barHeight = Math.max(0, baseY - y(point.raw));
+      const tip = formatDateTimeFull(new Date(point.time).toISOString()) + ' · 原始 ' + formatNumber(point.raw)
+        + ' · 保留 ' + formatNumber(point.kept) + ' · 抑制 ' + formatNumber(point.suppressed);
+      bars += '<rect x="' + (x(index) - barWidth / 2) + '" y="' + (baseY - barHeight) + '" width="' + barWidth
+        + '" height="' + barHeight + '" rx="1.5" fill="#8fc8f8cc" stroke="#5da7e8" stroke-width=".6" '
+        + 'data-tip="' + escapeHtml(tip) + '"></rect>';
+    });
+
+    function linePath(key, color, dashed) {
+      const points = series.map((point, index) => [x(index), y(point[key])]);
+      if (points.length === 1) {
+        return '<circle cx="' + points[0][0] + '" cy="' + points[0][1] + '" r="2" fill="' + color + '"/>';
+      }
+      const path = points.map((point, index) => (index ? 'L ' : 'M ') + point[0] + ' ' + point[1]).join(' ');
+      return '<path d="' + path + '" fill="none" stroke="' + color + '" stroke-width="1.4"'
+        + (dashed ? ' stroke-dasharray="3 3"' : '') + ' opacity=".95"/>';
+    }
+
+    const indexSet = new Set([0, Math.floor((series.length - 1) / 3), Math.floor((series.length - 1) * 2 / 3), series.length - 1]);
+    let labels = '';
+    [...indexSet].sort((a, b) => a - b).forEach(index => {
+      const point = series[index];
+      labels += '<text x="' + x(index) + '" y="' + (height - 4) + '" fill="#7d95b0" font-size="7.5" text-anchor="middle">'
+        + escapeHtml(hourFormat.format(new Date(point.time))) + '</text>';
+    });
+
+    const svg = $('trendChart');
+    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.innerHTML = grid + bars
+      + linePath('suppressed', '#e57780', true)
+      + linePath('kept', '#18ad8a', false)
+      + labels;
+  }
+
+  function renderStats(detail, stats) {
+    renderKpis(detail, stats);
+    renderPriority(detail, stats);
+    renderSources(stats);
+    renderTrend(detail, stats);
+  }
+
+  function renderNoRuns() {
+    state.detail = null;
+    state.selectedId = null;
+    state.stats = null;
+    state.sankey = null;
+    state.trend = null;
+    setText('runStatus', '暂无运行');
+    $('runStatusChip').dataset.tone = 'neutral';
+    renderRunOptions([], null);
+    renderSummary(null);
+    renderKpis(null, null);
+    renderSankey(null);
+    renderRuns([], null, null);
+    PRIORITY_KEYS.forEach(key => {
+      setText('priority' + key, '—');
+      $('priorityBar' + key).style.width = '0%';
+    });
+    setText('splitEventResults', '—');
+    setText('splitClusterResults', '—');
+    setText('splitMergedClusters', '—');
+    const note = $('priorityNote');
+    note.className = 'panel-note';
+    note.textContent = '执行一次定时或手动降噪后查看';
+    renderSourcesEmpty('暂无运行数据', false, '暂无运行', '执行一次降噪后加载数据源');
+    renderTrendEmpty('暂无运行数据', false, '暂无运行', '执行一次降噪后加载趋势');
+    setText('trendScope', '本轮时间窗');
+    setText('updated', '尚无数据');
+    showOverlay('暂无降噪运行', '请先在“降噪任务”页执行一次定时或手动运行。', false, '刷新', async () => {
+      hideOverlay();
+      await loadAll({ silent: true });
+    });
+  }
+
+  async function loadRun(runId) {
+    const detail = await request('/runs/' + encodeURIComponent(runId));
+    state.selectedId = runId;
+    state.detail = detail;
+    state.stats = null;
+    updateUrl(runId, false);
+    renderRunOptions(state.runs, runId);
+    renderHeader(detail);
+    renderSummary(detail);
+    renderKpis(detail, null);
+    renderSankey(detail);
+    renderRuns(state.runs, runId, detail);
+
+    const gate = statsGate(detail);
+    if (gate.skip) {
+      state.stats = { gate };
+      renderStatsSkipped(detail, gate);
+      return;
+    }
+    renderStatsLoading();
+    const params = '?from=' + encodeURIComponent(detail.range_from) + '&to=' + encodeURIComponent(detail.range_to);
+    const results = await Promise.allSettled([
+      request('/stats/overview' + params),
+      request('/stats/priority-distribution' + params),
+      request('/stats/sources' + params + '&limit=5'),
+      request('/stats/trend' + params)
+    ]);
+    const authFailure = results.find(result => result.status === 'rejected' && result.reason && result.reason.auth);
+    if (authFailure) throw authFailure.reason;
+    const failures = results.filter(result => result.status === 'rejected');
+    if (failures.length) {
+      const message = failures[0].reason && failures[0].reason.message
+        ? failures[0].reason.message : String(failures[0].reason);
+      showError('运行统计读取失败：' + message + (failures.length > 1 ? '（共 ' + failures.length + ' 项）' : ''));
+    }
+
+    const stats = { gate };
+    const keys = ['overview', 'priority', 'sources', 'trend'];
+    const errorKeys = ['overviewError', 'priorityError', 'sourcesError', 'trendError'];
+    results.forEach((result, index) => {
+      if (result.status === 'fulfilled') {
+        stats[keys[index]] = result.value;
+      } else {
+        stats[errorKeys[index]] = result.reason && result.reason.message ? result.reason.message : String(result.reason);
+      }
+    });
+    state.stats = stats;
+    renderStats(detail, stats);
+  }
+
+  async function selectRun(runId) {
+    if (!runId || state.busy || state.authExpired) return;
+    state.busy = true;
+    $('refresh').disabled = true;
+    hideError();
+    try {
+      await loadRun(runId);
+      setText('updated', '更新于 ' + formatClock(new Date()));
+      hideOverlay();
+    } catch (error) {
+      handleError(error);
+      $('runSelect').value = state.selectedId || '';
+    } finally {
+      state.busy = false;
+      $('refresh').disabled = false;
+      schedule();
+    }
+  }
+
+  async function loadAll(options) {
+    const settings = options || {};
+    if (state.busy || state.authExpired) return;
+    state.busy = true;
+    $('refresh').disabled = true;
+    hideError();
+    if (!state.detail && !settings.silent) {
+      showOverlay('正在加载降噪运行', '读取最近运行与统计范围', true);
+    }
+    try {
+      const data = await request('/runs?page=1&perPage=20');
+      const items = Array.isArray(data && data.items) ? data.items : [];
+      state.runs = items;
+      if (!items.length) {
+        renderNoRuns();
+        return;
+      }
+      const linked = deepLinkRunId();
+      let target = state.selectedId || linked || items[0].run_id;
+      if (!state.selectedId && linked && !items.some(run => run.run_id === linked)) {
+        const linkedDetail = await request('/runs/' + encodeURIComponent(linked));
+        items.unshift(linkedDetail);
+        state.runs = items;
+        target = linked;
+      }
+      await loadRun(target);
+      setText('updated', '更新于 ' + formatClock(new Date()));
+      hideOverlay();
+    } catch (error) {
+      handleError(error);
+      if (!state.detail && !state.authExpired) {
+        showOverlay('看板加载失败', error && error.message ? error.message : '数据加载失败', false, '重试', async () => {
+          hideOverlay();
+          await loadAll({ silent: true });
+        });
+      }
+    } finally {
+      state.busy = false;
+      $('refresh').disabled = false;
+      schedule();
+    }
+  }
+
+  function bindTooltip(stage, tooltip) {
+    stage.addEventListener('pointermove', event => {
+      const target = event.target && event.target.closest ? event.target.closest('[data-tip]') : null;
+      if (!target) {
+        tooltip.classList.remove('visible');
+        return;
+      }
+      tooltip.textContent = target.getAttribute('data-tip') || '';
+      const rect = stage.getBoundingClientRect();
+      const left = Math.max(4, Math.min(rect.width - 224, event.clientX - rect.left + 12));
+      const top = Math.max(4, Math.min(rect.height - 44, event.clientY - rect.top + 12));
+      tooltip.style.left = left + 'px';
+      tooltip.style.top = top + 'px';
+      tooltip.classList.add('visible');
+    });
+    stage.addEventListener('pointerleave', () => tooltip.classList.remove('visible'));
+  }
+
+  function setupResizeHandling() {
+    let frame = 0;
+    const redraw = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        renderSankeyChart();
+        drawTrend();
+      });
+    };
+    if (window.ResizeObserver) {
+      const observer = new ResizeObserver(redraw);
+      observer.observe($('sankeyStage'));
+      observer.observe($('trendStage'));
+    }
+    window.addEventListener('resize', redraw);
+  }
+
+  function updateClock() {
+    setText('clock', formatClock(new Date()));
+  }
+
+  function init() {
+    $('refresh').addEventListener('click', () => loadAll({ silent: Boolean(state.detail) }));
+    $('autoRefresh').addEventListener('change', schedule);
+    $('runSelect').addEventListener('change', event => selectRun(event.target.value));
+    $('runsList').addEventListener('click', event => {
+      const row = event.target.closest ? event.target.closest('[data-run]') : null;
+      if (row) selectRun(row.dataset.run);
+    });
+    window.addEventListener('popstate', () => {
+      const linked = deepLinkRunId();
+      if (linked && linked !== state.selectedId) selectRun(linked);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && !state.timer && $('autoRefresh').checked) schedule();
+    });
+    bindTooltip($('sankeyStage'), $('sankeyTooltip'));
+    bindTooltip($('trendStage'), $('trendTooltip'));
+    setupResizeHandling();
+    updateClock();
+    setInterval(updateClock, 1000);
+    loadAll();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

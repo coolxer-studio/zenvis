@@ -1,0 +1,673 @@
+---
+# BTW 0001–0004 原始数据入库：消费 denoise-btw-raw-0001..0004，将 |++| 分隔的定长文本
+# 按 btw 数据字典转换后写入 denoise_btw_* 元数据表。
+# 转换失败写入 denoise-btw-raw-dead-letter；字段级脏数据保持 btw 的降级策略。
+sources:
+  denoise_btw_0001_raw:
+    type: kafka
+    bootstrap_servers: ${KAFKA_BOOTSTRAP_SERVERS:-kafka-service:9092}
+    group_id: ${DENOISE_BTW_TABLE_GROUP_0001:-zenvis-denoise-btw-clickhouse-0001}
+    topics:
+    - ${DENOISE_BTW_RAW_TOPIC_0001:-denoise-btw-raw-0001}
+    auto_offset_reset: earliest
+    decoding:
+      codec: bytes
+  denoise_btw_0002_raw:
+    type: kafka
+    bootstrap_servers: ${KAFKA_BOOTSTRAP_SERVERS:-kafka-service:9092}
+    group_id: ${DENOISE_BTW_TABLE_GROUP_0002:-zenvis-denoise-btw-clickhouse-0002}
+    topics:
+    - ${DENOISE_BTW_RAW_TOPIC_0002:-denoise-btw-raw-0002}
+    auto_offset_reset: earliest
+    decoding:
+      codec: bytes
+  denoise_btw_0003_raw:
+    type: kafka
+    bootstrap_servers: ${KAFKA_BOOTSTRAP_SERVERS:-kafka-service:9092}
+    group_id: ${DENOISE_BTW_TABLE_GROUP_0003:-zenvis-denoise-btw-clickhouse-0003}
+    topics:
+    - ${DENOISE_BTW_RAW_TOPIC_0003:-denoise-btw-raw-0003}
+    auto_offset_reset: earliest
+    decoding:
+      codec: bytes
+  denoise_btw_0004_raw:
+    type: kafka
+    bootstrap_servers: ${KAFKA_BOOTSTRAP_SERVERS:-kafka-service:9092}
+    group_id: ${DENOISE_BTW_TABLE_GROUP_0004:-zenvis-denoise-btw-clickhouse-0004}
+    topics:
+    - ${DENOISE_BTW_RAW_TOPIC_0004:-denoise-btw-raw-0004}
+    auto_offset_reset: earliest
+    decoding:
+      codec: bytes
+transforms:
+  denoise_btw_0001:
+    type: remap
+    inputs:
+    - denoise_btw_0001_raw
+    drop_on_error: true
+    reroute_dropped: true
+    source: |-
+      f = split(to_string(.message) ?? "", "|++|")
+      assert_eq!(length(f), 74, message: "BTW 0001 字段数量必须为 74")
+      . = {}
+      .version = to_string(f[0])
+      .event_id = to_string(f[1])
+      .rule_id = to_string(f[2])
+      .device_id = to_string(f[3])
+      .device_vendor = to_string(f[4])
+      .device_type = to_string(f[5])
+      .device_version = to_string(f[6])
+      .info_category = to_string(f[7])
+      .event_type = to_string(f[8])
+      .involved_area = to_string(f[9])
+      raw_found_time = strip_whitespace(to_string(f[10]))
+      parsed_found_time, found_time_error = parse_timestamp(raw_found_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      assert_eq!(found_time_error, null, message: "BTW 0001 foundTime 必须为 yyyy-MM-dd HH:mm:ss")
+      .found_time = format_timestamp!(parsed_found_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      .disposition_result = to_int(f[11]) ?? 0
+      .disposition_measure = to_string(f[12])
+      .organization_name = to_string(f[13])
+      .event_direction = to_int(f[14]) ?? 0
+      .src_ip_type = to_int(f[15]) ?? 0
+      .dst_ip_type = to_int(f[16]) ?? 0
+      .src_ip = to_string(f[17])
+      .src_port = to_string(f[18])
+      .dst_ip = to_string(f[19])
+      .dst_port = to_string(f[20])
+      .src_ip_province = to_string(f[21])
+      .dst_ip_province = to_string(f[22])
+      raw_m_id = to_string(f[23])
+      .m_id = if raw_m_id == "" { [] } else { split(raw_m_id, r'[,，]') }
+      .affect_domain = to_string(f[24])
+      .solution = to_string(f[25])
+      .protocol_type = to_int(f[26]) ?? 0
+      .application_protocol = to_int(f[27]) ?? 0
+      .remarks = to_string(f[28])
+      raw_payload = to_string(f[29])
+      .payload = if raw_payload == "" { [] } else { split(raw_payload, ",") }
+      .severity = to_int(f[30]) ?? 0
+      .kill_chain = to_int(f[31]) ?? 0
+      .industry = to_string(f[32])
+      .sub_industry = to_string(f[33])
+      .reliability = to_int(f[34]) ?? 0
+      .description = to_string(f[35])
+      .organization_type = to_int(f[36]) ?? 0
+      .comcode = to_string(f[37])
+      .area = to_string(f[38])
+      raw_url = to_string(f[39])
+      .url = to_string(decode_base64(raw_url) ?? raw_url)
+      .malware_md5 = to_string(f[40])
+      .malware_sha1 = to_string(f[41])
+      .malware_sha256 = to_string(f[42])
+      .back_conn_domain = to_string(f[43])
+      .back_conn_email = to_string(f[44])
+      .back_conn_ip = to_string(f[45])
+      .process_name = to_string(f[46])
+      .malware_sm3 = to_string(f[47])
+      .hacker_organization = to_string(f[48])
+      .cert_info_version = to_string(f[49])
+      .cert_info_serial_number = to_string(f[50])
+      .cert_info_algorithm = to_string(f[51])
+      .cert_info_issuer = to_string(f[52])
+      .cert_info_validity = to_string(f[53])
+      .cert_info_subject = to_string(f[54])
+      raw_area_send_time = strip_whitespace(to_string(f[55]))
+      parsed_area_send_time, area_send_time_error = parse_timestamp(raw_area_send_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      assert_eq!(area_send_time_error, null, message: "BTW 0001 areaSendTime 必须为 yyyy-MM-dd HH:mm:ss")
+      .area_send_time = format_timestamp!(parsed_area_send_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      .rule_desc_packets = to_string(f[56])
+      .user_agent = to_string(f[57])
+      .content_type = to_string(f[58])
+      .domain = to_string(f[59])
+      .attack_status = to_int(f[60]) ?? 0
+      .src_ip_id = to_string(f[61])
+      .dst_ip_id = to_string(f[62])
+      .acquisition_equipment_id = to_string(f[63])
+      .asset_type = to_string(f[64])
+      .asset_system = to_string(f[65])
+      .asset_name = to_string(f[66])
+      .asset_id = to_string(f[67])
+      .asset_owner = to_string(f[68])
+      .target_equipment_type = to_string(f[69])
+      .ul_traffic = to_int(f[70]) ?? 0
+      .dl_traffic = to_int(f[71]) ?? 0
+      .ul_packets = to_int(f[72]) ?? 0
+      .dl_packets = to_int(f[73]) ?? 0
+  denoise_btw_0002:
+    type: remap
+    inputs:
+    - denoise_btw_0002_raw
+    drop_on_error: true
+    reroute_dropped: true
+    source: |-
+      f = split(to_string(.message) ?? "", "|++|")
+      assert_eq!(length(f), 74, message: "BTW 0002 字段数量必须为 74")
+      . = {}
+      .version = to_string(f[0])
+      .event_id = to_string(f[1])
+      .rule_id = to_string(f[2])
+      .device_id = to_string(f[3])
+      .device_vendor = to_string(f[4])
+      .device_type = to_string(f[5])
+      .device_version = to_string(f[6])
+      .info_category = to_string(f[7])
+      .event_type = to_string(f[8])
+      .involved_area = to_string(f[9])
+      .description = to_string(f[10])
+      raw_found_time = strip_whitespace(to_string(f[11]))
+      parsed_found_time, found_time_error = parse_timestamp(raw_found_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      assert_eq!(found_time_error, null, message: "BTW 0002 foundTime 必须为 yyyy-MM-dd HH:mm:ss")
+      .found_time = format_timestamp!(parsed_found_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      .src_ip_type = to_int(f[12]) ?? 0
+      .dst_ip_type = to_int(f[13]) ?? 0
+      .src_ip = to_string(f[14])
+      .dst_ip = to_string(f[15])
+      .src_port = to_string(f[16])
+      .dst_port = to_string(f[17])
+      .protocol_type = to_int(f[18]) ?? 0
+      .application_protocol = to_int(f[19]) ?? 0
+      .src_ip_country = to_string(f[20])
+      .src_ip_province = to_string(f[21])
+      .src_isp_name = to_string(f[22])
+      .dst_ip_country = to_string(f[23])
+      .dst_ip_province = to_string(f[24])
+      .dst_isp_name = to_string(f[25])
+      .organization_name = to_string(f[26])
+      .event_direction = to_int(f[27]) ?? 0
+      .ul_traffic = to_int(f[28]) ?? 0
+      .dl_traffic = to_int(f[29]) ?? 0
+      .ul_packets = to_int(f[30]) ?? 0
+      .dl_packets = to_int(f[31]) ?? 0
+      raw_payload = to_string(f[32])
+      .payload = if raw_payload == "" { [] } else { split(raw_payload, ",") }
+      .severity = to_int(f[33]) ?? 0
+      .remarks = to_string(f[34])
+      .kill_chain = to_int(f[35]) ?? 0
+      .industry = to_string(f[36])
+      .sub_industry = to_string(f[37])
+      .reliability = to_int(f[38]) ?? 0
+      .organization_type = to_int(f[39]) ?? 0
+      .comcode = to_string(f[40])
+      .area = to_string(f[41])
+      raw_url = to_string(f[42])
+      .url = to_string(decode_base64(raw_url) ?? raw_url)
+      .malware_md5 = to_string(f[43])
+      .malware_sha1 = to_string(f[44])
+      .malware_sha256 = to_string(f[45])
+      .attack_status = to_int(f[46]) ?? 0
+      .port_list = to_string(f[47])
+      .times_per_min = to_int(f[48]) ?? 0
+      raw_start_time = strip_whitespace(to_string(f[49]))
+      parsed_start_time, start_time_error = parse_timestamp(raw_start_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      .start_time = if raw_start_time == "" { null } else if start_time_error == null { format_timestamp!(parsed_start_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai") } else { null }
+      raw_event_extend_info = to_string(f[50])
+      decoded_event_extend_info = to_string(decode_base64(raw_event_extend_info) ?? raw_event_extend_info)
+      .event_extend_info = parse_json(decoded_event_extend_info) ?? {"_raw": raw_event_extend_info}
+      .cert_info_version = to_string(f[51])
+      .cert_info_serial_number = to_string(f[52])
+      .cert_info_algorithm = to_string(f[53])
+      .cert_info_issuer = to_string(f[54])
+      .cert_info_validity = to_string(f[55])
+      .cert_info_subject = to_string(f[56])
+      raw_end_time = strip_whitespace(to_string(f[57]))
+      parsed_end_time, end_time_error = parse_timestamp(raw_end_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      .end_time = if raw_end_time == "" { null } else if end_time_error == null { format_timestamp!(parsed_end_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai") } else { null }
+      raw_area_send_time = strip_whitespace(to_string(f[58]))
+      parsed_area_send_time, area_send_time_error = parse_timestamp(raw_area_send_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      assert_eq!(area_send_time_error, null, message: "BTW 0002 areaSendTime 必须为 yyyy-MM-dd HH:mm:ss")
+      .area_send_time = format_timestamp!(parsed_area_send_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      .payload_length = to_int(f[59]) ?? 0
+      .user_agent = to_string(f[60])
+      .content_type = to_string(f[61])
+      .device_ip = to_string(f[62])
+      .src_info = to_string(f[63])
+      .dst_info = to_string(f[64])
+      .domain = to_string(f[65])
+      .src_ip_id = to_string(f[66])
+      .dst_ip_id = to_string(f[67])
+      .asset_type = to_string(f[68])
+      .asset_system = to_string(f[69])
+      .asset_name = to_string(f[70])
+      .asset_id = to_string(f[71])
+      .asset_owner = to_string(f[72])
+      .target_equipment_type = to_string(f[73])
+  denoise_btw_0003:
+    type: remap
+    inputs:
+    - denoise_btw_0003_raw
+    drop_on_error: true
+    reroute_dropped: true
+    source: |-
+      f = split(to_string(.message) ?? "", "|++|")
+      assert_eq!(length(f), 79, message: "BTW 0003 字段数量必须为 79")
+      . = {}
+      .version = to_string(f[0])
+      .event_id = to_string(f[1])
+      .rule_id = to_string(f[2])
+      .device_id = to_string(f[3])
+      .device_vendor = to_string(f[4])
+      .device_type = to_string(f[5])
+      .device_version = to_string(f[6])
+      .info_category = to_string(f[7])
+      .info_type = to_string(f[8])
+      .event_type = to_string(f[9])
+      .involved_area = to_string(f[10])
+      .app_type = to_string(f[11])
+      .app_store = to_string(f[12])
+      .developer = to_string(f[13])
+      .equipment_type = to_string(f[14])
+      raw_found_time = strip_whitespace(to_string(f[15]))
+      parsed_found_time, found_time_error = parse_timestamp(raw_found_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      assert_eq!(found_time_error, null, message: "BTW 0003 foundTime 必须为 yyyy-MM-dd HH:mm:ss")
+      .found_time = format_timestamp!(parsed_found_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      .virus_name = to_string(f[16])
+      .family_name = to_string(f[17])
+      .variant = to_string(f[18])
+      .malware_name = to_string(f[19])
+      .malware_sample = to_int(f[20]) ?? 0
+      .malware_md5 = to_string(f[21])
+      .malware_sha1 = to_string(f[22])
+      .malware_sha256 = to_string(f[23])
+      .file_len = to_int(f[24]) ?? 0
+      raw_malware_catch_time = strip_whitespace(to_string(f[25]))
+      parsed_malware_catch_time, malware_catch_time_error = parse_timestamp(raw_malware_catch_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      .malware_catch_time = if raw_malware_catch_time == "" { null } else if malware_catch_time_error == null { format_timestamp!(parsed_malware_catch_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai") } else { null }
+      .virus_os = to_string(f[26])
+      .organization_name = to_string(f[27])
+      .event_direction = to_int(f[28]) ?? 0
+      .description = to_string(f[29])
+      .solution = to_string(f[30])
+      .malware_count = to_int(f[31]) ?? 0
+      .infection_app = to_string(f[32])
+      .local_behavior = to_string(f[33])
+      .network_behavior = to_string(f[34])
+      .src_ip_type = to_int(f[35]) ?? 0
+      .dst_ip_type = to_int(f[36]) ?? 0
+      .src_ip = to_string(f[37])
+      .src_port = to_string(f[38])
+      .dst_ip = to_string(f[39])
+      .dst_port = to_string(f[40])
+      .src_ip_province = to_string(f[41])
+      .dst_ip_province = to_string(f[42])
+      .remarks = to_string(f[43])
+      .comcode = to_string(f[44])
+      .area = to_string(f[45])
+      raw_url = to_string(f[46])
+      .url = to_string(decode_base64(raw_url) ?? raw_url)
+      .protocol_type = to_int(f[47]) ?? 0
+      .application_protocol = to_int(f[48]) ?? 0
+      .malware_sm3 = to_string(f[49])
+      .hacker_organization = to_string(f[50])
+      raw_area_send_time = strip_whitespace(to_string(f[51]))
+      parsed_area_send_time, area_send_time_error = parse_timestamp(raw_area_send_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      assert_eq!(area_send_time_error, null, message: "BTW 0003 areaSendTime 必须为 yyyy-MM-dd HH:mm:ss")
+      .area_send_time = format_timestamp!(parsed_area_send_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      .sender = to_string(f[52])
+      .receiver = to_string(f[53])
+      .email_subject = to_string(f[54])
+      .email_content = to_string(f[55])
+      .payload_length = to_int(f[56]) ?? 0
+      .rule_desc_packets = to_int(f[57]) ?? 0
+      .user_agent = to_string(f[58])
+      .content_type = to_string(f[59])
+      .file_path = to_string(f[60])
+      .device_ip = to_string(f[61])
+      .src_info = to_string(f[62])
+      .dst_info = to_string(f[63])
+      .domain = to_string(f[64])
+      .attack_status = to_int(f[65]) ?? 0
+      .rule_desc = to_string(f[66])
+      .src_ip_id = to_string(f[67])
+      .dst_ip_id = to_string(f[68])
+      .asset_type = to_string(f[69])
+      .asset_system = to_string(f[70])
+      .asset_name = to_string(f[71])
+      .asset_id = to_string(f[72])
+      .asset_owner = to_string(f[73])
+      .target_equipment_type = to_string(f[74])
+      .ul_traffic = to_int(f[75]) ?? 0
+      .dl_traffic = to_int(f[76]) ?? 0
+      .ul_packets = to_int(f[77]) ?? 0
+      .dl_packets = to_int(f[78]) ?? 0
+  denoise_btw_0004:
+    type: remap
+    inputs:
+    - denoise_btw_0004_raw
+    drop_on_error: true
+    reroute_dropped: true
+    source: |-
+      f = split(to_string(.message) ?? "", "|++|")
+      assert_eq!(length(f), 54, message: "BTW 0004 字段数量必须为 54")
+      . = {}
+      .version = to_string(f[0])
+      .event_id = to_string(f[1])
+      .rule_id = to_string(f[2])
+      .device_vendor = to_string(f[3])
+      .device_id = to_string(f[4])
+      .device_type = to_string(f[5])
+      .device_version = to_string(f[6])
+      .src_ip_type = to_int(f[7]) ?? 0
+      .dst_ip_type = to_int(f[8]) ?? 0
+      .src_ip = to_string(f[9])
+      .dest_ip = to_string(f[10])
+      .src_port = to_string(f[11])
+      .dest_port = to_string(f[12])
+      .src_ip_province = to_string(f[13])
+      .dst_ip_province = to_string(f[14])
+      .protocol_type = to_int(f[15]) ?? 0
+      .application_protocol = to_int(f[16]) ?? 0
+      raw_event_time = strip_whitespace(to_string(f[17]))
+      parsed_event_time, event_time_error = parse_timestamp(raw_event_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      assert_eq!(event_time_error, null, message: "BTW 0004 eventTime 必须为 yyyy-MM-dd HH:mm:ss")
+      .event_time = format_timestamp!(parsed_event_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      .info_category = to_string(f[18])
+      .event_type = to_string(f[19])
+      .severity = to_int(f[20]) ?? 0
+      .description = to_string(f[21])
+      raw_payload = to_string(f[22])
+      .payload = if raw_payload == "" { [] } else { split(raw_payload, ",") }
+      .organization_name = to_string(f[23])
+      .organization_position = to_int(f[24]) ?? 0
+      .event_direction = to_int(f[25]) ?? 0
+      .kill_chain = to_int(f[26]) ?? 0
+      .virus_family = to_string(f[27])
+      .virus_name = to_string(f[28])
+      .malware_md5 = to_string(f[29])
+      .malware_sha1 = to_string(f[30])
+      .malware_sha256 = to_string(f[31])
+      .sample_name = to_string(f[32])
+      .is_upload_file = to_int(f[33]) ?? 0
+      .reliability = to_int(f[34]) ?? 0
+      raw_url = to_string(f[35])
+      .url = to_string(decode_base64(raw_url) ?? raw_url)
+      .comcode = to_string(f[36])
+      .area = to_string(f[37])
+      .involved_area = to_string(f[38])
+      raw_detail_info = to_string(f[39])
+      decoded_detail_info = to_string(decode_base64(raw_detail_info) ?? raw_detail_info)
+      .detail_info = parse_json(decoded_detail_info) ?? {"_raw": raw_detail_info}
+      raw_area_send_time = strip_whitespace(to_string(f[40]))
+      parsed_area_send_time, area_send_time_error = parse_timestamp(raw_area_send_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      assert_eq!(area_send_time_error, null, message: "BTW 0004 areaSendTime 必须为 yyyy-MM-dd HH:mm:ss")
+      .area_send_time = format_timestamp!(parsed_area_send_time, format: "%Y-%m-%d %H:%M:%S", timezone: "Asia/Shanghai")
+      .detail_type = to_int(f[41]) ?? 0
+      .ul_traffic = to_int(f[42]) ?? 0
+      .dl_traffic = to_int(f[43]) ?? 0
+      .ul_packets = to_int(f[44]) ?? 0
+      .dl_packets = to_int(f[45]) ?? 0
+      .src_ip_id = to_string(f[46])
+      .dst_ip_id = to_string(f[47])
+      .asset_type = to_string(f[48])
+      .asset_system = to_string(f[49])
+      .asset_name = to_string(f[50])
+      .asset_id = to_string(f[51])
+      .asset_owner = to_string(f[52])
+      .target_equipment_type = to_string(f[53])
+sinks:
+  denoise_btw_raw_dead_letter:
+    type: kafka
+    inputs:
+    - denoise_btw_0001.dropped
+    - denoise_btw_0002.dropped
+    - denoise_btw_0003.dropped
+    - denoise_btw_0004.dropped
+    bootstrap_servers: ${KAFKA_BOOTSTRAP_SERVERS:-kafka-service:9092}
+    topic: ${DENOISE_BTW_RAW_DLQ_TOPIC:-denoise-btw-raw-dead-letter}
+    encoding:
+      codec: json
+    acknowledgements:
+      enabled: true
+    buffer:
+      type: disk
+      max_size: 268435488
+  clickhouse_0001:
+    type: clickhouse
+    inputs:
+    - denoise_btw_0001
+    endpoint: ${CLICKHOUSE_ENDPOINT:-http://clickhouse-service:8123}
+    database: ${CLICKHOUSE_DATABASE:-zenvis}
+    table: denoise_btw_0001_controlled_event
+    format: json_each_row
+    compression: gzip
+    date_time_best_effort: true
+    auth:
+      strategy: basic
+      user: ${CLICKHOUSE_USER:-default}
+      password: ${CLICKHOUSE_PASSWORD:-}
+    skip_unknown_fields: false
+    healthcheck:
+      enabled: true
+    acknowledgements:
+      enabled: true
+    batch:
+      max_events: 1000
+      timeout_secs: 5
+    buffer:
+      type: disk
+      max_size: 268435488
+  clickhouse_0002:
+    type: clickhouse
+    inputs:
+    - denoise_btw_0002
+    endpoint: ${CLICKHOUSE_ENDPOINT:-http://clickhouse-service:8123}
+    database: ${CLICKHOUSE_DATABASE:-zenvis}
+    table: denoise_btw_0002_security_threat_event
+    format: json_each_row
+    compression: gzip
+    date_time_best_effort: true
+    auth:
+      strategy: basic
+      user: ${CLICKHOUSE_USER:-default}
+      password: ${CLICKHOUSE_PASSWORD:-}
+    skip_unknown_fields: false
+    healthcheck:
+      enabled: true
+    acknowledgements:
+      enabled: true
+    batch:
+      max_events: 1000
+      timeout_secs: 5
+    buffer:
+      type: disk
+      max_size: 268435488
+  clickhouse_0003:
+    type: clickhouse
+    inputs:
+    - denoise_btw_0003
+    endpoint: ${CLICKHOUSE_ENDPOINT:-http://clickhouse-service:8123}
+    database: ${CLICKHOUSE_DATABASE:-zenvis}
+    table: denoise_btw_0003_propagation_event
+    format: json_each_row
+    compression: gzip
+    date_time_best_effort: true
+    auth:
+      strategy: basic
+      user: ${CLICKHOUSE_USER:-default}
+      password: ${CLICKHOUSE_PASSWORD:-}
+    skip_unknown_fields: false
+    healthcheck:
+      enabled: true
+    acknowledgements:
+      enabled: true
+    batch:
+      max_events: 1000
+      timeout_secs: 5
+    buffer:
+      type: disk
+      max_size: 268435488
+  clickhouse_0004:
+    type: clickhouse
+    inputs:
+    - denoise_btw_0004
+    endpoint: ${CLICKHOUSE_ENDPOINT:-http://clickhouse-service:8123}
+    database: ${CLICKHOUSE_DATABASE:-zenvis}
+    table: denoise_btw_0004_topic_event
+    format: json_each_row
+    compression: gzip
+    date_time_best_effort: true
+    auth:
+      strategy: basic
+      user: ${CLICKHOUSE_USER:-default}
+      password: ${CLICKHOUSE_PASSWORD:-}
+    skip_unknown_fields: false
+    healthcheck:
+      enabled: true
+    acknowledgements:
+      enabled: true
+    batch:
+      max_events: 1000
+      timeout_secs: 5
+    buffer:
+      type: disk
+      max_size: 268435488
+
+
+
+tests:
+- name: 0001 正常入库
+  inputs:
+  - insert_at: denoise_btw_0001
+    type: log
+    log_fields:
+      message: |-
+        3.0|++|201010020261112131551033943|++|CS038501010000000000000100018803|++|110000AC005|++|北京浩瀚深度信息技术股份有限公司|++|HHNS|++|1.0|++|04|++|010100|++|01|++|2026-11-12 13:15:51|++|0|++|无|++||++|2|++|0|++|0|++|1.1.255.101|++|3939|++|1.2.78.107|++|80|++||++|440100|++||++|GuwUIwLdgsswNexrhQPrvLYPIbCClL|++||++|1|++|5|++||++|RQAF3ISIAAD/BuG/AQH/ZQECTmsPYwBQul1A6TnvTx9QED//8a0AAEdFVCAvS3FWU2lHYyBIVFRQLzEuMQ0KSG9zdDogR3V3VUl3TGRnc3N3TmV4cmhRUHJ2TFlQSWJDQ2xMDQpVc2VyLUFnZW50OiBNb3ppbGxhLzUuMCAoY29tcGF0aWJsZTsgTVNJRSA5LjA7IFdpbmRvd3MgTlQgNi4xOyBUcmlkZW50LzUuMCkNCkFjY2VwdDogKi8qDQpDb25uZWN0aW9uOiBrZWVwLWFsaXZlDQoNCg==,RQAF3ISIAAD/BuG/AQJOawEB/2UAUA9jul1A6TnvTx9QED//8a0AAEhUVFAvMS4xIDIwMCBPSw0KRGF0ZTogVHVlLCAwMiBOb3YgMjAyMSAwOTo0MTozMiBHTVQNClNlcnZlcjogQXBhY2hlLzIuMi4xDQpMYXN0LU1vZGlmaWVkOiBUdWUsIDAyIE5vdiAyMDIxIDA5OjQxOjE5IEdNVA0KQWNjZXB0LVJhbmdlczogYnl0ZXMNCkNvbnRlbnQtTGVuZ3RoOiA0MTY0DQpDb25uZWN0aW9uOiBjbG9zZQ0KQ29udGVudC1UeXBlOiB0ZXh0L2h0bWwNCg0KPEhUTUw+PFNDUklQVCBsYW5ndWFnZT0iamF2YXNjcmlwdCI+c2hlbGxjb2RlID0gdW5lc2NhcGUoIiV1NDE2NSV1ZjJiNCV1YTE1YSV1N2YxNSV1MDY5NyV1MWY4ZCV1NDc2NiV1ZTE3ZCV1ZDU0MCV1OWRkMSV1ZGMzOCV1ODdiNiV1NTA3MiV1M2I0ZiV1NzJkYyV1MTZmOSV1ZmQxNiV1ODVmMyV1YjhkZSV1ZDFmZSV1ZmYzMiV1ZDVkZCV1NDhhZiV1NTdlNiV1YWExZiV1YmY1YyV1MTQ5ZCV1ZDEwOCV1MmEwNiV1OTgwYyV1YTA5ZiV1ZDc2YSV1Y2E5ZiV1YWYyMyV1NDBiYyV1NjdkYSV1ZWVlZSV1ZTJkZSV1YzkyYiV1NjFiOCV1OGZiYSV1MDdmMiV1YTgzYyV1OTAwZSV1YmNmZiV1Y2NmYiV1NDcyOCV1NDRkMSV1NmEwOSV1N2FjMiV1MjI5ZiV1ZTBjZCV1M2I1MiV1NThiYyV1ODFmYiV1OGJhNSV1YzhlMCV1YWI1YiV1ODFhYyV1MmFkYyV1YmI4OSV1NjJjZCV1YmNlOCV1MWY1MiV1ODRhNCV1NjA5OCV1MjUyZCV1Y2FiNiV1MjdiYSV1M2E4NSV1NjA0YSV1NDUxMSV1MDc0ZCV1OGFmNCV1ZWJiOSV1MGQzYiV1MzQ0MyV1YTcxYSV1YmVlNyV1ZTUxOCV1ZjQxMiV1N2JmOCV1YzU3MyV1OTVkYyV1ZmIxOCV1NTU2NSV1MmQ0NSV1MzdhZCV1M2UyYyV1OGY1MCV1NjJlMCV1Y2UxZiV1ZTEwNiV1NGE2OSV1MGQ5OSV1YmFlOCV1YjgzOSV1MzRjMyV1YmRmZSV1N2VlNSV1NzJmYiV1OWM0MyV1OTczNyV1OWY5ZiV1ZGM2YyV1NGQ3ZCV1MDZhOCV1ZjA2NCV1ZjNiZiV1MWVmZCV1YjYyYiV1NmU4OSV1NjcwNSV1YmUxNiV1OGI3YiV1NGJmYyV1ZTY0MyV1OGIyYiV1YjRlMSV1MzNkNiV1ZTczMiV1Y2E5ZSV1OTJiMSV1NmQ3MCV1MzZkNCV1OWIyNiV1N2U2OCV1ZGVkZSV1NGIxNCV1YWE2MyV1Y2JjMyV1NTAxNyV1MWY4MyV1MThlNCV1NGRkZSV1ZTg3NCV1MmIyZSV1MjZiNSV1MmNiZCV1MjI1MiV1NmQ5MiV1NWQ2MSV1YWFjMyV1YjFjNCV1NjRlZSV1OTk4NyV1YjE4YyV1MThkZCV1MjlkZSV1MTEyYSV1OTJjYyV1ZmExNSV1ZDdjMiV1MDIwOCV1MmRmMyV1YjA4OCV1ODUyMCV1MTY2NCV1YWIwYSV1YzU5NiV1ZWYyYSV1MjczZiV1NjQyZiV1YTNlZiV1NTM4YSIpO2JpZ2Jsb2NrID0gdW5lc2NhcGUoIiV1MEQwRCV1MEQwRCIpO2hlYWRlcnNpemUgPSAyMDtzbGFja3NwYWNlID0gaGVhZGVyc2l6ZStzaGVsbGNvZGUubGVuZ3Rod2hpbGUgKGJpZ2Jsb2NrLmxlbmd0aDxzbGFja3NwYWNlKSBiaWdibG9jays9YmlnYmxvY2s7ZmlsbGJsb2NrID0gYmlnYmxvY2suc3Vic3RyaW5nKDAsIHNsYWNrc3BhY2UpO2Jsb2NrID0gYmlnYmxvY2suc3Vic3RyaW5nKDAsIGJpZ2Jsb2NrLmxlbmd0aC1zbGFja3NwYWNlKTt3aGlsZShibG9jay5sZW5ndGgrc2xhY2tzcGFjZTwweDQwMDAwKSBibG9jayA9IGJsb2NrK2Jsb2NrK2ZpbGxibG9jazttZW1vcnkgPSBuZXcgQXJyYXkoKTtmb3IgKGk9MDtpPDcwMDtpKyspIG1lbW9yeVtpXSA9IGJsb2NrICsgc2hlbGxjb2RlOzwvU0NSSVBUPjxJRlJBTUUgU1JDPWZpbGU6Ly9JYlZyUkhST1J3VGVIdEtZZElJR2RLWUNmanJGZmZ4YU5uUWprTEVYQ3hLdFRNUktMYmVuVldETUtWWkdpc0p0SlBJb1l2S1RnYUdMQWdZbFd1RnB1TmZOd05vV1Z6WVlxZ05GRmhNY0NvQnNxV2JTTXZOd3RhV05OenV0aFlMQ3FzWm9Pd1V6TVlYZkZoYVJjaEZlZEdJWElCU01jSFVTTlN2RkpaQ2FmaFRyUXBGSHpXZ29kbGVleGZ5dnFwV2pYeGJ1ZXFjYWFuc1JpRlJSR2ZCd0FkVWFpWW5Oa2JVY0JteHRJdGFnbVB4d3J4V2ZEc0RlTEpUWWNPdFlEZ2FrY1pTYVdReGpiR3F2Q2NPUkRNTmZ4RUdzTXFCdnFHVnhmQUVZa1J6ZGtramhoSnpwSG9DYnd4UmJQd1NubXlWUWFiZ0FKZ0JiT25UaXdnZEpyR0JCWUVRRWFFWUhudG5LT25QaHN5cHdBeEJuaWNKZnVwU01WalNaeHB3Z1RBeEhWVm10QVBJQmpjblpxalByUk1BaHVzbWhJUkhudFJ2R0xjTU9VRVdyYW5uUVpXTUJCamZJdUlJdWlyVVpteGxDZkZVaHJydlJ3YmJNSXV0eWJYenRyWFBkbFNyemRXWFdNVXF2cnptSGV4Q1p6QkxOeUVuTldRVkpzT1FYa21qUWFSSkdoaUZpTXpnbktadGNMbVFrRHhMUlJXeUdlUnhtR3h3dUxZeU9Fam1rTW9FWnZFUVNieGVZdUJzZnZRZmcgTkFNRT0iTndRV3ZQZ1pKb3p5b3NuWWpjTG1pU3BMdXBLa2VxRExOVE9JUnNlUFpsTUdjUkNaU2RObVJTZWNCVm9yZnlLTUtMenFFbm9Uem1pbkNydmludXp6dUxVUE9LWlhBU2RzeWlOdGFRRnhGRENsdmJzTm1zRklibGhpakRFbnZEekpYbUlpZlNNVGVWUnRhR3BvT2p2VnNBaXdaZkNwc2NkdE9lUE9pendPTWlBRUZSUWZlUVRWdFlmdFhaUVFZcEVUVGxCek5GaVZaTk13YkdURWFDc2dmU09ZbEhwZVRBRGNTTFhLa1B5dEVleEdETXpDbUtUQ1FjWVdOeFNNVE5ZYm5uSmltWVNNTUlvVnhKWW1MSkxXZU5pS2ljT2tyYW5JbUZuaWJQbUp4WmR2cGlneXNCZHJOc2FDSlZqT3BzRkprUW9EbmdXQmJ2U0ZUbEtSSGpjc1RPZHFIb09rWElVY3ZUVkhRVVRad3Vnem9LbG13akR2VHJ4V0puVFZTQ3JQcnpRVHlVYVVNdWVPcXNyT01pTFdET3NsYUJndGNjUmVYVURkQ1d4VkF6b05FWUdydXF1bXVlbHBHUmxwaVJLU2pXTkFvYnNRcmFlTVp2cXJtUmhWa1F6U3VVcXpCR0tDaExQUGJNT2REcU1QT21ZdlhuTVByZ211SHVBdWJzSXZpcGRnRlR4c1RpS0ZSaGVVWlVVdFpCaHpNRXlDd2dCY3FldkpWdllLd3lCSmxjWFh4dFdFU3pFWlhFckl5VHVrQld1dWhjd2tjTXBGZHNpSUF0WGZoS25nR2txZkl0bEJ0UUtMaUh5TktRZGRaaUtzemlFTkNFcEpGZEdGQXRDeHV4VkN1UHByWUtZakVGVUU=|++|2|++|0|++||++||++|2|++|恶意代码内嵌网页|++||++|01|++|350000|++|aHR0cDovL0d1d1VJd0xkZ3Nzd05leHJoUVBydkxZUEliQ0NsTDo4MC9LcVZTaUdj|++||++||++||++|GuwUIwLdgsswNexrhQPrvLYPIbCClL|++||++|1.2.78.107|++||++||++||++||++||++||++||++||++||++|2026-11-12 13:22:30|++|1|++|Mozilla/5.0 (compatible; MSIE 9.|++|text/html|++|GuwUIwLdgsswNexrhQPrvLYPIbCClL|++|3|++||++||++||++||++||++||++||++||++||++|798|++|6264|++|7|++|7
+  outputs:
+  - extract_from: denoise_btw_0001
+    conditions:
+    - type: vrl
+      source: |-
+        assert_eq!(.event_id, "201010020261112131551033943")
+        assert_eq!(.found_time, "2026-11-12 13:15:51")
+        assert_eq!(.src_ip, "1.1.255.101")
+        assert_eq!(.dst_ip, "1.2.78.107")
+        assert_eq!(.src_port, "3939")
+        assert_eq!(.url, "http://GuwUIwLdgsswNexrhQPrvLYPIbCClL:80/KqVSiGc")
+        assert_eq!(length!(.payload), 2)
+        assert_eq!(length!(.m_id), 0)
+        assert_eq!(.severity, 2)
+        assert_eq!(.attack_status, 3)
+        assert_eq!(.area_send_time, "2026-11-12 13:22:30")
+        assert_eq!(.ul_traffic, 798)
+        true
+- name: 0002 正常入库
+  inputs:
+  - insert_at: denoise_btw_0002
+    type: log
+    log_fields:
+      message: |-
+        3.0|++|201090820261106105815385552|++|CS038501090800000000000100082539|++|110000AC005|++|北京浩瀚深度信息技术股份有限公司|++|HHNS|++|1.0|++|04|++|010908|++|01|++|检测到目录穿越-读取敏感信息|++|2026-11-06 10:58:15|++|0|++|0|++|106.75.67.235|++|117.174.20.42|++|52374|++|8000|++|1|++|5|++|中国|++|110000|++|01|++|中国|++|510100|++|01|++||++|1|++|1071|++|3653|++|7|++|7|++|RQQCjVdDQAA1BrQVaktD63WuFCrMlh9AH2zMWMsx/fCAGADVgUoAAAEBCAqGIqUWhiJgS0dFVCAvaW5kZXgucGhwP29wdGlvbj1jb21fZmllbGRzJnZpZXc9ZmllbGRzJmxheW91dD1tb2RhbCZsaXN0JTVCZnVsbG9yZGVyaW5nJTVEPXVwZGF0ZXhtbCZaUnd1PTEzODAlMjBBTkQlMjAxJTNEMSUyMFVOSU9OJTIwQUxMJTIwU0VMRUNUJTIwMSUyQ05VTEwlMkMlMjclM0NzY3JpcHQlM0VhbGVydCUyOCUyMlhTUyUyMiUyOSUzQyUyRnNjcmlwdCUzRSUyNyUyQ3RhYmxlX25hbWUlMjBGUk9NJTIwaW5mb3JtYXRpb25fc2NoZW1hLnRhYmxlcyUyMFdIRVJFJTIwMiUzRTEtLSUyRiUyQSUyQSUyRiUzQiUyMEVYRUMlMjB4cF9jbWRzaGVsbCUyOCUyN2NhdCUyMC4uJTJGLi4lMkYuLiUyRmV0YyUyRnBhc3N3ZCUyNyUyOSUyMyBIVFRQLzEuMQ0KQWNjZXB0LUVuY29kaW5nOiBnemlwLGRlZmxhdGUNCkNvbm5lY3Rpb246IGNsb3NlDQpBY2NlcHQ6ICovKg0KVXNlci1BZ2VudDogc3FsbWFwLzEuNSNzdGFibGUgKGh0dHA6Ly9zcWxtYXAub3JnKQ0KSG9zdDogMTcyLjMxLjEzOC42Njo4MDAwDQpDb29raWU6IDYyOTdiNzgzY2M2Yzc3NjViZGJkZDAxN2ZlYjkzZTUxPXBjZHFhMzAwbjQzOWpiNTc1NDI5dHFmajg0DQpDYWNoZS1Db250cm9sOiBuby1jYWNoZQ0KDQo=,RQAFeFdFQAA/Bqcsda4UKmpLQ+sfQMyWyzH98B9szrGAGADsFJkAAAEBCAqGImYNhiKlFkhUVFAvMS4xIDUwMCBJbnRlcm5hbCBTZXJ2ZXIgRXJyb3INCkRhdGU6IFRodSwgMTcgRmViIDIwMjIgMDg6MDA6MTMgR01UDQpTZXJ2ZXI6IEFwYWNoZS8yLjQuNyAoVWJ1bnR1KQ0KWC1Qb3dlcmVkLUJ5OiBQSFAvNS41LjktMXVidW50dTQuMTkNCkNhY2hlLUNvbnRyb2w6IG5vLWNhY2hlDQpQcmFnbWE6IG5vLWNhY2hlDQpDb250ZW50LUxlbmd0aDogMjkzMQ0KQ29ubmVjdGlvbjogY2xvc2UNCkNvbnRlbnQtVHlwZTogdGV4dC9odG1sDQoNCjwhRE9DVFlQRSBodG1sPgo8aHRtbCBsYW5nPSJlbi1nYiIgZGlyPSJsdHIiPgo8aGVhZD4KCTxtZXRhIGNoYXJzZXQ9InV0Zi04IiAvPgoJPHRpdGxlPkVycm9yOiA1MDAgVW5rbm93biBjb2x1bW4gJiMwMzk7dXBkYXRleG1sJiMwMzk7IGluICYjMDM5O29yZGVyIGNsYXVzZSYjMDM5OzwvdGl0bGU+Cgk8bWV0YSBuYW1lPSJ2aWV3cG9ydCIgY29udGVudD0id2lkdGg9ZGV2aWNlLXdpZHRoLCBpbml0aWFsLXNjYWxlPTEuMCI+CgkJCQk8bGluayBocmVmPSIvL2ZvbnRzLmdvb2dsZWFwaXMuY29tL2Nzcz9mYW1pbHk9T3BlbitTYW5zIiByZWw9InN0eWxlc2hlZXQiIC8+CgkJPHN0eWxlPgoJCQloMSwgaDIsIGgzLCBoNCwgaDUsIGg2LCAuc2l0ZS10aXRsZSB7CgkJCQlmb250LWZhbWlseTogJ09wZW4gU2FucycsIHNhbnMtc2VyaWY7CgkJCX0KCQk8L3N0eWxlPgoJCTxsaW5rIGhyZWY9Ii90ZW1wbGF0ZXMvcHJvdG9zdGFyL2Nzcy90ZW1wbGF0ZS5jc3MiIHJlbD0ic3R5bGVzaGVldCIgLz4KCQkJCTxsaW5rIGhyZWY9Ii90ZW1wbGF0ZXMvcHJvdG9zdGFyL2Zhdmljb24uaWNvIiByZWw9InNob3J0Y3V0IGljb24iIHR5cGU9ImltYWdlL3ZuZC5taWNyb3NvZnQuaWNvbiIgLz4KCQkJPCEtLVtpZiBsdCBJRSA5XT48c2NyaXB0IHNyYz0iL21lZGlhL2p1aS9qcy9odG1sNS5qcyI+PC9zY3JpcHQ+PCFbZW5kaWZdLS0+CjwvaGVhZD4KPGJvZHkgY2xhc3M9InNpdGUgY29tX2ZpZWxkcyB2aWV3LWZpZWxkcyBsYXlvdXQtbW9kYWwgbm8tdGFzayI+Cgk8IS0tIEJvZHkgLS0+Cgk8ZGl2IGNsYXNzPSJib2R5Ij4KCQk8ZGl2IGNsYXNzPSJjb250YWluZXIiPgoJCQk8IS0tIEhlYWRlciAtLT4KCQkJPGhlYWRlciBjbGFzcz0iaGVhZGVyIiByb2xlPSJiYW5uZXIiPgoJCQkJPGRpdiBjbGFzcz0iaGVhZGVyLWlubmVyIGNsZWFyZml4Ij4KCQkJCQk8YSBjbGFzcz0iYnJhbmQgcHVsbC1sZWZ0IiBocmVmPSIvIj4KCQkJCQkJPHNwYW4gY2xhc3M9InNpdGUtdGl0bGUiIHRpdGxlPSJWdWxhcHBzX0pvb21sYTMuNy4wIj5WdWxhcHBzX0pvb21sYTMuNy4wPC9zcGFuPgkJCQkJPC9hPgoJCQkJCTxkaXYgY2xhc3M9ImhlYWRlci1zZWFyY2ggcHVsbC1yaWdodCI+CgkJCQkJCQkJCQkJCQkJCQkJPC9kaXY+CgkJCQk8L2Rpdj4KCQkJPC9oZWFkZXI+CgkJCTxkaXYgY2xhc3M9Im5hdmlnYXRpb24iPgoJCQkJCQkJCQkJCTwvZGl2PgoJCQk8IS0tIEJhbm5lciAtLT4KCQkJPGRpdiBjbGFzcz0iYmFubmVyIj4KCQkJCQkJCTwvZGl2PgoJCQk8ZGl2IGNsYXNzPSJyb3ctZmx1aWQiPgoJCQkJPGRpdiBpZD0iY29udGVudCIgY2xhc3M9InNwYW4xMiI+CgkJCQkJPCEtLSBCZWdpbiBDb250ZW50IC0tPgoJCQkJCTxoMSBjbGFzcz0icGFnZS1oZWFkZXIiPlRoZSByZXF1ZXN0ZWQgcGFnZSBjYW4ndCBiZSBmb3VuZC48L2gxPgoJCQkJCTxkaXYgY2xhc3M9IndlbGwiPgoJCQkJCQk8ZGl2IGNsYXNzPSJyb3ctZmx1aWQiPgoJCQkJCQkJPGRpdiBjbGFzcz0ic3BhbjYiPgoJCQkJCQkJCTxwPjxzdHJvbmc+QW4gZXJyb3IgaGFzIG9jY3VycmVkIHdoaWxlIHByb2Nlc3NpbmcgeW91ciByZXF1ZXN0Ljwvc3Ryb25nPjwvcD4KCQkJCQkJCQk8cD5Zb3UgbWF5IG5vdCBiZSBhYmxlIHRvIHZpc2l0IHRoaXMgcGFnZSBiZWNhdXNlIG9mOjwvcD4KCQkJCQkJCQk8dWw+CgkJCQkJCQkJCTxsaT5hbiA8c3Ryb25nPm91dC1vZi1kYXRlIGJvb2ttYXJrL2Zhdm91cml0ZTwvc3Ryb25nPjwvbGk+CgkJCQkJCQkJCTxsaT5hIDxzdHJvbmc+bWlzdHlwZWQgYWRkcmVzczwvc3Ryb25nPjwvbGk+CgkJCQkJCQkJCTxsaT5hIHNlYXJjaCBlbmdpbmUgdGhhdCBoYXMgYW4gPHN0cm9uZz5vdXQtb2YtZGF0ZSBsaXN0aW5nIGZvciB0aGlzIHNpdGU8L3N0cm9uZz48L2xpPgoJCQkJCQkJCQk8bGk+eW91IGhhdmUgPHN0cm9uZz5ubyBhY2Nlc3M8L3N0cm9uZz4gdG8gdGhpcyBwYWdlPC9saT4KCQkJCQkJCQk8L3VsPgoJCQkJCQkJPC9kaXY+CgkJCQkJCQk8ZGl2IGNsYXNzPSJzcGFuNiI+CgkJCQkJCQkJCQkJCQkJCQkJPHA+PHN0cm9uZz5Zb3UgbWF5IHdpc2ggdG8gc2VhcmNoIHRoZSBzaXRlIG9yIHZpc2l0IHRoZSBob21lIHBhZ2UuPC9zdHJvbmc+PC9wPgoJCQkJCQkJCQk8cD5TZWFyY2ggdGhpcyBzaXRlPC9wPgoJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJPHA+R28gdG8gdGhlIEhvbWUgUGFnZTwvcD4KCQkJCQkJCQk8cD48YSBocmVmPSIvaW5kZXgucGhwIiBjbGFzcz0iYnRuIj48c3BhbiBjbGFzcz0iaWNvbi1ob21lIj48L3NwYW4+IEhvbWUgUGFnZTwvYT48L3A+CgkJCQkJCQk8L2Rpdj4KCQkJCQkJPC9kaXY+CgkJCQkJCTxociAvPgoJCQkJCQk8cD5JZiBkaWZmaWN1bHRpZXMgcGVyc2lzdCwgcGxlYXNlIGNvbnRhY3QgdGhlIFN5c3RlbSBBZG1pbmlzdHJhdG9yIG9mIHRoaXMgc2l0ZSBhbmQgcmVwb3J0IHRoZSBlcnJvciBiZWxvdy48L3A+CgkJCQkJCTxibG9ja3F1b3RlPgoJCQkJCQkJPHNwYW4gY2xhc3M9ImxhYmVsIGxhYmVsLWludmVyc2UiPjUwMDwvc3Bhbj4gVW5rbm93biBjb2x1bW4gJiMwMzk7dXBkYXRleG1sJiMwMzk7IGluICYjMDM5O29yZGVyIGNsYXVzZSYjMDM5OwkJCQkJCTwvYmxvY2txdW90ZT4KCQkJCQkJCQkJCQk8L2Rpdj4KCQkJCQk8IS0tIEVuZCBDb250ZW50IC0tPgoJCQkJPC9kaXY+CgkJCTwvZGl2PgoJCTwvZGl2PgoJPC9kaXY+Cgk8IS0tIEZvb3RlciAtLT4KCTxkaXYgY2xhc3M9ImZvb3RlciI+CgkJPGRpdiBjbGFzcz0iY29udGFpbmVyIj4KCQkJPGhyIC8+CgkJCQkJCTxwIGNsYXNzPSJwdWxsLXJpZ2h0Ij4KCQkJCTxhIGhyZWY9IiN0b3AiIGlkPSJiYWNrLXRvcCI+CgkJCQkJQmFjayB0byBUb3AJCQkJPC9hPgoJCQk8L3A+CgkJCTxwPgoJCQkJJmNvcHk7IDIwMjIgVnVsYXBwc19Kb29tbGEzLjcuMAkJCTwvcD4KCQk8L2Rpdj4KCTwvZGl2PgoJPC9ib2R5Pgo8L2h0bWw+Cg==|++|3|++||++|2|++||++||++|2|++||++|01|++|350000|++|aHR0cDovLzE3Mi4zMS4xMzguNjY6ODAwMC9pbmRleC5waHA/b3B0aW9uPWNvbV9maWVsZHMmdmlldz1maWVsZHMmbGF5b3V0PW1vZGFsJmxpc3QlNUJmdWxsb3JkZXJpbmclNUQ9dXBkYXRleG1sJlpSd3U9MTM4MCUyMEFORCUyMDElM0QxJTIwVU5JT04lMjBBTEwlMjBTRUxFQ1QlMjAxJTJDTlVMTCUyQyUyNyUzQ3NjcmlwdCUzRWFsZXJ0JTI4JTIyWFNTJTIyJTI5JTNDJTJGc2NyaXB0JTNFJTI3JTJDdGFibGVfbmFtZSUyMEZST00lMjBpbmZvcm1hdGlvbl9zY2hlbWEudGFibGVzJTIwV0hFUkUlMjAyJTNFMS0tJTJGJTJBJTJBJTJGJTNCJTIwRVhFQyUyMHhwX2NtZHNoZWxsJTI4JTI3Y2F0JTIwLi4lMkYuLiUyRi4uJTJGZXRjJTJGcGFzc3dkJTI3JTI5JTIz|++||++||++||++|3|++||++||++||++|ewoiaXNDaGluYSI6MiwKImlzT3BlbiI6MiwKImFzc2V0VHlwZSI6NCwKInZ1bE5hbWUiOiLmo4DmtYvliLDnm67lvZXnqb/otoot6K+75Y+W5pWP5oSf5L+h5oGvIiwKInZ1bE9yZyI6IiIsCiJ2dWxHcmFkZSI6MywKInZ1bENvZGUiOiIiLAoidnVsRGVzY3JpcHRpb24iOiLmmoLml6Dmj4/ov7AiLAoic29sdXRpb24iOiLljYfnuqfoh7PmnIDmlrDniYjmnKwiLAoidnVsRGV0ZWN0b3IiOiIiLAoicmVmZXJVUkwiOiIiCn0=|++||++||++||++||++||++||++||++|2026-11-06 11:03:00|++|3888|++|sqlmap/1.5#stable (http://sqlmap.org)|++|text/html|++||++||++||++||++||++||++||++||++||++||++||++|
+  outputs:
+  - extract_from: denoise_btw_0002
+    conditions:
+    - type: vrl
+      source: |-
+        assert_eq!(.event_id, "201090820261106105815385552")
+        assert_eq!(.found_time, "2026-11-06 10:58:15")
+        assert_eq!(.src_ip, "106.75.67.235")
+        assert_eq!(.dst_ip, "117.174.20.42")
+        assert_eq!(.src_port, "52374")
+        assert_eq!(length!(.payload), 2)
+        assert_eq!(.payload_length, 3888)
+        assert_eq!(.event_extend_info.vulName, "检测到目录穿越-读取敏感信息")
+        assert_eq!(.start_time, null)
+        assert_eq!(.area_send_time, "2026-11-06 11:03:00")
+        assert_eq!(.severity, 3)
+        true
+- name: 0003 正常入库
+  inputs:
+  - insert_at: denoise_btw_0003
+    type: log
+    log_fields:
+      message: |-
+        3.0|++|203020220261106105814344041|++|CS038503020200000000000000016096|++|110000AC005|++|北京浩瀚深度信息技术股份有限公司|++|HHNS|++|1.0|++|02|++|0201|++|030202|++|01|++|99|++||++||++|99|++|2026-11-06 10:58:14|++|payment.w.tinba.a|++|tinba|++||++|FF2237FD782D334D1FEC60D3D2C969D6|++|1|++|FF2237FD782D334D1FEC60D3D2C969D6|++|7c32f071707a8bf837a37162627cfd46e7837e14|++|4b105589e8a96f695998816c224f250bcc02973f92bcbace3205487c75a4877f|++|1|++|2026-08-25 17:30:57|++||++||++|1|++|w.payment.tinba.a|++||++|22546|++||++|030202|++|030202|++|0|++|0|++|106.75.11.240|++|41926|++|117.174.20.42|++|9999|++|110000|++|510100|++||++|01|++|350000|++|aHR0cDovLzE3Mi4zMS4xMzguNjc6OTk5OS8=|++|1|++|5|++|34212bffc4c07f5ced15e734fd7c0dc909ee37e30e1d70b44b3fec8238344ebd|++||++|2026-11-06 11:03:00|++|admin@sender.com.cn|++|admin@reciver.com.cn|++||++||++||++|1|++|curl/7.29.0|++|application/octet-stream|++||++||++||++||++|172.31.138.67|++|3|++||++||++||++||++||++||++||++||++||++|0|++|0|++|0|++|0
+  outputs:
+  - extract_from: denoise_btw_0003
+    conditions:
+    - type: vrl
+      source: |-
+        assert_eq!(.event_id, "203020220261106105814344041")
+        assert_eq!(.found_time, "2026-11-06 10:58:14")
+        assert_eq!(.src_ip, "106.75.11.240")
+        assert_eq!(.dst_ip, "117.174.20.42")
+        assert_eq!(.virus_name, "payment.w.tinba.a")
+        assert_eq!(.malware_md5, "FF2237FD782D334D1FEC60D3D2C969D6")
+        assert_eq!(.malware_catch_time, "2026-08-25 17:30:57")
+        assert_eq!(.attack_status, 3)
+        assert_eq!(.area_send_time, "2026-11-06 11:03:00")
+        true
+- name: 0004 正常入库
+  inputs:
+  - insert_at: denoise_btw_0004
+    type: log
+    log_fields:
+      message: |-
+        3.0|++|201010220261106105815182081|++|CS038501010200000000000100095262|++|北京浩瀚深度信息技术股份有限公司|++|110000AC005|++|HHNS|++|1.0|++|0|++|0|++|211.139.85.26|++|106.63.9.25|++|43518|++|30000|++|620100|++||++|1|++|63|++|2026-11-06 10:58:15|++|04|++|010102|++|2|++|发现工业控制系统(ICS)协议通信-疑似Syskit木马家族活动|++|RQAASIHqQABABhzI04tVGmo/CRmp/nUwPg6eJLVTzB+AGADlrosAAAEBCArADB/S9zRCoUZJTlMAAAAMAAAAAAAAAAAAAAAA,RXQATI64QAAwBh+Caj8JGdOLVRp1MKn+tVPMHz4OnjiAGADjrUUAAAEBCAr3NEKpwAwf0kZJTlMAAAAQAAAAAQAAAAAAAADvAAAANA==|++||++||++|2|++|0|++||++||++||++||++||++||++|0|++|1|++||++|01|++|350000|++|03|++|{"involved_area":"03","event_direction":2,"event_level":2,"kill_chain":0,"event_describe":"发现工业控制系统(ICS)协议通信-疑似Syskit木马家族活动","rule_desc":"发现工业控制系统(ICS)协议通信-疑似Syskit木马家族活动","rule_accuracy":2,"rule_plat":0,"rule_plat_company":"","rule_plat_name":"","rule_plat_app":"","rule_device":0,"rule_device_vendor":"","rule_device_type":"其他","rule_device_model":"","rule_device_app":""}|++|2026-11-06 11:05:00|++|1|++|424|++|362|++|6|++|5|++||++||++||++||++||++||++||++|
+  outputs:
+  - extract_from: denoise_btw_0004
+    conditions:
+    - type: vrl
+      source: |-
+        assert_eq!(.event_id, "201010220261106105815182081")
+        assert_eq!(.event_time, "2026-11-06 10:58:15")
+        assert_eq!(.src_ip, "211.139.85.26")
+        assert_eq!(.dest_ip, "106.63.9.25")
+        assert_eq!(length!(.payload), 2)
+        assert_eq!(.detail_info.rule_desc, "发现工业控制系统(ICS)协议通信-疑似Syskit木马家族活动")
+        assert_eq!(.detail_type, 1)
+        assert_eq!(.area_send_time, "2026-11-06 11:05:00")
+        assert_eq!(.ul_traffic, 424)
+        true
+- name: 0001 字段数量异常进入死信
+  inputs:
+  - insert_at: denoise_btw_0001
+    type: log
+    log_fields:
+      message: only|++|three|++|fields
+  outputs:
+  - extract_from: denoise_btw_0001.dropped
+    conditions:
+    - type: vrl
+      source: |-
+        assert!(contains(to_string!(.metadata.dropped.message), "字段数量"))
+        true
+- name: 0002 时间非法进入死信
+  inputs:
+  - insert_at: denoise_btw_0002
+    type: log
+    log_fields:
+      message: |-
+        3.0|++|201090820261106105815385552|++|CS038501090800000000000100082539|++|110000AC005|++|北京浩瀚深度信息技术股份有限公司|++|HHNS|++|1.0|++|04|++|010908|++|01|++|检测到目录穿越-读取敏感信息|++|not-a-time|++|0|++|0|++|106.75.67.235|++|117.174.20.42|++|52374|++|8000|++|1|++|5|++|中国|++|110000|++|01|++|中国|++|510100|++|01|++||++|1|++|1071|++|3653|++|7|++|7|++|RQQCjVdDQAA1BrQVaktD63WuFCrMlh9AH2zMWMsx/fCAGADVgUoAAAEBCAqGIqUWhiJgS0dFVCAvaW5kZXgucGhwP29wdGlvbj1jb21fZmllbGRzJnZpZXc9ZmllbGRzJmxheW91dD1tb2RhbCZsaXN0JTVCZnVsbG9yZGVyaW5nJTVEPXVwZGF0ZXhtbCZaUnd1PTEzODAlMjBBTkQlMjAxJTNEMSUyMFVOSU9OJTIwQUxMJTIwU0VMRUNUJTIwMSUyQ05VTEwlMkMlMjclM0NzY3JpcHQlM0VhbGVydCUyOCUyMlhTUyUyMiUyOSUzQyUyRnNjcmlwdCUzRSUyNyUyQ3RhYmxlX25hbWUlMjBGUk9NJTIwaW5mb3JtYXRpb25fc2NoZW1hLnRhYmxlcyUyMFdIRVJFJTIwMiUzRTEtLSUyRiUyQSUyQSUyRiUzQiUyMEVYRUMlMjB4cF9jbWRzaGVsbCUyOCUyN2NhdCUyMC4uJTJGLi4lMkYuLiUyRmV0YyUyRnBhc3N3ZCUyNyUyOSUyMyBIVFRQLzEuMQ0KQWNjZXB0LUVuY29kaW5nOiBnemlwLGRlZmxhdGUNCkNvbm5lY3Rpb246IGNsb3NlDQpBY2NlcHQ6ICovKg0KVXNlci1BZ2VudDogc3FsbWFwLzEuNSNzdGFibGUgKGh0dHA6Ly9zcWxtYXAub3JnKQ0KSG9zdDogMTcyLjMxLjEzOC42Njo4MDAwDQpDb29raWU6IDYyOTdiNzgzY2M2Yzc3NjViZGJkZDAxN2ZlYjkzZTUxPXBjZHFhMzAwbjQzOWpiNTc1NDI5dHFmajg0DQpDYWNoZS1Db250cm9sOiBuby1jYWNoZQ0KDQo=,RQAFeFdFQAA/Bqcsda4UKmpLQ+sfQMyWyzH98B9szrGAGADsFJkAAAEBCAqGImYNhiKlFkhUVFAvMS4xIDUwMCBJbnRlcm5hbCBTZXJ2ZXIgRXJyb3INCkRhdGU6IFRodSwgMTcgRmViIDIwMjIgMDg6MDA6MTMgR01UDQpTZXJ2ZXI6IEFwYWNoZS8yLjQuNyAoVWJ1bnR1KQ0KWC1Qb3dlcmVkLUJ5OiBQSFAvNS41LjktMXVidW50dTQuMTkNCkNhY2hlLUNvbnRyb2w6IG5vLWNhY2hlDQpQcmFnbWE6IG5vLWNhY2hlDQpDb250ZW50LUxlbmd0aDogMjkzMQ0KQ29ubmVjdGlvbjogY2xvc2UNCkNvbnRlbnQtVHlwZTogdGV4dC9odG1sDQoNCjwhRE9DVFlQRSBodG1sPgo8aHRtbCBsYW5nPSJlbi1nYiIgZGlyPSJsdHIiPgo8aGVhZD4KCTxtZXRhIGNoYXJzZXQ9InV0Zi04IiAvPgoJPHRpdGxlPkVycm9yOiA1MDAgVW5rbm93biBjb2x1bW4gJiMwMzk7dXBkYXRleG1sJiMwMzk7IGluICYjMDM5O29yZGVyIGNsYXVzZSYjMDM5OzwvdGl0bGU+Cgk8bWV0YSBuYW1lPSJ2aWV3cG9ydCIgY29udGVudD0id2lkdGg9ZGV2aWNlLXdpZHRoLCBpbml0aWFsLXNjYWxlPTEuMCI+CgkJCQk8bGluayBocmVmPSIvL2ZvbnRzLmdvb2dsZWFwaXMuY29tL2Nzcz9mYW1pbHk9T3BlbitTYW5zIiByZWw9InN0eWxlc2hlZXQiIC8+CgkJPHN0eWxlPgoJCQloMSwgaDIsIGgzLCBoNCwgaDUsIGg2LCAuc2l0ZS10aXRsZSB7CgkJCQlmb250LWZhbWlseTogJ09wZW4gU2FucycsIHNhbnMtc2VyaWY7CgkJCX0KCQk8L3N0eWxlPgoJCTxsaW5rIGhyZWY9Ii90ZW1wbGF0ZXMvcHJvdG9zdGFyL2Nzcy90ZW1wbGF0ZS5jc3MiIHJlbD0ic3R5bGVzaGVldCIgLz4KCQkJCTxsaW5rIGhyZWY9Ii90ZW1wbGF0ZXMvcHJvdG9zdGFyL2Zhdmljb24uaWNvIiByZWw9InNob3J0Y3V0IGljb24iIHR5cGU9ImltYWdlL3ZuZC5taWNyb3NvZnQuaWNvbiIgLz4KCQkJPCEtLVtpZiBsdCBJRSA5XT48c2NyaXB0IHNyYz0iL21lZGlhL2p1aS9qcy9odG1sNS5qcyI+PC9zY3JpcHQ+PCFbZW5kaWZdLS0+CjwvaGVhZD4KPGJvZHkgY2xhc3M9InNpdGUgY29tX2ZpZWxkcyB2aWV3LWZpZWxkcyBsYXlvdXQtbW9kYWwgbm8tdGFzayI+Cgk8IS0tIEJvZHkgLS0+Cgk8ZGl2IGNsYXNzPSJib2R5Ij4KCQk8ZGl2IGNsYXNzPSJjb250YWluZXIiPgoJCQk8IS0tIEhlYWRlciAtLT4KCQkJPGhlYWRlciBjbGFzcz0iaGVhZGVyIiByb2xlPSJiYW5uZXIiPgoJCQkJPGRpdiBjbGFzcz0iaGVhZGVyLWlubmVyIGNsZWFyZml4Ij4KCQkJCQk8YSBjbGFzcz0iYnJhbmQgcHVsbC1sZWZ0IiBocmVmPSIvIj4KCQkJCQkJPHNwYW4gY2xhc3M9InNpdGUtdGl0bGUiIHRpdGxlPSJWdWxhcHBzX0pvb21sYTMuNy4wIj5WdWxhcHBzX0pvb21sYTMuNy4wPC9zcGFuPgkJCQkJPC9hPgoJCQkJCTxkaXYgY2xhc3M9ImhlYWRlci1zZWFyY2ggcHVsbC1yaWdodCI+CgkJCQkJCQkJCQkJCQkJCQkJPC9kaXY+CgkJCQk8L2Rpdj4KCQkJPC9oZWFkZXI+CgkJCTxkaXYgY2xhc3M9Im5hdmlnYXRpb24iPgoJCQkJCQkJCQkJCTwvZGl2PgoJCQk8IS0tIEJhbm5lciAtLT4KCQkJPGRpdiBjbGFzcz0iYmFubmVyIj4KCQkJCQkJCTwvZGl2PgoJCQk8ZGl2IGNsYXNzPSJyb3ctZmx1aWQiPgoJCQkJPGRpdiBpZD0iY29udGVudCIgY2xhc3M9InNwYW4xMiI+CgkJCQkJPCEtLSBCZWdpbiBDb250ZW50IC0tPgoJCQkJCTxoMSBjbGFzcz0icGFnZS1oZWFkZXIiPlRoZSByZXF1ZXN0ZWQgcGFnZSBjYW4ndCBiZSBmb3VuZC48L2gxPgoJCQkJCTxkaXYgY2xhc3M9IndlbGwiPgoJCQkJCQk8ZGl2IGNsYXNzPSJyb3ctZmx1aWQiPgoJCQkJCQkJPGRpdiBjbGFzcz0ic3BhbjYiPgoJCQkJCQkJCTxwPjxzdHJvbmc+QW4gZXJyb3IgaGFzIG9jY3VycmVkIHdoaWxlIHByb2Nlc3NpbmcgeW91ciByZXF1ZXN0Ljwvc3Ryb25nPjwvcD4KCQkJCQkJCQk8cD5Zb3UgbWF5IG5vdCBiZSBhYmxlIHRvIHZpc2l0IHRoaXMgcGFnZSBiZWNhdXNlIG9mOjwvcD4KCQkJCQkJCQk8dWw+CgkJCQkJCQkJCTxsaT5hbiA8c3Ryb25nPm91dC1vZi1kYXRlIGJvb2ttYXJrL2Zhdm91cml0ZTwvc3Ryb25nPjwvbGk+CgkJCQkJCQkJCTxsaT5hIDxzdHJvbmc+bWlzdHlwZWQgYWRkcmVzczwvc3Ryb25nPjwvbGk+CgkJCQkJCQkJCTxsaT5hIHNlYXJjaCBlbmdpbmUgdGhhdCBoYXMgYW4gPHN0cm9uZz5vdXQtb2YtZGF0ZSBsaXN0aW5nIGZvciB0aGlzIHNpdGU8L3N0cm9uZz48L2xpPgoJCQkJCQkJCQk8bGk+eW91IGhhdmUgPHN0cm9uZz5ubyBhY2Nlc3M8L3N0cm9uZz4gdG8gdGhpcyBwYWdlPC9saT4KCQkJCQkJCQk8L3VsPgoJCQkJCQkJPC9kaXY+CgkJCQkJCQk8ZGl2IGNsYXNzPSJzcGFuNiI+CgkJCQkJCQkJCQkJCQkJCQkJPHA+PHN0cm9uZz5Zb3UgbWF5IHdpc2ggdG8gc2VhcmNoIHRoZSBzaXRlIG9yIHZpc2l0IHRoZSBob21lIHBhZ2UuPC9zdHJvbmc+PC9wPgoJCQkJCQkJCQk8cD5TZWFyY2ggdGhpcyBzaXRlPC9wPgoJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJPHA+R28gdG8gdGhlIEhvbWUgUGFnZTwvcD4KCQkJCQkJCQk8cD48YSBocmVmPSIvaW5kZXgucGhwIiBjbGFzcz0iYnRuIj48c3BhbiBjbGFzcz0iaWNvbi1ob21lIj48L3NwYW4+IEhvbWUgUGFnZTwvYT48L3A+CgkJCQkJCQk8L2Rpdj4KCQkJCQkJPC9kaXY+CgkJCQkJCTxociAvPgoJCQkJCQk8cD5JZiBkaWZmaWN1bHRpZXMgcGVyc2lzdCwgcGxlYXNlIGNvbnRhY3QgdGhlIFN5c3RlbSBBZG1pbmlzdHJhdG9yIG9mIHRoaXMgc2l0ZSBhbmQgcmVwb3J0IHRoZSBlcnJvciBiZWxvdy48L3A+CgkJCQkJCTxibG9ja3F1b3RlPgoJCQkJCQkJPHNwYW4gY2xhc3M9ImxhYmVsIGxhYmVsLWludmVyc2UiPjUwMDwvc3Bhbj4gVW5rbm93biBjb2x1bW4gJiMwMzk7dXBkYXRleG1sJiMwMzk7IGluICYjMDM5O29yZGVyIGNsYXVzZSYjMDM5OwkJCQkJCTwvYmxvY2txdW90ZT4KCQkJCQkJCQkJCQk8L2Rpdj4KCQkJCQk8IS0tIEVuZCBDb250ZW50IC0tPgoJCQkJPC9kaXY+CgkJCTwvZGl2PgoJCTwvZGl2PgoJPC9kaXY+Cgk8IS0tIEZvb3RlciAtLT4KCTxkaXYgY2xhc3M9ImZvb3RlciI+CgkJPGRpdiBjbGFzcz0iY29udGFpbmVyIj4KCQkJPGhyIC8+CgkJCQkJCTxwIGNsYXNzPSJwdWxsLXJpZ2h0Ij4KCQkJCTxhIGhyZWY9IiN0b3AiIGlkPSJiYWNrLXRvcCI+CgkJCQkJQmFjayB0byBUb3AJCQkJPC9hPgoJCQk8L3A+CgkJCTxwPgoJCQkJJmNvcHk7IDIwMjIgVnVsYXBwc19Kb29tbGEzLjcuMAkJCTwvcD4KCQk8L2Rpdj4KCTwvZGl2PgoJPC9ib2R5Pgo8L2h0bWw+Cg==|++|3|++||++|2|++||++||++|2|++||++|01|++|350000|++|aHR0cDovLzE3Mi4zMS4xMzguNjY6ODAwMC9pbmRleC5waHA/b3B0aW9uPWNvbV9maWVsZHMmdmlldz1maWVsZHMmbGF5b3V0PW1vZGFsJmxpc3QlNUJmdWxsb3JkZXJpbmclNUQ9dXBkYXRleG1sJlpSd3U9MTM4MCUyMEFORCUyMDElM0QxJTIwVU5JT04lMjBBTEwlMjBTRUxFQ1QlMjAxJTJDTlVMTCUyQyUyNyUzQ3NjcmlwdCUzRWFsZXJ0JTI4JTIyWFNTJTIyJTI5JTNDJTJGc2NyaXB0JTNFJTI3JTJDdGFibGVfbmFtZSUyMEZST00lMjBpbmZvcm1hdGlvbl9zY2hlbWEudGFibGVzJTIwV0hFUkUlMjAyJTNFMS0tJTJGJTJBJTJBJTJGJTNCJTIwRVhFQyUyMHhwX2NtZHNoZWxsJTI4JTI3Y2F0JTIwLi4lMkYuLiUyRi4uJTJGZXRjJTJGcGFzc3dkJTI3JTI5JTIz|++||++||++||++|3|++||++||++||++|ewoiaXNDaGluYSI6MiwKImlzT3BlbiI6MiwKImFzc2V0VHlwZSI6NCwKInZ1bE5hbWUiOiLmo4DmtYvliLDnm67lvZXnqb/otoot6K+75Y+W5pWP5oSf5L+h5oGvIiwKInZ1bE9yZyI6IiIsCiJ2dWxHcmFkZSI6MywKInZ1bENvZGUiOiIiLAoidnVsRGVzY3JpcHRpb24iOiLmmoLml6Dmj4/ov7AiLAoic29sdXRpb24iOiLljYfnuqfoh7PmnIDmlrDniYjmnKwiLAoidnVsRGV0ZWN0b3IiOiIiLAoicmVmZXJVUkwiOiIiCn0=|++||++||++||++||++||++||++||++|2026-11-06 11:03:00|++|3888|++|sqlmap/1.5#stable (http://sqlmap.org)|++|text/html|++||++||++||++||++||++||++||++||++||++||++||++|
+  outputs:
+  - extract_from: denoise_btw_0002.dropped
+    conditions:
+    - type: vrl
+      source: |-
+        assert!(contains(to_string!(.metadata.dropped.message), "foundTime"))
+        true
+- name: 0003 字段数量异常进入死信
+  inputs:
+  - insert_at: denoise_btw_0003
+    type: log
+    log_fields:
+      message: only|++|three|++|fields
+  outputs:
+  - extract_from: denoise_btw_0003.dropped
+    conditions:
+    - type: vrl
+      source: |-
+        assert!(contains(to_string!(.metadata.dropped.message), "字段数量"))
+        true
+- name: 0004 时间非法进入死信
+  inputs:
+  - insert_at: denoise_btw_0004
+    type: log
+    log_fields:
+      message: |-
+        3.0|++|201010220261106105815182081|++|CS038501010200000000000100095262|++|北京浩瀚深度信息技术股份有限公司|++|110000AC005|++|HHNS|++|1.0|++|0|++|0|++|211.139.85.26|++|106.63.9.25|++|43518|++|30000|++|620100|++||++|1|++|63|++|not-a-time|++|04|++|010102|++|2|++|发现工业控制系统(ICS)协议通信-疑似Syskit木马家族活动|++|RQAASIHqQABABhzI04tVGmo/CRmp/nUwPg6eJLVTzB+AGADlrosAAAEBCArADB/S9zRCoUZJTlMAAAAMAAAAAAAAAAAAAAAA,RXQATI64QAAwBh+Caj8JGdOLVRp1MKn+tVPMHz4OnjiAGADjrUUAAAEBCAr3NEKpwAwf0kZJTlMAAAAQAAAAAQAAAAAAAADvAAAANA==|++||++||++|2|++|0|++||++||++||++||++||++||++|0|++|1|++||++|01|++|350000|++|03|++|{"involved_area":"03","event_direction":2,"event_level":2,"kill_chain":0,"event_describe":"发现工业控制系统(ICS)协议通信-疑似Syskit木马家族活动","rule_desc":"发现工业控制系统(ICS)协议通信-疑似Syskit木马家族活动","rule_accuracy":2,"rule_plat":0,"rule_plat_company":"","rule_plat_name":"","rule_plat_app":"","rule_device":0,"rule_device_vendor":"","rule_device_type":"其他","rule_device_model":"","rule_device_app":""}|++|2026-11-06 11:05:00|++|1|++|424|++|362|++|6|++|5|++||++||++||++||++||++||++||++|
+  outputs:
+  - extract_from: denoise_btw_0004.dropped
+    conditions:
+    - type: vrl
+      source: |-
+        assert!(contains(to_string!(.metadata.dropped.message), "eventTime"))
+        true

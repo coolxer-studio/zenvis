@@ -1,0 +1,1460 @@
+{
+  "entity": [
+    {
+      "id": 9501,
+      "name": "denoise_raw_event",
+      "label": "降噪原始安全事件",
+      "description": "经过外部适配器标准化并写入 Kafka 的原始安全事件。平台保留标准字段与 raw_payload；详情页标准事件 JSON 由后端按字段实时重建。",
+      "table_name": "denoise_raw_event",
+      "data_source": "clickhouse",
+      "sort_column": "received_at",
+      "auto_create": {
+        "engine": "ReplacingMergeTree(received_at)",
+        "order_by": [
+          "event_uid"
+        ],
+        "partition_by": "toYYYYMM(received_at)",
+        "ttl": {
+          "column": "received_at",
+          "expire_after": 90,
+          "unit": "DAY"
+        }
+      }
+    },
+    {
+      "id": 9502,
+      "name": "denoise_event_decision",
+      "label": "降噪事件决策",
+      "description": "逐事件记录静态白名单、上游处置状态、动态归簇和结果映射，用于静态命中审计、幂等重跑与 90 天内重放。",
+      "table_name": "denoise_event_decision",
+      "data_source": "clickhouse",
+      "sort_column": "updated_at",
+      "auto_create": {
+        "engine": "ReplacingMergeTree(updated_at)",
+        "order_by": [
+          "event_uid"
+        ],
+        "ttl": {
+          "column": "updated_at",
+          "expire_after": 90,
+          "unit": "DAY"
+        }
+      }
+    },
+    {
+      "id": 9503,
+      "name": "denoise_result",
+      "label": "降噪结果",
+      "description": "按单事件或动态簇聚合的降噪结果，保存精确成员数、去重样本、六维风险分、优先级和可解释的评分明细。",
+      "table_name": "denoise_result",
+      "data_source": "clickhouse",
+      "sort_column": "last_event_time",
+      "auto_create": {
+        "engine": "ReplacingMergeTree(updated_at)",
+        "order_by": [
+          "result_id"
+        ],
+        "ttl": {
+          "column": "updated_at",
+          "expire_after": 180,
+          "unit": "DAY"
+        }
+      }
+    }
+  ],
+  "attribute": [
+    {
+      "id": 950101,
+      "entity": "denoise_raw_event",
+      "name": "event_uid",
+      "label": "事件UID",
+      "description": "上游生成的稳定事件标识，8–128 位；相同 UID 在原始表中只保留最新副本。",
+      "column_name": "event_uid",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "isnull",
+        "isnotnull"
+      ],
+      "copyable": true,
+      "required": true,
+      "display_selected": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail-event?record_id={event_uid}"
+    },
+    {
+      "id": 950102,
+      "entity": "denoise_raw_event",
+      "name": "schema_version",
+      "label": "契约版本",
+      "description": "标准事件契约版本，首版固定为 1.0。",
+      "column_name": "schema_version",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal"
+      ]
+    },
+    {
+      "id": 950103,
+      "entity": "denoise_raw_event",
+      "name": "source_id",
+      "label": "数据源ID",
+      "description": "上游安全设备的稳定数据源标识。",
+      "column_name": "source_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "isnull",
+        "isnotnull"
+      ],
+      "copyable": true,
+      "required": true,
+      "display_selected": true
+    },
+    {
+      "id": 950104,
+      "entity": "denoise_raw_event",
+      "name": "source_name",
+      "label": "数据源名称",
+      "description": "数据源的人类可读名称。",
+      "column_name": "source_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950105,
+      "entity": "denoise_raw_event",
+      "name": "product",
+      "label": "产品",
+      "description": "产生事件的厂商产品名称。",
+      "column_name": "product",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950106,
+      "entity": "denoise_raw_event",
+      "name": "vendor",
+      "label": "厂商",
+      "description": "产生事件的厂商名称。",
+      "column_name": "vendor",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950107,
+      "entity": "denoise_raw_event",
+      "name": "log_type",
+      "label": "日志类型",
+      "description": "标准化日志类型，例如 firewall、edr、ids、waf、auth。",
+      "column_name": "log_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "isnull",
+        "isnotnull"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950108,
+      "entity": "denoise_raw_event",
+      "name": "event_id",
+      "label": "厂商事件ID",
+      "description": "厂商侧事件编号或规则事件编号。",
+      "column_name": "event_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "copyable": true
+    },
+    {
+      "id": 950109,
+      "entity": "denoise_raw_event",
+      "name": "event_time",
+      "label": "事件时间",
+      "description": "事件实际发生时间，入库按 Asia/Shanghai 存储，API 返回 UTC；未来偏差超过 10 分钟的记录在接入阶段进入死信。",
+      "column_name": "event_time",
+      "column_type": "DateTime64(3, 'Asia/Shanghai')",
+      "display_type": "date",
+      "operators": [
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "required": true,
+      "display_selected": true
+    },
+    {
+      "id": 950110,
+      "entity": "denoise_raw_event",
+      "name": "received_at",
+      "label": "接入时间",
+      "description": "Kafka 接入任务生成的接收时间，入库按 Asia/Shanghai 存储；也是原始事件 90 天 TTL 和月分区字段。",
+      "column_name": "received_at",
+      "column_type": "DateTime64(3, 'Asia/Shanghai')",
+      "display_type": "date",
+      "operators": [
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "required": true,
+      "display_selected": true
+    },
+    {
+      "id": 950111,
+      "entity": "denoise_raw_event",
+      "name": "severity",
+      "label": "原始严重度",
+      "description": "标准化严重度：CRITICAL/HIGH/MEDIUM/LOW/INFO/UNKNOWN。",
+      "column_name": "severity",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "must_candidate": true,
+      "mapping": {
+        "严重": "CRITICAL",
+        "高": "HIGH",
+        "中": "MEDIUM",
+        "低": "LOW",
+        "提示": "INFO",
+        "未知": "UNKNOWN"
+      },
+      "display_selected": true
+    },
+    {
+      "id": 950112,
+      "entity": "denoise_raw_event",
+      "name": "category",
+      "label": "事件分类",
+      "description": "标准化安全分类，例如 malware、intrusion、authentication、data。",
+      "column_name": "category",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950113,
+      "entity": "denoise_raw_event",
+      "name": "rule_id",
+      "label": "检测规则ID",
+      "description": "上游检测规则编号。",
+      "column_name": "rule_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "copyable": true
+    },
+    {
+      "id": 950114,
+      "entity": "denoise_raw_event",
+      "name": "rule_name",
+      "label": "检测规则名称",
+      "description": "上游检测规则名称。",
+      "column_name": "rule_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ]
+    },
+    {
+      "id": 950115,
+      "entity": "denoise_raw_event",
+      "name": "attack_stage",
+      "label": "攻击阶段",
+      "description": "MITRE 风格攻击阶段固定枚举，未知值统一归入 UNKNOWN。",
+      "column_name": "attack_stage",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "must_candidate": true,
+      "display_selected": true
+    },
+    {
+      "id": 950116,
+      "entity": "denoise_raw_event",
+      "name": "src_ip",
+      "label": "源IP",
+      "description": "标准化源 IP；非法值在接入阶段进入死信。",
+      "column_name": "src_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "isnull",
+        "isnotnull"
+      ],
+      "copyable": true,
+      "display_selected": true
+    },
+    {
+      "id": 950117,
+      "entity": "denoise_raw_event",
+      "name": "src_port",
+      "label": "源端口",
+      "description": "0–65535 的源端口。",
+      "column_name": "src_port",
+      "column_type": "Nullable(Int32)",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan"
+      ]
+    },
+    {
+      "id": 950118,
+      "entity": "denoise_raw_event",
+      "name": "dst_ip",
+      "label": "目的IP",
+      "description": "标准化目的 IP；非法值在接入阶段进入死信。",
+      "column_name": "dst_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "isnull",
+        "isnotnull"
+      ],
+      "copyable": true,
+      "display_selected": true
+    },
+    {
+      "id": 950119,
+      "entity": "denoise_raw_event",
+      "name": "dst_port",
+      "label": "目的端口",
+      "description": "0–65535 的目的端口。",
+      "column_name": "dst_port",
+      "column_type": "Nullable(Int32)",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan"
+      ]
+    },
+    {
+      "id": 950120,
+      "entity": "denoise_raw_event",
+      "name": "user_name",
+      "label": "用户",
+      "description": "事件关联的用户或服务身份。",
+      "column_name": "user_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match",
+        "isnull",
+        "isnotnull"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950121,
+      "entity": "denoise_raw_event",
+      "name": "host_name",
+      "label": "主机名",
+      "description": "事件关联的主机名。",
+      "column_name": "host_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match",
+        "isnull",
+        "isnotnull"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950122,
+      "entity": "denoise_raw_event",
+      "name": "asset_id",
+      "label": "资产ID",
+      "description": "标准化资产标识，用于资产重要性评分和影响广度统计。",
+      "column_name": "asset_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "isnull",
+        "isnotnull"
+      ],
+      "copyable": true
+    },
+    {
+      "id": 950123,
+      "entity": "denoise_raw_event",
+      "name": "asset_criticality",
+      "label": "资产重要性",
+      "description": "资产重要性：CRITICAL/HIGH/MEDIUM/LOW/UNKNOWN。",
+      "column_name": "asset_criticality",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "must_candidate": true,
+      "mapping": {
+        "严重": "CRITICAL",
+        "高": "HIGH",
+        "中": "MEDIUM",
+        "低": "LOW",
+        "未知": "UNKNOWN"
+      }
+    },
+    {
+      "id": 950124,
+      "entity": "denoise_raw_event",
+      "name": "action",
+      "label": "动作",
+      "description": "标准化动作，例如 allow、deny、block、alert、login、execute。",
+      "column_name": "action",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950125,
+      "entity": "denoise_raw_event",
+      "name": "outcome",
+      "label": "结果",
+      "description": "标准化结果，例如 success、failure、blocked、unknown。",
+      "column_name": "outcome",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950126,
+      "entity": "denoise_raw_event",
+      "name": "handling_status",
+      "label": "处置状态",
+      "description": "上游处置状态；HANDLED/CLOSED/FALSE_POSITIVE/IGNORED 默认参与静态抑制。",
+      "column_name": "handling_status",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "must_candidate": true,
+      "mapping": {
+        "待处理": "OPEN",
+        "已处理": "HANDLED",
+        "已关闭": "CLOSED",
+        "误报": "FALSE_POSITIVE",
+        "已忽略": "IGNORED",
+        "未知": "UNKNOWN"
+      },
+      "display_selected": true
+    },
+    {
+      "id": 950127,
+      "entity": "denoise_raw_event",
+      "name": "confidence",
+      "label": "置信度",
+      "description": "0–1 的检测置信度；缺失时评分按 0.5 计算。",
+      "column_name": "confidence",
+      "column_type": "Nullable(Float64)",
+      "operators": [
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ]
+    },
+    {
+      "id": 950128,
+      "entity": "denoise_raw_event",
+      "name": "message",
+      "label": "消息",
+      "description": "标准化事件描述；全文本检索仅允许最近 7 天。",
+      "column_name": "message",
+      "column_type": "String",
+      "operators": [
+        "match",
+        "equal",
+        "notequal"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950129,
+      "entity": "denoise_raw_event",
+      "name": "raw_payload",
+      "label": "原始载荷",
+      "description": "脱敏后的厂商原始载荷文本；默认随原文保留 90 天。",
+      "column_name": "raw_payload",
+      "column_type": "String",
+      "operators": [
+        "match"
+      ]
+    },
+    {
+      "id": 950130,
+      "entity": "denoise_raw_event",
+      "name": "labels",
+      "label": "标签JSON",
+      "description": "规范化 JSON 字符串；首版不参与规则条件匹配。",
+      "column_name": "labels",
+      "column_type": "String",
+      "operators": [
+        "match"
+      ]
+    },
+    {
+      "id": 950131,
+      "entity": "denoise_raw_event",
+      "name": "ext",
+      "label": "扩展JSON",
+      "description": "规范化 JSON 字符串；首版不参与规则条件匹配。",
+      "column_name": "ext",
+      "column_type": "String",
+      "operators": [
+        "match"
+      ]
+    },
+    {
+      "id": 950201,
+      "entity": "denoise_event_decision",
+      "name": "event_uid",
+      "label": "事件UID",
+      "description": "决策对应的事件唯一标识，也是决策表 Replacing 排序键。",
+      "column_name": "event_uid",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "isnull",
+        "isnotnull"
+      ],
+      "copyable": true,
+      "required": true,
+      "display_selected": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail-event?record_id={event_uid}"
+    },
+    {
+      "id": 950202,
+      "entity": "denoise_event_decision",
+      "name": "run_id",
+      "label": "运行ID",
+      "description": "首次生成该决策的降噪运行 ID。",
+      "column_name": "run_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "copyable": true
+    },
+    {
+      "id": 950203,
+      "entity": "denoise_event_decision",
+      "name": "source_id",
+      "label": "数据源ID",
+      "description": "事件所属数据源。",
+      "column_name": "source_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950204,
+      "entity": "denoise_event_decision",
+      "name": "event_time",
+      "label": "事件时间",
+      "description": "决策对应的事件时间，入库按 Asia/Shanghai 存储，API 返回 UTC。",
+      "column_name": "event_time",
+      "column_type": "DateTime64(3, 'Asia/Shanghai')",
+      "display_type": "date",
+      "operators": [
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "required": true,
+      "display_selected": true
+    },
+    {
+      "id": 950205,
+      "entity": "denoise_event_decision",
+      "name": "received_at",
+      "label": "接入时间",
+      "description": "决策对应的事件接入时间，入库按 Asia/Shanghai 存储，API 返回 UTC。",
+      "column_name": "received_at",
+      "column_type": "DateTime64(3, 'Asia/Shanghai')",
+      "display_type": "date",
+      "operators": [
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ]
+    },
+    {
+      "id": 950206,
+      "entity": "denoise_event_decision",
+      "name": "handling_status",
+      "label": "处置状态",
+      "description": "事件进入降噪时的上游处置状态。",
+      "column_name": "handling_status",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950207,
+      "entity": "denoise_event_decision",
+      "name": "fingerprint",
+      "label": "事件指纹",
+      "description": "排除 event_uid 和 received_at 后的事件规范化指纹。",
+      "column_name": "fingerprint",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal"
+      ]
+    },
+    {
+      "id": 950208,
+      "entity": "denoise_event_decision",
+      "name": "static_decision",
+      "label": "静态决策",
+      "description": "UPSTREAM_HANDLED、WHITELIST 或 NONE。",
+      "column_name": "static_decision",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950209,
+      "entity": "denoise_event_decision",
+      "name": "static_rule_id",
+      "label": "静态规则ID",
+      "description": "命中的静态白名单规则 ID，包含事件指纹与事件UID白名单。",
+      "column_name": "static_rule_id",
+      "column_type": "Nullable(Int64)",
+      "operators": [
+        "equal",
+        "notequal"
+      ]
+    },
+    {
+      "id": 950211,
+      "entity": "denoise_event_decision",
+      "name": "dynamic_rule_id",
+      "label": "动态规则ID",
+      "description": "命中的精确去重或时间窗口合并规则 ID。",
+      "column_name": "dynamic_rule_id",
+      "column_type": "Nullable(Int64)",
+      "operators": [
+        "equal",
+        "notequal"
+      ]
+    },
+    {
+      "id": 950212,
+      "entity": "denoise_event_decision",
+      "name": "cluster_id",
+      "label": "簇ID",
+      "description": "由模式、规则、窗口起点和分组键计算出的确定性簇 ID。",
+      "column_name": "cluster_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal"
+      ],
+      "copyable": true
+    },
+    {
+      "id": 950213,
+      "entity": "denoise_event_decision",
+      "name": "result_id",
+      "label": "结果ID",
+      "description": "单事件为 sha256(EVENT|event_uid)，动态簇为 cluster_id。",
+      "column_name": "result_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "copyable": true,
+      "display_selected": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail-result?record_id={result_id}"
+    },
+    {
+      "id": 950214,
+      "entity": "denoise_event_decision",
+      "name": "decision",
+      "label": "最终决策",
+      "description": "KEPT 或 SUPPRESSED。",
+      "column_name": "decision",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950215,
+      "entity": "denoise_event_decision",
+      "name": "suppress_reason",
+      "label": "抑制原因",
+      "description": "静态抑制或上游已处理的明确原因。",
+      "column_name": "suppress_reason",
+      "column_type": "String",
+      "operators": [
+        "match",
+        "equal",
+        "notequal"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950217,
+      "entity": "denoise_event_decision",
+      "name": "late_event",
+      "label": "迟到事件",
+      "description": "超过窗口关闭容差后到达但仍被处理的事件。",
+      "column_name": "late_event",
+      "column_type": "UInt8",
+      "operators": [
+        "equal"
+      ]
+    },
+    {
+      "id": 950218,
+      "entity": "denoise_event_decision",
+      "name": "asset_id",
+      "label": "资产ID",
+      "description": "用于结果聚合和影响广度的资产标识快照。",
+      "column_name": "asset_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950219,
+      "entity": "denoise_event_decision",
+      "name": "user_name",
+      "label": "用户",
+      "description": "用于结果聚合的用户快照。",
+      "column_name": "user_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950220,
+      "entity": "denoise_event_decision",
+      "name": "src_ip",
+      "label": "源IP",
+      "description": "用于结果聚合和影响广度的源 IP 快照。",
+      "column_name": "src_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950221,
+      "entity": "denoise_event_decision",
+      "name": "dst_ip",
+      "label": "目的IP",
+      "description": "用于结果聚合和影响广度的目的 IP 快照。",
+      "column_name": "dst_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950222,
+      "entity": "denoise_event_decision",
+      "name": "severity",
+      "label": "严重度",
+      "description": "用于簇内最高严重度评分的快照。",
+      "column_name": "severity",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950223,
+      "entity": "denoise_event_decision",
+      "name": "attack_stage",
+      "label": "攻击阶段",
+      "description": "用于簇内最高攻击阶段评分的快照。",
+      "column_name": "attack_stage",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950224,
+      "entity": "denoise_event_decision",
+      "name": "asset_criticality",
+      "label": "资产重要性",
+      "description": "用于簇内最高资产重要性评分的快照。",
+      "column_name": "asset_criticality",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950225,
+      "entity": "denoise_event_decision",
+      "name": "confidence",
+      "label": "置信度",
+      "description": "用于评分与聚合的置信度快照。",
+      "column_name": "confidence",
+      "column_type": "Nullable(Float64)",
+      "operators": [
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan"
+      ]
+    },
+    {
+      "id": 950226,
+      "entity": "denoise_event_decision",
+      "name": "updated_at",
+      "label": "更新时间",
+      "description": "决策写入时间，入库按 Asia/Shanghai 存储；也是决策表 90 天 TTL 字段。",
+      "column_name": "updated_at",
+      "column_type": "DateTime64(3, 'Asia/Shanghai')",
+      "display_type": "date",
+      "operators": [
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "required": true,
+      "display_selected": true
+    },
+    {
+      "id": 950301,
+      "entity": "denoise_result",
+      "name": "result_id",
+      "label": "结果ID",
+      "description": "单事件结果或动态簇结果的确定性主键。",
+      "column_name": "result_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "copyable": true,
+      "required": true,
+      "display_selected": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail-result?record_id={result_id}"
+    },
+    {
+      "id": 950302,
+      "entity": "denoise_result",
+      "name": "result_type",
+      "label": "结果类型",
+      "description": "EVENT、EXACT_DUPLICATE 或 TIME_WINDOW_GROUP。",
+      "column_name": "result_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950303,
+      "entity": "denoise_result",
+      "name": "cluster_id",
+      "label": "簇ID",
+      "description": "动态簇 ID；单事件结果为空。",
+      "column_name": "cluster_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal"
+      ],
+      "copyable": true
+    },
+    {
+      "id": 950304,
+      "entity": "denoise_result",
+      "name": "dynamic_rule_id",
+      "label": "动态规则ID",
+      "description": "生成当前簇的动态规则 ID。",
+      "column_name": "dynamic_rule_id",
+      "column_type": "Nullable(Int64)",
+      "operators": [
+        "equal",
+        "notequal"
+      ]
+    },
+    {
+      "id": 950305,
+      "entity": "denoise_result",
+      "name": "representative_event_uid",
+      "label": "代表事件UID",
+      "description": "簇内严重度最高且最早的代表事件。",
+      "column_name": "representative_event_uid",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal"
+      ],
+      "copyable": true,
+      "display_selected": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail-event?record_id={representative_event_uid}"
+    },
+    {
+      "id": 950306,
+      "entity": "denoise_result",
+      "name": "source_id",
+      "label": "数据源ID",
+      "description": "结果主要来源数据源 ID。",
+      "column_name": "source_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950307,
+      "entity": "denoise_result",
+      "name": "source_name",
+      "label": "数据源名称",
+      "description": "结果主要来源名称。",
+      "column_name": "source_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950308,
+      "entity": "denoise_result",
+      "name": "product",
+      "label": "产品",
+      "description": "代表事件的产品。",
+      "column_name": "product",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950309,
+      "entity": "denoise_result",
+      "name": "vendor",
+      "label": "厂商",
+      "description": "代表事件的厂商。",
+      "column_name": "vendor",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950310,
+      "entity": "denoise_result",
+      "name": "log_type",
+      "label": "日志类型",
+      "description": "代表事件的日志类型。",
+      "column_name": "log_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950311,
+      "entity": "denoise_result",
+      "name": "event_id",
+      "label": "厂商事件ID",
+      "description": "代表事件的厂商事件编号。",
+      "column_name": "event_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "match"
+      ]
+    },
+    {
+      "id": 950312,
+      "entity": "denoise_result",
+      "name": "rule_id",
+      "label": "检测规则ID",
+      "description": "代表事件的检测规则编号。",
+      "column_name": "rule_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950313,
+      "entity": "denoise_result",
+      "name": "rule_name",
+      "label": "检测规则名称",
+      "description": "代表事件的检测规则名称。",
+      "column_name": "rule_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "match"
+      ]
+    },
+    {
+      "id": 950314,
+      "entity": "denoise_result",
+      "name": "category",
+      "label": "事件分类",
+      "description": "代表事件的分类。",
+      "column_name": "category",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950315,
+      "entity": "denoise_result",
+      "name": "severity",
+      "label": "严重度",
+      "description": "簇内最高严重度。",
+      "column_name": "severity",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950316,
+      "entity": "denoise_result",
+      "name": "attack_stage",
+      "label": "攻击阶段",
+      "description": "簇内评分采用的最高攻击阶段。",
+      "column_name": "attack_stage",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950317,
+      "entity": "denoise_result",
+      "name": "src_ip",
+      "label": "源IP",
+      "description": "代表事件的源 IP。",
+      "column_name": "src_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950318,
+      "entity": "denoise_result",
+      "name": "dst_ip",
+      "label": "目的IP",
+      "description": "代表事件的目的 IP。",
+      "column_name": "dst_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950319,
+      "entity": "denoise_result",
+      "name": "user_name",
+      "label": "用户",
+      "description": "代表事件的用户。",
+      "column_name": "user_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ]
+    },
+    {
+      "id": 950320,
+      "entity": "denoise_result",
+      "name": "host_name",
+      "label": "主机名",
+      "description": "代表事件的主机名。",
+      "column_name": "host_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ]
+    },
+    {
+      "id": 950321,
+      "entity": "denoise_result",
+      "name": "asset_id",
+      "label": "资产ID",
+      "description": "代表事件的资产标识。",
+      "column_name": "asset_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "copyable": true
+    },
+    {
+      "id": 950322,
+      "entity": "denoise_result",
+      "name": "asset_criticality",
+      "label": "资产重要性",
+      "description": "簇内最高资产重要性。",
+      "column_name": "asset_criticality",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ]
+    },
+    {
+      "id": 950323,
+      "entity": "denoise_result",
+      "name": "message",
+      "label": "结果摘要",
+      "description": "代表事件的消息摘要。",
+      "column_name": "message",
+      "column_type": "String",
+      "operators": [
+        "match"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950324,
+      "entity": "denoise_result",
+      "name": "first_event_time",
+      "label": "首事件时间",
+      "description": "簇内最早事件时间，入库按 Asia/Shanghai 存储，API 返回 UTC。",
+      "column_name": "first_event_time",
+      "column_type": "DateTime64(3, 'Asia/Shanghai')",
+      "display_type": "date",
+      "operators": [
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "required": true,
+      "display_selected": true
+    },
+    {
+      "id": 950325,
+      "entity": "denoise_result",
+      "name": "last_event_time",
+      "label": "末事件时间",
+      "description": "簇内最新事件时间，入库按 Asia/Shanghai 存储；默认倒序排序字段。",
+      "column_name": "last_event_time",
+      "column_type": "DateTime64(3, 'Asia/Shanghai')",
+      "display_type": "date",
+      "operators": [
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "required": true,
+      "display_selected": true
+    },
+    {
+      "id": 950326,
+      "entity": "denoise_result",
+      "name": "member_count",
+      "label": "成员数",
+      "description": "簇内精确事件总数，不受 1000 个成员 ID 保存上限影响。",
+      "column_name": "member_count",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950327,
+      "entity": "denoise_result",
+      "name": "risk_score",
+      "label": "风险分",
+      "description": "六维 100 分总分，优先级完全由评分阈值决定。",
+      "column_name": "risk_score",
+      "column_type": "Int32",
+      "operators": [
+        "equal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": true
+    },
+    {
+      "id": 950328,
+      "entity": "denoise_result",
+      "name": "priority",
+      "label": "优先级",
+      "description": "P0 ≥85，P1 70–84，P2 50–69，P3 <50。",
+      "column_name": "priority",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "must_candidate": true,
+      "mapping": {
+        "P0": "P0",
+        "P1": "P1",
+        "P2": "P2",
+        "P3": "P3"
+      },
+      "display_selected": true
+    },
+    {
+      "id": 950329,
+      "entity": "denoise_result",
+      "name": "score_breakdown",
+      "label": "评分明细JSON",
+      "description": "严重度、置信度、资产、攻击阶段、频次、影响广度六维得分明细。",
+      "column_name": "score_breakdown",
+      "column_type": "String",
+      "operators": [
+        "match"
+      ]
+    },
+    {
+      "id": 950330,
+      "entity": "denoise_result",
+      "name": "priority_reason",
+      "label": "优先级原因",
+      "description": "阈值命中的可解释原因。",
+      "column_name": "priority_reason",
+      "column_type": "String",
+      "operators": [
+        "match",
+        "equal"
+      ]
+    },
+    {
+      "id": 950332,
+      "entity": "denoise_result",
+      "name": "late_event",
+      "label": "含迟到事件",
+      "description": "簇内至少一个成员超过迟到容差。",
+      "column_name": "late_event",
+      "column_type": "UInt8",
+      "operators": [
+        "equal"
+      ]
+    },
+    {
+      "id": 950333,
+      "entity": "denoise_result",
+      "name": "detail_json",
+      "label": "聚合明细JSON",
+      "description": "成员 ID 上限样本、资产/用户/IP 去重样本与精确计数。",
+      "column_name": "detail_json",
+      "column_type": "String",
+      "operators": [
+        "match"
+      ]
+    },
+    {
+      "id": 950334,
+      "entity": "denoise_result",
+      "name": "created_at",
+      "label": "创建时间",
+      "description": "结果首次生成时间，入库按 Asia/Shanghai 存储，API 返回 UTC。",
+      "column_name": "created_at",
+      "column_type": "DateTime64(3, 'Asia/Shanghai')",
+      "display_type": "date",
+      "operators": [
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ]
+    },
+    {
+      "id": 950335,
+      "entity": "denoise_result",
+      "name": "updated_at",
+      "label": "更新时间",
+      "description": "结果最近重算时间，入库按 Asia/Shanghai 存储；也是结果表 180 天 TTL 字段。",
+      "column_name": "updated_at",
+      "column_type": "DateTime64(3, 'Asia/Shanghai')",
+      "display_type": "date",
+      "operators": [
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "required": true,
+      "display_selected": true
+    }
+  ]
+}

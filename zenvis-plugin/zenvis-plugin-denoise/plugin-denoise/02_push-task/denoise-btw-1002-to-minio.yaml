@@ -1,0 +1,198 @@
+---
+sources:
+  denoise_attachment_1002:
+    type: "exec"
+    mode: "streaming"
+    streaming:
+      respawn_on_exit: true
+    command:
+      - "bash"
+      - "-c"
+      - |
+        set -uo pipefail
+
+        process_once() {
+          BASE="${DENOISE_ATTACHMENT_DIR_1002:-/data/jmr/1002}"
+          DATA_TYPE="1002"
+          ENDPOINT="${MINIO_ENDPOINT:-http://minio-service:9000}"
+          BUCKET="${DENOISE_ATTACHMENT_BUCKET:-denoise-attachments}"
+          KEY_PREFIX="${DENOISE_ATTACHMENT_KEY_PREFIX:-denoise}"
+          ACCESS_KEY="${MINIO_ROOT_USER:-minioadmin}"
+          SECRET_KEY="${MINIO_ROOT_PASSWORD:-}"
+          REGION="${AWS_REGION:-us-east-1}"
+
+          # 确保桶存在（不存在则自动创建，幂等）
+          ensure_bucket() {
+            local bucket_url="$$ENDPOINT/$$BUCKET"
+            local code
+            code="$$(curl --request HEAD \
+              --aws-sigv4 "aws:amz:$$REGION:s3" \
+              --user "$$ACCESS_KEY:$$SECRET_KEY" \
+              --silent --output /dev/null \
+              --write-out "%{http_code}" \
+              --connect-timeout 5 \
+              "$$bucket_url" 2>/dev/null || echo "000")"
+            if [ "$$code" = "200" ]; then
+              return 0
+            elif [ "$$code" = "404" ]; then
+              local create_code
+              create_code="$$(curl --request PUT \
+                --aws-sigv4 "aws:amz:$$REGION:s3" \
+                --user "$$ACCESS_KEY:$$SECRET_KEY" \
+                --header "Content-Length: 0" \
+                --header "x-amz-content-sha256: UNSIGNED-PAYLOAD" \
+                --silent --output /dev/null \
+                --write-out "%{http_code}" \
+                --connect-timeout 5 \
+                "$$bucket_url" 2>/dev/null || echo "000")"
+              if [ "$$create_code" = "200" ] || [ "$$create_code" = "409" ]; then
+                return 0
+              else
+                return 1
+              fi
+            else
+              return 1
+            fi
+          }
+          if ! ensure_bucket; then
+            echo "{\"status\":\"error\",\"data_type\":\"$$DATA_TYPE\",\"error\":\"bucket check/create failed\"}"
+            return 1
+          fi
+
+          # 找最老的未处理 tar.gz 文件
+          FILE="$$(find "$$BASE" -type f -name "*.tar.gz" ! -path "*/.uploaded/*" -printf "%T@ %p\\n" 2>/dev/null | sort -n | head -1 | cut -d" " -f2- || true)"
+          if [ -z "$${FILE:-}" ]; then
+            echo "{\"status\":\"noop\",\"data_type\":\"$$DATA_TYPE\",\"reason\":\"no file found\"}"
+            return 0
+          fi
+
+          # 稳定性检测：比对大小和 mtime，5 秒后不变才认为传输完成
+          is_stable() {
+            local f="$$1"
+            [ -f "$$f" ] || return 1
+            local size1 mtime1 size2 mtime2
+            size1="$$(stat -c %s "$$f" 2>/dev/null || echo 0)"
+            mtime1="$$(stat -c %Y "$$f" 2>/dev/null || echo 0)"
+            sleep 5
+            [ -f "$$f" ] || return 1
+            size2="$$(stat -c %s "$$f" 2>/dev/null || echo 0)"
+            mtime2="$$(stat -c %Y "$$f" 2>/dev/null || echo 0)"
+            [ "$$size1" = "$$size2" ] && [ "$$mtime1" = "$$mtime2" ]
+          }
+          if ! is_stable "$$FILE"; then
+            echo "{\"status\":\"noop\",\"data_type\":\"$$DATA_TYPE\",\"file\":\"$$FILE\",\"reason\":\"not stable\"}"
+            return 0
+          fi
+
+          # 从路径提取元数据：/data/jmr/1002/日期/文件名.tar.gz
+          DIRNAME="$$(dirname "$$FILE")"
+          REPORT_DATE="$$(basename "$$DIRNAME")"
+          FILENAME="$$(basename "$$FILE")"
+
+          # 从压缩包中提取第一个文件名，作为上传后的文件名
+          FIRST_ENTRY="$$(tar -tzf "$$FILE" 2>/dev/null | grep -v '/$$' | head -1)"
+          if [ -z "$${FIRST_ENTRY:-}" ]; then
+            echo "{\"status\":\"error\",\"file\":\"$$FILE\",\"data_type\":\"$$DATA_TYPE\",\"error\":\"cannot get first filename from tar\"}"
+            return 1
+          fi
+          UPLOAD_FILENAME="$$(echo "$$FIRST_ENTRY" | xargs basename).tar.gz"
+
+          # 构造 S3 对象键（不含 REPORT_DATE 目录，用压缩包内第一个文件名重命名）
+          KEY="$$KEY_PREFIX/$$DATA_TYPE/$$UPLOAD_FILENAME"
+          UPLOAD_URL="$$ENDPOINT/$$BUCKET/$$KEY"
+
+          # 上传文件（带重试，直接上传原 tar.gz 不解压）
+          HTTP_CODE=""
+          for attempt in 1 2 3; do
+            HTTP_CODE="$$(curl --request PUT \
+              --aws-sigv4 "aws:amz:$$REGION:s3" \
+              --user "$$ACCESS_KEY:$$SECRET_KEY" \
+              --header "Content-Type: application/gzip" \
+              --header "x-amz-content-sha256: UNSIGNED-PAYLOAD" \
+              --data-binary "@$$FILE" \
+              --silent --output /dev/null \
+              --write-out "%{http_code}" \
+              --connect-timeout 10 \
+              --max-time 300 \
+              --retry 2 \
+              "$$UPLOAD_URL" || echo "000")"
+            [ "$$HTTP_CODE" = "200" ] && break
+            sleep "$$attempt"
+          done
+
+          if [ "$$HTTP_CODE" = "200" ]; then
+            # 上传成功，移动文件
+            mkdir -p "$$DIRNAME/.uploaded"
+            mv "$$FILE" "$$DIRNAME/.uploaded/"
+            echo "{\"status\":\"ok\",\"file\":\"$$FILE\",\"key\":\"$$KEY\",\"size\":$$(stat -c %s "$$DIRNAME/.uploaded/$$FILENAME"),\"data_type\":\"$$DATA_TYPE\",\"report_date\":\"$$REPORT_DATE\",\"upload_filename\":\"$$UPLOAD_FILENAME\"}"
+          else
+            echo "{\"status\":\"error\",\"file\":\"$$FILE\",\"key\":\"$$KEY\",\"http_code\":\"$$HTTP_CODE\",\"data_type\":\"$$DATA_TYPE\",\"report_date\":\"$$REPORT_DATE\",\"upload_filename\":\"$$UPLOAD_FILENAME\"}"
+            return 1
+          fi
+        }
+
+        while true; do
+          process_once
+          sleep 10
+        done
+    include_stderr: false
+    framing:
+      method: "newline_delimited"
+    decoding:
+      codec: "json"
+    maximum_buffer_size_bytes: 65536
+
+transforms:
+  archive_log:
+    type: "remap"
+    inputs: ["denoise_attachment_1002"]
+    source: |
+      del(.pid)
+      del(.command)
+      del(.source_type)
+      del(.stream)
+      del(.host)
+      del(.timestamp)
+
+sinks:
+  log_console:
+    type: "console"
+    inputs: ["archive_log"]
+    encoding:
+      codec: "json"
+    target: "stdout"
+
+tests:
+  - name: 归档日志仅保留上传结果
+    inputs:
+      - insert_at: archive_log
+        type: log
+        log_fields:
+          status: ok
+          data_type: "1002"
+          key: "denoise/1002/sample.tar.gz"
+          file: "/data/jmr/1002/2026-11-28/1002_sample.tar.gz"
+          report_date: "2026-11-28"
+          upload_filename: "sample.tar.gz"
+          pid: 123
+          command: ["bash", "-c"]
+          source_type: exec
+          stream: stdout
+          host: vectum
+          timestamp: "2026-11-28T10:00:00Z"
+    outputs:
+      - extract_from: archive_log
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.status, "ok")
+              assert_eq!(.data_type, "1002")
+              assert_eq!(.key, "denoise/1002/sample.tar.gz")
+              assert_eq!(.upload_filename, "sample.tar.gz")
+              assert_eq!(exists(.pid), false)
+              assert_eq!(exists(.command), false)
+              assert_eq!(exists(.source_type), false)
+              assert_eq!(exists(.stream), false)
+              assert_eq!(exists(.host), false)
+              assert_eq!(exists(.timestamp), false)
+              true

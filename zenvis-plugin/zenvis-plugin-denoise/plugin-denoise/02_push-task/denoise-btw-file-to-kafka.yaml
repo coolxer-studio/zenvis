@@ -1,0 +1,78 @@
+---
+# BTW 0001–0004 日志文件转发 Kafka：每个 file source 按行读取原始日志，
+# 不解析、不增删字段，直接写入独立的 denoise-btw-raw-<类型> Topic。
+sources:
+  file_0001:
+    type: "file"
+    include:
+      - "/data/jmr/0001/**/*.csv"
+      - "/data/jmr/0001/**/*.txt"
+    read_from: "beginning"
+    fingerprint:
+      strategy: "device_and_inode"
+  file_0002:
+    type: "file"
+    include:
+      - "/data/jmr/0002/**/*.csv"
+      - "/data/jmr/0002/**/*.txt"
+    read_from: "beginning"
+    fingerprint:
+      strategy: "device_and_inode"
+  file_0003:
+    type: "file"
+    include:
+      - "/data/jmr/0003/**/*.csv"
+      - "/data/jmr/0003/**/*.txt"
+    read_from: "beginning"
+    fingerprint:
+      strategy: "device_and_inode"
+  file_0004:
+    type: "file"
+    include:
+      - "/data/jmr/0004/**/*.csv"
+      - "/data/jmr/0004/**/*.txt"
+    read_from: "beginning"
+    fingerprint:
+      strategy: "device_and_inode"
+
+sinks:
+  kafka_0001:
+    type: "kafka"
+    inputs: ["file_0001"]
+    bootstrap_servers: "${KAFKA_BOOTSTRAP_SERVERS:-kafka-service:9092}"
+    topic: "${DENOISE_BTW_RAW_TOPIC_0001:-denoise-btw-raw-0001}"
+    compression: "none"
+    encoding:
+      codec: "raw_message"
+    acknowledgements:
+      enabled: true
+  kafka_0002:
+    type: "kafka"
+    inputs: ["file_0002"]
+    bootstrap_servers: "${KAFKA_BOOTSTRAP_SERVERS:-kafka-service:9092}"
+    topic: "${DENOISE_BTW_RAW_TOPIC_0002:-denoise-btw-raw-0002}"
+    compression: "none"
+    encoding:
+      codec: "raw_message"
+    acknowledgements:
+      enabled: true
+  kafka_0003:
+    type: "kafka"
+    inputs: ["file_0003"]
+    bootstrap_servers: "${KAFKA_BOOTSTRAP_SERVERS:-kafka-service:9092}"
+    topic: "${DENOISE_BTW_RAW_TOPIC_0003:-denoise-btw-raw-0003}"
+    compression: "none"
+    encoding:
+      codec: "raw_message"
+    acknowledgements:
+      enabled: true
+  kafka_0004:
+    type: "kafka"
+    inputs: ["file_0004"]
+    bootstrap_servers: "${KAFKA_BOOTSTRAP_SERVERS:-kafka-service:9092}"
+    topic: "${DENOISE_BTW_RAW_TOPIC_0004:-denoise-btw-raw-0004}"
+    compression: "none"
+    encoding:
+      codec: "raw_message"
+    acknowledgements:
+      enabled: true

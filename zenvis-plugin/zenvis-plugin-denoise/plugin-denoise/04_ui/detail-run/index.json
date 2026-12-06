@@ -1,0 +1,147 @@
+{
+  "type": "page",
+  "title": "降噪任务详情",
+  "subTitle": "任务时点、数据范围、扫描与降噪统计",
+  "toolbar": [
+    {
+      "type": "button",
+      "label": "返回降噪任务",
+      "icon": "fa-solid fa-arrow-left",
+      "actionType": "url",
+      "url": "/#/service/low-code-app/com.coolxer.plugin.denoise.app?page=%2Fruns",
+      "blank": true
+    },
+    {
+      "type": "button",
+      "label": "关闭",
+      "actionType": "custom",
+      "onEvent": {
+        "click": {
+          "actions": [
+            {"actionType": "custom", "script": "window.close();"}
+          ]
+        }
+      }
+    }
+  ],
+  "body": [
+    {
+      "type": "alert",
+      "level": "warning",
+      "showIcon": true,
+      "visibleOn": "${!run_id}",
+      "body": "详情链接缺少 run_id，无法查询当前运行记录。"
+    },
+    {
+      "type": "service",
+      "name": "denoise-run-detail",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/runs/${run_id}",
+        "sendOn": "${!!run_id}",
+        "adaptor": "var d=payload&&payload.data?payload.data:{};return {status:0,msg:'',data:{run:d}};"
+      },
+      "messages": {
+        "fetchFailed": "运行记录不存在或已超过 180 天保留期"
+      },
+      "body": [
+        {
+          "type": "alert",
+          "level": "info",
+          "showIcon": true,
+          "visibleOn": "${!!run_id && (!run || !run.error_message)}",
+          "body": "定时任务按计划时点计算数据范围，手动任务按用户选择的历史范围执行；两者都只处理 range_from 至 range_to（左闭右开）内的事件，运行统计在任务结束后写入。"
+        },
+        {
+          "type": "alert",
+          "level": "danger",
+          "showIcon": true,
+          "visibleOn": "${!!run && !!run.error_message}",
+          "body": "运行失败原因：${run.error_message}"
+        },
+        {
+          "type": "panel",
+          "title": "运行概览",
+          "body": [
+            {
+              "type": "property",
+              "column": 3,
+              "items": [
+                {"label": "运行ID", "content": "${run.run_id || '-'}", "copyable": true},
+                {"label": "触发方式", "content": "${run.mode === 'AUTO' ? '定时' : (run.mode === 'MANUAL' ? '手动' : (run.mode || '-'))}"},
+                {"label": "状态", "content": "${run.status || '-'}"},
+                {"label": "操作人", "content": "${run.operator || '-'}"},
+                {"label": "开始时间", "content": {"type": "datetime", "value": "${run.started_at}", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai"}},
+                {"label": "结束时间", "content": {"type": "datetime", "value": "${run.finished_at}", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai"}},
+                {"label": "持续时长（秒）", "content": "${run.duration_seconds === null || run.duration_seconds === undefined ? '-' : run.duration_seconds}"},
+                {"label": "计划时点", "content": {"type": "datetime", "value": "${run.scheduled_for}", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai"}},
+                {"label": "创建时间", "content": {"type": "datetime", "value": "${run.created_at}", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai"}}
+              ]
+            }
+          ]
+        },
+        {
+          "type": "panel",
+          "title": "数据范围",
+          "body": [
+            {
+              "type": "property",
+              "column": 2,
+              "items": [
+                {"label": "开始时间（含）", "content": {"type": "datetime", "value": "${run.range_from}", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai"}},
+                {"label": "结束时间（不含）", "content": {"type": "datetime", "value": "${run.range_to}", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai"}}
+              ]
+            }
+          ]
+        },
+        {
+          "type": "panel",
+          "title": "处理统计",
+          "body": [
+            {
+              "type": "property",
+              "column": 3,
+              "items": [
+                {"label": "扫描事件", "content": "${run.scanned_events || 0}"},
+                {"label": "抑制事件", "content": "${run.suppressed_events || 0}"},
+                {"label": "保留事件", "content": "${run.kept_events || 0}"},
+                {"label": "合并簇", "content": "${run.merged_clusters || 0}"},
+                {"label": "合并成员", "content": "${run.merged_events || 0}"}
+              ]
+            }
+          ]
+        },
+        {
+          "type": "panel",
+          "title": "关联查询入口",
+          "body": [
+            {
+              "type": "button",
+              "label": "原始事件",
+              "icon": "fa-solid fa-database",
+              "actionType": "url",
+              "url": "/#/service/low-code-app/com.coolxer.plugin.denoise.app?page=%2Fevents",
+              "blank": true
+            },
+            {
+              "type": "button",
+              "label": "静态白名单",
+              "icon": "fa-solid fa-filter-circle-xmark",
+              "actionType": "url",
+              "url": "/#/service/low-code-app/com.coolxer.plugin.denoise.app?page=%2Fstatic-rules",
+              "blank": true
+            },
+            {
+              "type": "button",
+              "label": "降噪结果",
+              "icon": "fa-solid fa-layer-group",
+              "actionType": "url",
+              "url": "/#/service/low-code-app/com.coolxer.plugin.denoise.app?page=%2Fresults",
+              "blank": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

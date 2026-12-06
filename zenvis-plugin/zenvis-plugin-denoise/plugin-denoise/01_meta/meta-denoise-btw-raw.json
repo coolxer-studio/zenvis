@@ -1,0 +1,5213 @@
+{
+  "entity": [
+    {
+      "id": 9504,
+      "name": "denoise_btw_0001_controlled_event",
+      "label": "BTW 木马和僵尸网络受控事件",
+      "description": "由 denoise 插件独立入库的 BTW 数据类型 0001：木马和僵尸网络受控事件。字段定义沿用《僵木蠕数据定义》v3.0，不参与 denoise 降噪分析。",
+      "table_name": "denoise_btw_0001_controlled_event",
+      "data_source": "clickhouse",
+      "sort_column": "found_time",
+      "auto_create": {
+        "engine": "MergeTree()",
+        "order_by": [
+          "event_id",
+          "found_time"
+        ],
+        "partition_by": "toYYYYMM(zenvis_insert_time)"
+      }
+    },
+    {
+      "id": 9505,
+      "name": "denoise_btw_0002_security_threat_event",
+      "label": "BTW 网络安全威胁事件",
+      "description": "由 denoise 插件独立入库的 BTW 数据类型 0002：网络安全威胁事件。字段定义沿用《僵木蠕数据定义》v3.0，不参与 denoise 降噪分析。",
+      "table_name": "denoise_btw_0002_security_threat_event",
+      "data_source": "clickhouse",
+      "sort_column": "found_time",
+      "auto_create": {
+        "engine": "MergeTree()",
+        "order_by": [
+          "event_id",
+          "found_time"
+        ],
+        "partition_by": "toYYYYMM(zenvis_insert_time)"
+      }
+    },
+    {
+      "id": 9506,
+      "name": "denoise_btw_0003_propagation_event",
+      "label": "BTW 木马和僵尸网络传播事件",
+      "description": "由 denoise 插件独立入库的 BTW 数据类型 0003：木马和僵尸网络传播事件。字段定义沿用《僵木蠕数据定义》v3.0，不参与 denoise 降噪分析。",
+      "table_name": "denoise_btw_0003_propagation_event",
+      "data_source": "clickhouse",
+      "sort_column": "found_time",
+      "auto_create": {
+        "engine": "MergeTree()",
+        "order_by": [
+          "event_id",
+          "found_time"
+        ],
+        "partition_by": "toYYYYMM(zenvis_insert_time)"
+      }
+    },
+    {
+      "id": 9507,
+      "name": "denoise_btw_0004_topic_event",
+      "label": "BTW 专题任务事件",
+      "description": "由 denoise 插件独立入库的 BTW 数据类型 0004：专题任务事件。字段定义沿用《僵木蠕数据定义》v3.0，不参与 denoise 降噪分析。",
+      "table_name": "denoise_btw_0004_topic_event",
+      "data_source": "clickhouse",
+      "sort_column": "event_time",
+      "auto_create": {
+        "engine": "MergeTree()",
+        "order_by": [
+          "event_id",
+          "event_time"
+        ],
+        "partition_by": "toYYYYMM(zenvis_insert_time)"
+      }
+    }
+  ],
+  "attribute": [
+    {
+      "id": 950401,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "version",
+      "label": "版本号",
+      "description": "协议版本格式：主版本号.副版本号，本规范主版本号为3，副版本号为0，即3.0",
+      "column_name": "version",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950402,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "event_id",
+      "label": "事件唯一编号",
+      "description": "区别每条上报日志的唯一标识，以上报系统编号（1--移动恶意程序、2--僵木蠕、3--态势感知、4--物联网、5--IDC）+事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南》附录）+生成时间（YYYYMMDDHHMMSSmmm）+三位序列号（001~999）",
+      "column_name": "event_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail?entity=denoise_btw_0001_controlled_event&record_id={zenvis_id}"
+    },
+    {
+      "id": 950403,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "rule_id",
+      "label": "规则 ID",
+      "description": "事件触发规则的唯一编号，确保每个规则有独立标识，避免重复，规则编号要求可追溯。；规则编号说明：6位厂商代码+三级事件分类编号+20位企业自定义规则编号",
+      "column_name": "rule_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950404,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "device_id",
+      "label": "采集设备编号",
+      "description": "监测设备编号信息",
+      "column_name": "device_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950405,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "device_vendor",
+      "label": "采集设备供应商",
+      "description": "监测设备厂商名称，（见《基础电信企业网络安全系列平台通用数据代码表》附录）厂商名称代码表",
+      "column_name": "device_vendor",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950406,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "device_type",
+      "label": "采集设备型号",
+      "description": "监测设备型号",
+      "column_name": "device_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950407,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "device_version",
+      "label": "采集设备软件版本信息",
+      "description": "监测设备软件版本号",
+      "column_name": "device_version",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950408,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "info_category",
+      "label": "信息类别",
+      "description": "01-恶意网络资源；02-恶意程序；03-安全隐患；04-安全事件；05-定制恶意规则；09-其他；该数据的信息类别必填：02或04",
+      "column_name": "info_category",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950409,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "event_type",
+      "label": "事件分类",
+      "description": "事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南》附录）",
+      "column_name": "event_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950410,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "involved_area",
+      "label": "事件涉及领域",
+      "description": "枚举范围见《基础电信企业网络安全系列平台通用数据代码表》所属领域类型枚举表，涉及多个用“,”分隔",
+      "column_name": "involved_area",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950411,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "found_time",
+      "label": "发现时间",
+      "description": "监测到主机受控的时间，YYYY-MM-DD hh:mm:ss（英文半角格式）",
+      "column_name": "found_time",
+      "column_type": "DateTime",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "search_type": "datetime",
+      "retrieval_type": "date"
+    },
+    {
+      "id": 950412,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "disposition_result",
+      "label": "处置结果",
+      "description": "“0”表示未处置，“1”表示已处置",
+      "column_name": "disposition_result",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950413,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "disposition_measure",
+      "label": "处置措施",
+      "description": "如已处置，填写处置方式，例如：受控主机已断网；如未处置，处置结果为“无”",
+      "column_name": "disposition_measure",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950414,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "organization_name",
+      "label": "受影响单位名称",
+      "description": "受控端所属单位名称",
+      "column_name": "organization_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950415,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "event_direction",
+      "label": "威胁方向",
+      "description": "攻击方向：；1- 源IP为攻击端/主控端/传播端；2- 目的IP为攻击端/主控端/传播端；3- 无威胁方向",
+      "column_name": "event_direction",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950416,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "src_ip_type",
+      "label": "源 IP类型",
+      "description": "IPV4 用“0”表示，IPV6 用“1”表示",
+      "column_name": "src_ip_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950417,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "dst_ip_type",
+      "label": "目的 IP类型",
+      "description": "IPV4 用“0”表示，IPV6 用“1”表示",
+      "column_name": "dst_ip_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950418,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "src_ip",
+      "label": "源 ip地址",
+      "description": "源 IP 地址，IPV4 地址用“点分十进制”表示，IPV6 地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，并采用大写英文字母",
+      "column_name": "src_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.ip-statistics?ip={src_ip}"
+    },
+    {
+      "id": 950419,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "src_port",
+      "label": "源端口",
+      "description": "源端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。",
+      "column_name": "src_port",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950420,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "dst_ip",
+      "label": "目的 IP地址",
+      "description": "目标 IP 地址，IPV4 地址用“点分十进制”表示，IPV6 地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，并采用大写英文字母",
+      "column_name": "dst_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.ip-statistics?ip={dst_ip}"
+    },
+    {
+      "id": 950421,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "dst_port",
+      "label": "目的端口",
+      "description": "目标端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。",
+      "column_name": "dst_port",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950422,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "src_ip_province",
+      "label": "源 IP所属地区",
+      "description": "源 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台通用数据代码表》中国省市代码表",
+      "column_name": "src_ip_province",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950423,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "dst_ip_province",
+      "label": "目的 IP所属地区",
+      "description": "目的 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台接口规范通用数据代码表》中国省市代码表",
+      "column_name": "dst_ip_province",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950424,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "m_id",
+      "label": "客户端主机的ID",
+      "description": "客户端主机的 ID，如果涉及多个 ID，用“,” 分隔。ID 需与受攻击端信息一一对应",
+      "column_name": "m_id",
+      "column_type": "Array(String)",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "retrieval_type": "array",
+      "copyable": true
+    },
+    {
+      "id": 950425,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "affect_domain",
+      "label": "受影响域名",
+      "description": "受影响域名",
+      "column_name": "affect_domain",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950426,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "solution",
+      "label": "解决方案",
+      "description": "填写可解决该类安全事件的方案，例如：使用杀毒软件对受控主机进行查杀",
+      "column_name": "solution",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950427,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "protocol_type",
+      "label": "传输层协议类型",
+      "description": "1-TCP；2-UDP；3-其他",
+      "column_name": "protocol_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950428,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "application_protocol",
+      "label": "应用层协议类型",
+      "description": "应用层协议类型，见《基础电信企业网络安全系列平台接口规范通用数据代码表》应用层协议类型代码表",
+      "column_name": "application_protocol",
+      "column_type": "UInt16",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950429,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "remarks",
+      "label": "备注",
+      "description": "受控事件描述，包括但不限于：恶意软件类型，恶意软件名，恶意样本文件名称，恶意程序样本，恶意样本MD5，恶意样本SHA1，恶意样本数量，邮件发件人地址，邮件收件人地址，文件大小，文件下载的 URL 等",
+      "column_name": "remarks",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950430,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "payload",
+      "label": "载荷片段",
+      "description": "payload部分需要记录每个命中威胁特征部分的请求报文和响应报文，如果特征命中响应报文，则不需要上报请求报文；原始串长度不超过4554字节，每个报文采用base64编码，多个报文以英文逗号进行分割，多段报文base64后长度超出6092，丢弃最后一段报文；基于统计类规则的安全事件需记录一次攻击的内容；针对多威胁特征跨包检测规则，需要记录命中全部威胁特征时的报文，如果有响应报文需上报对应的响应报文；载荷内容为空的统一填写base64编码的内层IP头信息(ipHdr)。",
+      "column_name": "payload",
+      "column_type": "Array(String)",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "retrieval_type": "array"
+    },
+    {
+      "id": 950431,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "severity",
+      "label": "危害等级",
+      "description": "1：高危，2：中危，3：低危",
+      "column_name": "severity",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950432,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "kill_chain",
+      "label": "攻击阶段",
+      "description": "杀伤链阶段:0-侦察跟踪；1-武器构建；2-载荷投递；3-漏洞利用；4-安装植入；5-命令与控制；6-目标达成；7-其他",
+      "column_name": "kill_chain",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950433,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "industry",
+      "label": "行业分类（大类）",
+      "description": "枚举范围见《基础电信企业网络安全系列平台通用数据代码表》行业分类枚举表",
+      "column_name": "industry",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950434,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "sub_industry",
+      "label": "行业分类（小类）",
+      "description": "枚举范围见《基础电信企业网络安全系列平台通用数据代码表》行业分类枚举表",
+      "column_name": "sub_industry",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950435,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "reliability",
+      "label": "可信度",
+      "description": "3：高可信；2：中可信；1：低可信",
+      "column_name": "reliability",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950436,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "description",
+      "label": "事件详细描述",
+      "description": "如：感染僵尸网络家族 Mirai",
+      "column_name": "description",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false
+    },
+    {
+      "id": 950437,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "organization_type",
+      "label": "受影响企业性质",
+      "description": "企业类型，如：国有企业，参考《基础电信企业网络安全系列平台接口规范通用数据代码表》企业性质对照表",
+      "column_name": "organization_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950438,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "comcode",
+      "label": "运营商编码",
+      "description": "运营商编码，见《基础电信企业网络安全系列平台通用数据代码表》运营商代码表",
+      "column_name": "comcode",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950439,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "area",
+      "label": "上报省份",
+      "description": "上报省份，见《基础电信企业网络安全系列平台通用数据代码表》中国省市代码表",
+      "column_name": "area",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950440,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "url",
+      "label": "URL地址",
+      "description": "采用 base64 编码后的 URL(HTTP 协议需要留存 URL)",
+      "column_name": "url",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950441,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "malware_md5",
+      "label": "告警关联的恶意样本的MD5",
+      "description": "恶意样本的MD5，如：71eb4405ef85b284c041001bc772ee25",
+      "column_name": "malware_md5",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950442,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "malware_sha1",
+      "label": "告警关联的恶意样本SHA1",
+      "description": "恶意样本的SHA1，如：c4695850b7b4c588080045fbed69a2329a4efa5d",
+      "column_name": "malware_sha1",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950443,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "malware_sha256",
+      "label": "告警关联的恶意样本SHA256",
+      "description": "恶意样本的SHA256，如：dffd6021bb2bd5b0af676290809ec3a53191dd81c7f70a4b28688a362182986f",
+      "column_name": "malware_sha256",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950444,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "back_conn_domain",
+      "label": "恶意样本回联的域名",
+      "description": "恶意样本回联的域名信息",
+      "column_name": "back_conn_domain",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950445,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "back_conn_email",
+      "label": "恶意样本回联的邮箱",
+      "description": "恶意样本回联的邮箱信息",
+      "column_name": "back_conn_email",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950446,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "back_conn_ip",
+      "label": "恶意样本回联的IP",
+      "description": "恶意样本回联的IP地址",
+      "column_name": "back_conn_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950447,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "process_name",
+      "label": "恶意样本进程名称",
+      "description": "恶意样本运行执行的进程名称",
+      "column_name": "process_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950448,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "malware_sm3",
+      "label": "恶意样本SM3",
+      "description": "恶意样本的SM3，如：0AC0A9FEF0D212AA76A3C431F793853C89eb4405ef85b599c041001bc772ee25",
+      "column_name": "malware_sm3",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950449,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "hacker_organization",
+      "label": "黑客组织",
+      "description": "恶意样本归属的黑客组织的名称，如：匿名者",
+      "column_name": "hacker_organization",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950450,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "cert_info_version",
+      "label": "证书版本号",
+      "description": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书版本号字符串，例如1、2、3",
+      "column_name": "cert_info_version",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950451,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "cert_info_serial_number",
+      "label": "证书序列号",
+      "description": "填写证书的唯一序列号，TLS/SSL加密流量时填写X.509格式的证书信息",
+      "column_name": "cert_info_serial_number",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950452,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "cert_info_algorithm",
+      "label": "证书签名算法",
+      "description": "填写证书签名算法，TLS/SSL加密流量时填写X.509格式的证书信息",
+      "column_name": "cert_info_algorithm",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950453,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "cert_info_issuer",
+      "label": "证书签发者信息",
+      "description": "填写签发证书的实体名称，TLS/SSL加密流量时填写X.509格式的证书信息",
+      "column_name": "cert_info_issuer",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950454,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "cert_info_validity",
+      "label": "证书有效期",
+      "description": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书有效期，格式为：“证书有效期起始时间,证书有效期终止时间”。",
+      "column_name": "cert_info_validity",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950455,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "cert_info_subject",
+      "label": "证书主体信息",
+      "description": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书主体的实体名称。",
+      "column_name": "cert_info_subject",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950456,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "area_send_time",
+      "label": "企业侧上报消息时间",
+      "description": "企业侧上报消息时间，如：yyyy-MM-dd HH:mm:ss（英文半角格式）",
+      "column_name": "area_send_time",
+      "column_type": "DateTime",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "datetime",
+      "retrieval_type": "date"
+    },
+    {
+      "id": 950457,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "rule_desc_packets",
+      "label": "命中的规则包数",
+      "description": "命中的规则包数",
+      "column_name": "rule_desc_packets",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950458,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "user_agent",
+      "label": "User-Agent",
+      "description": "User-Agent",
+      "column_name": "user_agent",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950459,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "content_type",
+      "label": "Content-type",
+      "description": "Content-type",
+      "column_name": "content_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950460,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "domain",
+      "label": "域名",
+      "description": "域名",
+      "column_name": "domain",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950461,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "attack_status",
+      "label": "是否攻击成功",
+      "description": "1：攻击成功；2：攻击失败；3：攻击尝试；4：状态未知；可参考以下方式进行判定：；a.可利用Snort规则内容对事件结果状态进行判断是否失陷或是否攻击成功，根据规则对事件进行标记处理；；b.可通过攻击载荷判断攻击成功或失败；；c.可基于请求和响应信息判断攻击成功或失败，如响应码为404或400，则基本确认攻击失败，响应码（如200）可判断攻击成功；；d.部分漏洞利用事件具有特定特征，可通过分析响应特征判断攻击的成功与否。",
+      "column_name": "attack_status",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950462,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "src_ip_id",
+      "label": "源IP设备指纹",
+      "description": "源IP设备的唯一性标识",
+      "column_name": "src_ip_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950463,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "dst_ip_id",
+      "label": "目的IP设备指纹",
+      "description": "目的IP设备的唯一性标识",
+      "column_name": "dst_ip_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950464,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "acquisition_equipment_id",
+      "label": "采集设备ID",
+      "description": "采集设备ID",
+      "column_name": "acquisition_equipment_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950465,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "asset_type",
+      "label": "目标资产类型",
+      "description": "目标资产类型",
+      "column_name": "asset_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950466,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "asset_system",
+      "label": "目标资产所在系统",
+      "description": "目标资产所在系统",
+      "column_name": "asset_system",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950467,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "asset_name",
+      "label": "目标资产名称",
+      "description": "目标资产名称",
+      "column_name": "asset_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950468,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "asset_id",
+      "label": "目标资产ID",
+      "description": "目标资产ID",
+      "column_name": "asset_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950469,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "asset_owner",
+      "label": "目标资产责任人",
+      "description": "目标资产责任人",
+      "column_name": "asset_owner",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950470,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "target_equipment_type",
+      "label": "目标设备类型",
+      "description": "目标设备类型",
+      "column_name": "target_equipment_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950471,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "ul_traffic",
+      "label": "上行流量",
+      "description": "上行流量，单位：byte",
+      "column_name": "ul_traffic",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950472,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "dl_traffic",
+      "label": "下行流量",
+      "description": "下行流量，单位：byte",
+      "column_name": "dl_traffic",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950473,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "ul_packets",
+      "label": "上行包数量",
+      "description": "上行包数量，单位:个",
+      "column_name": "ul_packets",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950474,
+      "entity": "denoise_btw_0001_controlled_event",
+      "name": "dl_packets",
+      "label": "下行包数量",
+      "description": "下行包数量，单位:个",
+      "column_name": "dl_packets",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950501,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "version",
+      "label": "版本号",
+      "description": "协议版本格式：主版本号.副版本号，本规范主版本号为3，副版本号为0，即3.0本规范主版本号为3，副版本号为0，即3.0",
+      "column_name": "version",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950502,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "event_id",
+      "label": "事件唯一编号",
+      "description": "区别每条上报日志的唯一标识，以上报系统编号（1--移动恶意程序、2--僵木蠕、3--态势感知、4--物联网、5--IDC）+事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南》附录）+生成时间（YYYYMMDDHHMMSSmmm）+三位序列号（001~999）",
+      "column_name": "event_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail?entity=denoise_btw_0002_security_threat_event&record_id={zenvis_id}"
+    },
+    {
+      "id": 950503,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "rule_id",
+      "label": "规则 ID",
+      "description": "事件触发规则的唯一编号，确保每个规则有独立标识，避免重复，规则编号要求可追溯。；规则编号说明：6位厂商代码+三级事件分类编号+20位企业自定义规则编号",
+      "column_name": "rule_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950504,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "device_id",
+      "label": "采集设备编号",
+      "description": "监测设备编号信息",
+      "column_name": "device_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950505,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "device_vendor",
+      "label": "采集设备供应商",
+      "description": "监测设备厂商名称，（见《基础电信企业网络安全系列平台通用数据代码表》附录）厂商名称代码表",
+      "column_name": "device_vendor",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950506,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "device_type",
+      "label": "采集设备型号",
+      "description": "监测设备型号",
+      "column_name": "device_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950507,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "device_version",
+      "label": "采集设备软件版本信息",
+      "description": "监测设备软件版本号",
+      "column_name": "device_version",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950508,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "info_category",
+      "label": "信息类别",
+      "description": "01-恶意网络资源；02-恶意程序；03-安全隐患；04-安全事件；05-定制恶意规则；09-其他；该数据的信息类别必填：04",
+      "column_name": "info_category",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950509,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "event_type",
+      "label": "事件分类",
+      "description": "事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南2.0》附录）",
+      "column_name": "event_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950510,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "involved_area",
+      "label": "事件涉及领域",
+      "description": "枚举范围见《基础电信企业网络安全系列平台通用数据代码表》所属领域类型枚举表，涉及多个用“,”分隔",
+      "column_name": "involved_area",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950511,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "description",
+      "label": "事件描述",
+      "description": "攻击事件描述",
+      "column_name": "description",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false
+    },
+    {
+      "id": 950512,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "found_time",
+      "label": "发现时间",
+      "description": "监测到攻击的时间，YYYY-MM-DD hh:mm:ss（英文半角格式）",
+      "column_name": "found_time",
+      "column_type": "DateTime",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "search_type": "datetime",
+      "retrieval_type": "date"
+    },
+    {
+      "id": 950513,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "src_ip_type",
+      "label": "源 IP 类型",
+      "description": "IPV4 用“0”表示，IPV6 用“1”表示",
+      "column_name": "src_ip_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950514,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "dst_ip_type",
+      "label": "目的 IP 类型",
+      "description": "IPV4 用“0”表示，IPV6 用“1”表示",
+      "column_name": "dst_ip_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950515,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "src_ip",
+      "label": "源 IP",
+      "description": "IPV4 地址用“点分十进制”表示，IPV6 地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，并采用大写英文字母",
+      "column_name": "src_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.ip-statistics?ip={src_ip}"
+    },
+    {
+      "id": 950516,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "dst_ip",
+      "label": "目的 IP",
+      "description": "IPV4 地址用“点分十进制”表示，IPV6 地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，并采用大写英文字母",
+      "column_name": "dst_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.ip-statistics?ip={dst_ip}"
+    },
+    {
+      "id": 950517,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "src_port",
+      "label": "源端口",
+      "description": "源端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。",
+      "column_name": "src_port",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950518,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "dst_port",
+      "label": "目的端口",
+      "description": "目的端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。",
+      "column_name": "dst_port",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950519,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "protocol_type",
+      "label": "传输层协议类型",
+      "description": "1-TCP；2-UDP；3-其他",
+      "column_name": "protocol_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950520,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "application_protocol",
+      "label": "应用层协议类型",
+      "description": "应用层协议类型，见《基础电信企业网络安全系列平台通用数据代码表》应用层协议类型代码表",
+      "column_name": "application_protocol",
+      "column_type": "UInt16",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950521,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "src_ip_country",
+      "label": "源IP所在国家名",
+      "description": "源IP所在国家中文名，见《基础电信企业网络安全系列平台接口规范通用数据代码表》国家及地区电话代码表",
+      "column_name": "src_ip_country",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950522,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "src_ip_province",
+      "label": "源 IP 所属地区",
+      "description": "源 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台接口规范通用数据代码表》中国省市代码表",
+      "column_name": "src_ip_province",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950523,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "src_isp_name",
+      "label": "源 IP 所属运营商",
+      "description": "运营商编码，见《基础电信企业网络安全系列平台通用数据代码表》运营商代码表",
+      "column_name": "src_isp_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950524,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "dst_ip_country",
+      "label": "目的 IP 所在国家名",
+      "description": "目的 IP 所在国家中文名，见《基础电信企业网络安全系列平台接口规范通用数据代码表》国家及地区代码表",
+      "column_name": "dst_ip_country",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950525,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "dst_ip_province",
+      "label": "目的 IP 所属地区",
+      "description": "目的 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台接口规范通用数据代码表》中国省市代码表",
+      "column_name": "dst_ip_province",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950526,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "dst_isp_name",
+      "label": "目的 IP 所属运营商",
+      "description": "运营商编码，见《基础电信企业网络安全系列平台通用数据代码表》运营商代码表",
+      "column_name": "dst_isp_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950527,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "organization_name",
+      "label": "受影响单位名称",
+      "description": "被攻击对象所属单位名称",
+      "column_name": "organization_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950528,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "event_direction",
+      "label": "威胁方向",
+      "description": "攻击方向：；1- 源IP为攻击端/主控端/传播端；2- 目的IP为攻击端/主控端/传播端；3- 无威胁方向",
+      "column_name": "event_direction",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950529,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "ul_traffic",
+      "label": "上行流量",
+      "description": "上行流量，单位：byte",
+      "column_name": "ul_traffic",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950530,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "dl_traffic",
+      "label": "下行流量",
+      "description": "下行流量，单位：byte",
+      "column_name": "dl_traffic",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950531,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "ul_packets",
+      "label": "上行包数量",
+      "description": "上行包数量，单位:个",
+      "column_name": "ul_packets",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950532,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "dl_packets",
+      "label": "下行包数量",
+      "description": "下行包数量，单位:个",
+      "column_name": "dl_packets",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950533,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "payload",
+      "label": "载荷片段",
+      "description": "payload部分需要记录每个命中威胁特征部分的请求报文和响应报文，如果特征命中响应报文，则不需要上报请求报文；原始串长度不超过4554字节，每个报文采用base64编码，多个报文以英文逗号进行分割，多段报文base64后长度超出6092，丢弃最后一段报文；基于统计类规则的安全事件需记录一次攻击的内容；针对多威胁特征跨包检测规则，需要记录命中全部威胁特征时的报文，如果有响应报文需上报对应的响应报文；载荷内容为空的统一填写base64编码的内层IP头信息(ipHdr)。",
+      "column_name": "payload",
+      "column_type": "Array(String)",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "retrieval_type": "array"
+    },
+    {
+      "id": 950534,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "severity",
+      "label": "危害等级",
+      "description": "1：高危；2：中危；3：低危",
+      "column_name": "severity",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950535,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "remarks",
+      "label": "备注",
+      "description": "对于邮件类协议应包括邮件发件人地址、邮件收件人地址、数据置信度等信息",
+      "column_name": "remarks",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950536,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "kill_chain",
+      "label": "攻击阶段",
+      "description": "杀伤链阶段：0-侦察跟踪；1-武器构建；2-载荷投递；3-漏洞利用；4-安装植入；5-命令与控制；6-目标达成；7-其他",
+      "column_name": "kill_chain",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950537,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "industry",
+      "label": "行业分类（大类）",
+      "description": "枚举范围见《基础电信企业网络安全系列平台通用数据代码表》行业分类枚举表",
+      "column_name": "industry",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950538,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "sub_industry",
+      "label": "行业分类（小类）",
+      "description": "枚举范围见《基础电信企业网络安全系列平台通用数据代码表》行业分类枚举表",
+      "column_name": "sub_industry",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950539,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "reliability",
+      "label": "可信度",
+      "description": "3：高可信；2：中可信；1：低可信",
+      "column_name": "reliability",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950540,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "organization_type",
+      "label": "受影响企业性质",
+      "description": "企业类型，如：国有企业，参考《基础电信企业网络安全系列平台接口规范通用数据代码表》企业性质对照表",
+      "column_name": "organization_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950541,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "comcode",
+      "label": "运营商编码",
+      "description": "运营商编码，见《基础电信企业网络安全系列平台通用数据代码表》运营商代码表",
+      "column_name": "comcode",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950542,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "area",
+      "label": "上报省份",
+      "description": "上报省份，见《基础电信企业网络安全系列平台接口规范通用数据代码表（v2.0）》中国省市代码表",
+      "column_name": "area",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950543,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "url",
+      "label": "URL 地址",
+      "description": "采用 base64 编码后的 URL(HTTP 协议需要留存 URL)",
+      "column_name": "url",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950544,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "malware_md5",
+      "label": "告警关联的恶意样本的MD5",
+      "description": "恶意样本的MD5，如：71eb4405ef85b284c041001bc772ee25",
+      "column_name": "malware_md5",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950545,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "malware_sha1",
+      "label": "告警关联的恶意样本SHA1",
+      "description": "恶意样本的SHA1，如：c4695850b7b4c588080045fbed69a2329a4efa5d",
+      "column_name": "malware_sha1",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950546,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "malware_sha256",
+      "label": "告警关联的恶意样本SHA256",
+      "description": "恶意样本的SHA256，如：dffd6021bb2bd5b0af676290809ec3a53191dd81c7f70a4b28688a362182986f",
+      "column_name": "malware_sha256",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950547,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "attack_status",
+      "label": "威胁事件状态",
+      "description": "1：攻击成功；2：攻击失败；3：攻击尝试；4：状态未知；可参考以下方式进行判定：；a.可利用Snort规则内容对事件结果状态进行判断是否失陷或是否攻击成功，根据规则对事件进行标记处理；；b.可通过攻击载荷判断攻击成功或失败；；c.可基于请求和响应信息判断攻击成功或失败，如响应码为404或400，则基本确认攻击失败，响应码（如200）可判断攻击成功；；d.部分漏洞利用事件具有特定特征，可通过分析响应特征判断攻击的成功与否。",
+      "column_name": "attack_status",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950548,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "port_list",
+      "label": "被扫描攻击端口列表",
+      "description": "被扫描端口列表，多个端口之间用“,”隔开",
+      "column_name": "port_list",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950549,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "times_per_min",
+      "label": "扫描攻击每分钟尝试次数",
+      "description": "每分钟扫描尝试次数",
+      "column_name": "times_per_min",
+      "column_type": "UInt32",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950550,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "start_time",
+      "label": "扫描开始时间",
+      "description": "扫描开始的时间，如：YYYY-MM-DD hh:mm:ss（英文半角格式）",
+      "column_name": "start_time",
+      "column_type": "Nullable(DateTime)",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "datetime",
+      "retrieval_type": "date"
+    },
+    {
+      "id": 950551,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "event_extend_info",
+      "label": "事件扩展信息",
+      "description": "事件扩展信息，采用JSON格式，用于存放事件的特有属性，详见网络安全威胁事件扩展信息表",
+      "column_name": "event_extend_info",
+      "column_type": "json",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "retrieval_type": "json",
+      "display_type": "json"
+    },
+    {
+      "id": 950552,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "cert_info_version",
+      "label": "证书版本号",
+      "description": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书版本号字符串，例如1、2、3。",
+      "column_name": "cert_info_version",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950553,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "cert_info_serial_number",
+      "label": "证书序列号",
+      "description": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书的唯一序列号。",
+      "column_name": "cert_info_serial_number",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950554,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "cert_info_algorithm",
+      "label": "证书签名算法",
+      "description": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书签名算法。",
+      "column_name": "cert_info_algorithm",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950555,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "cert_info_issuer",
+      "label": "证书签发者信息",
+      "description": "TLS/SSL加密流量时填写X.509格式的证书信息。；签写证书的实体名称。",
+      "column_name": "cert_info_issuer",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950556,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "cert_info_validity",
+      "label": "证书有效期",
+      "description": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书有效期，格式为：“证书有效期起始时间,证书有效期终止时间”。",
+      "column_name": "cert_info_validity",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950557,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "cert_info_subject",
+      "label": "证书主体信息",
+      "description": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书主体的实体名称。",
+      "column_name": "cert_info_subject",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950558,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "end_time",
+      "label": "扫描结束时间",
+      "description": "扫描结束的时间，如：YYYY-MM-DD hh:mm:ss（英文半角格式）",
+      "column_name": "end_time",
+      "column_type": "Nullable(DateTime)",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "datetime",
+      "retrieval_type": "date"
+    },
+    {
+      "id": 950559,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "area_send_time",
+      "label": "企业侧上报消息时间",
+      "description": "企业侧上报消息时间，如：yyyy-MM-dd HH:mm:ss（英文半角格式）",
+      "column_name": "area_send_time",
+      "column_type": "DateTime",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "datetime",
+      "retrieval_type": "date"
+    },
+    {
+      "id": 950560,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "payload_length",
+      "label": "payload数据长度",
+      "description": "payload数据长度",
+      "column_name": "payload_length",
+      "column_type": "UInt32",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950561,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "user_agent",
+      "label": "User-Agent",
+      "description": "User-Agent",
+      "column_name": "user_agent",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950562,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "content_type",
+      "label": "Content-type",
+      "description": "Content-type",
+      "column_name": "content_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950563,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "device_ip",
+      "label": "采集设备IP地址",
+      "description": "采集设备IP地址",
+      "column_name": "device_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950564,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "src_info",
+      "label": "源IP主体信息",
+      "description": "源IP为IDC侧资源时必填，填写使用单位名称",
+      "column_name": "src_info",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950565,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "dst_info",
+      "label": "目的IP主体信息",
+      "description": "目的IP为IDC侧资源时必填，填写使用单位名称",
+      "column_name": "dst_info",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950566,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "domain",
+      "label": "域名",
+      "description": "域名",
+      "column_name": "domain",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950567,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "src_ip_id",
+      "label": "源IP设备指纹",
+      "description": "源IP设备的唯一性标识",
+      "column_name": "src_ip_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950568,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "dst_ip_id",
+      "label": "目的IP设备指纹",
+      "description": "目的IP设备的唯一性标识",
+      "column_name": "dst_ip_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950569,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "asset_type",
+      "label": "目标资产类型",
+      "description": "目标资产类型",
+      "column_name": "asset_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950570,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "asset_system",
+      "label": "目标资产所在系统",
+      "description": "目标资产所在系统",
+      "column_name": "asset_system",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950571,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "asset_name",
+      "label": "目标资产名称",
+      "description": "目标资产名称",
+      "column_name": "asset_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950572,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "asset_id",
+      "label": "目标资产ID",
+      "description": "目标资产ID",
+      "column_name": "asset_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950573,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "asset_owner",
+      "label": "目标资产责任人",
+      "description": "目标资产责任人",
+      "column_name": "asset_owner",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950574,
+      "entity": "denoise_btw_0002_security_threat_event",
+      "name": "target_equipment_type",
+      "label": "目标设备类型",
+      "description": "目标设备类型",
+      "column_name": "target_equipment_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950601,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "version",
+      "label": "版本号",
+      "description": "协议版本格式：主版本号副版本号，本规范主版本号为3，副版本号为0，即3.0",
+      "column_name": "version",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950602,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "event_id",
+      "label": "事件唯一编号",
+      "description": "区别每条上报日志的唯一标识，以上报系统编号（1--移动恶意程序、2--僵木蠕、3--态势感知、4--物联网、5--IDC）+事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南》附录）+生成时间（YYYYMMDDHHMMSSmmm）+三位序列号（001~999）",
+      "column_name": "event_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail?entity=denoise_btw_0003_propagation_event&record_id={zenvis_id}"
+    },
+    {
+      "id": 950603,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "rule_id",
+      "label": "规则 ID",
+      "description": "事件触发规则的唯一编号，确保每个规则有独立标识，避免重复，规则编号要求可追溯。；规则编号说明：6位厂商代码+三级事件分类编号+20位企业自定义规则编号",
+      "column_name": "rule_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950604,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "device_id",
+      "label": "采集设备编号",
+      "description": "监测设备编号信息",
+      "column_name": "device_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950605,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "device_vendor",
+      "label": "采集设备供应商",
+      "description": "监测设备厂商名称，（见《基础电信企业网络安全系列平台接口规范通用数据代码表》附录）厂商名称代码表",
+      "column_name": "device_vendor",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950606,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "device_type",
+      "label": "采集设备型号",
+      "description": "监测设备型号",
+      "column_name": "device_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950607,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "device_version",
+      "label": "采集设备软件版本信息",
+      "description": "监测设备软件版本号",
+      "column_name": "device_version",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950608,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "info_category",
+      "label": "信息类别",
+      "description": "01-恶意网络资源；02-恶意程序；03-安全隐患；04-安全事件；05-定制恶意规则；09-其他；该数据的信息类别必填：02",
+      "column_name": "info_category",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950609,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "info_type",
+      "label": "信息子类",
+      "description": "0201-计算机恶意程序；0202-移动恶意程序；0203-工控恶意程序；0204-物联网恶意程序；0299-其他",
+      "column_name": "info_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950610,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "event_type",
+      "label": "事件分类",
+      "description": "事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南》附录）",
+      "column_name": "event_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950611,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "involved_area",
+      "label": "事件涉及领域",
+      "description": "枚举范围见《基础电信企业网络安全系列平台接口规范通用数据代码表》所属领域类型枚举表，涉及多个用“,”分隔",
+      "column_name": "involved_area",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950612,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "app_type",
+      "label": "有害程序应用类型",
+      "description": "有害程序应用类型枚举，见《基础电信企业网络安全系列平台通用数据代码表》有害程序应用类型枚举表",
+      "column_name": "app_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950613,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "app_store",
+      "label": "所属应用商店",
+      "description": "有害程序所属应用商店名称",
+      "column_name": "app_store",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950614,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "developer",
+      "label": "开发者名称",
+      "description": "开发者名称",
+      "column_name": "developer",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950615,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "equipment_type",
+      "label": "影响设备类型",
+      "description": "有害程序影响的设备类型，枚举类型如《基础电信企业网络安全系列平台接口规范通用数据代码表》设备类型枚举表，涉及多个用“,”分隔设",
+      "column_name": "equipment_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950616,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "found_time",
+      "label": "发现时间",
+      "description": "发现攻击的时间，YYYY-MM-DD hh:mm:ss（英文半角格式）",
+      "column_name": "found_time",
+      "column_type": "DateTime",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "search_type": "datetime",
+      "retrieval_type": "date"
+    },
+    {
+      "id": 950617,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "virus_name",
+      "label": "有害程序名称",
+      "description": "建议采用以下病毒标识方式：受影响操作系统编码.恶意代码属性分类编码.恶意代码名称.变种名称.[扩展字段]例如：；s.remote.dumusicplay.b 可参见《基础电信企业网络安全系列平台通用数据代码表》移动互联网恶意程序命名规范",
+      "column_name": "virus_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950618,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "family_name",
+      "label": "家族名称",
+      "description": "如：RLocker，参考《基础电信企业网络安全系列平台通用数据代码表》移动互联网恶意程序命名规范",
+      "column_name": "family_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950619,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "variant",
+      "label": "变种",
+      "description": "如：a，参考《基础电信企业网络安全系列平台接口规范通用数据代码表》移动互联网恶意程序命名规范",
+      "column_name": "variant",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950620,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "malware_name",
+      "label": "恶意样本文件名称",
+      "description": "填写恶意样本文件全称，与上报的恶意样本文件名称一致",
+      "column_name": "malware_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "link_template": "/zenvis/api/v1/minio/download?objectName=denoise/1002/{malware_md5}.tar.gz&bucket=denoise-attachments"
+    },
+    {
+      "id": 950621,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "malware_sample",
+      "label": "有害程序样本",
+      "description": "是否有恶意程序的样本文件，；0-否；1-是；若“是”，则通过附件上报样本文件，详见 6.3.1.2 章节",
+      "column_name": "malware_sample",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950622,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "malware_md5",
+      "label": "恶意样本的MD5",
+      "description": "恶意样本的 MD5，如：71eb4405ef85b284c041001bc772ee25",
+      "column_name": "malware_md5",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950623,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "malware_sha1",
+      "label": "恶意样本SHA1",
+      "description": "恶意样本的 SHA1，如：c4695850b7b4c588080045fbed69a2329a4efa5d",
+      "column_name": "malware_sha1",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950624,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "malware_sha256",
+      "label": "恶意样本SHA256",
+      "description": "恶意样本的SHA256，如：dffd6021bb2bd5b0af676290809ec3a53191dd81c7f70a4b28688a362182986f",
+      "column_name": "malware_sha256",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950625,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "file_len",
+      "label": "文件传输长度",
+      "description": "有害程序大小，单位：MB",
+      "column_name": "file_len",
+      "column_type": "UInt32",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950626,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "malware_catch_time",
+      "label": "首次获取恶意样本时间",
+      "description": "YYYY-MM-DD hh:mm:ss（英文半角格式）",
+      "column_name": "malware_catch_time",
+      "column_type": "Nullable(DateTime)",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "datetime",
+      "retrieval_type": "date"
+    },
+    {
+      "id": 950627,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "virus_os",
+      "label": "操作系统",
+      "description": "枚举范围见《基础电信企业网络安全系列平台接口规范通用数据代码表》操作系统枚举表",
+      "column_name": "virus_os",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950628,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "organization_name",
+      "label": "受影响单位名称",
+      "description": "受有害程序影响的单位名称",
+      "column_name": "organization_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950629,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "event_direction",
+      "label": "威胁方向",
+      "description": "攻击方向：；1- 源IP为攻击端/主控端/传播端；2- 目的IP为攻击端/主控端/传播端；3- 无威胁方向",
+      "column_name": "event_direction",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950630,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "description",
+      "label": "恶意行为描述",
+      "description": "用于请求者描述该恶意样本的典型行为",
+      "column_name": "description",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false
+    },
+    {
+      "id": 950631,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "solution",
+      "label": "解决方案",
+      "description": "填写可解决该有害程序的方案，例如：关闭运行中的不明程序",
+      "column_name": "solution",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950632,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "malware_count",
+      "label": "恶意样本数量",
+      "description": "恶意样本数量",
+      "column_name": "malware_count",
+      "column_type": "UInt32",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950633,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "infection_app",
+      "label": "感染对象",
+      "description": "恶意程序感染应用名单，用逗号“,”分隔",
+      "column_name": "infection_app",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950634,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "local_behavior",
+      "label": "本地行为",
+      "description": "恶意程序在本地发生的恶意行为描述，如获取用户文件信息等",
+      "column_name": "local_behavior",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950635,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "network_behavior",
+      "label": "网络行为",
+      "description": "恶意程序通过网络发生的恶意行为描述，如传输用户文件信息到指定邮箱等",
+      "column_name": "network_behavior",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950636,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "src_ip_type",
+      "label": "源 IP 类型",
+      "description": "IPV4 用“0”表示，IPV6 用“1”表示",
+      "column_name": "src_ip_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950637,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "dst_ip_type",
+      "label": "目的 IP 类型",
+      "description": "IPV4 用“0”表示，IPV6 用“1”表示",
+      "column_name": "dst_ip_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950638,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "src_ip",
+      "label": "源 ip 地址",
+      "description": "源 IP 地址，IPV4 地址用“点分十进制”表示，IPV6 地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，并采用大写英文字母",
+      "column_name": "src_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.ip-statistics?ip={src_ip}"
+    },
+    {
+      "id": 950639,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "src_port",
+      "label": "源端口",
+      "description": "源端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。",
+      "column_name": "src_port",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950640,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "dst_ip",
+      "label": "目的 IP 地址",
+      "description": "目标 IP 地址，IPV4 地址用“点分十进制”表示，IPV6 地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，并采用大写英文字母",
+      "column_name": "dst_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.ip-statistics?ip={dst_ip}"
+    },
+    {
+      "id": 950641,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "dst_port",
+      "label": "目的端口",
+      "description": "目标端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。",
+      "column_name": "dst_port",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950642,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "src_ip_province",
+      "label": "源 IP 所属地区",
+      "description": "源 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台通用数据代码表》中国省市代码表",
+      "column_name": "src_ip_province",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950643,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "dst_ip_province",
+      "label": "目的 IP 所属地区",
+      "description": "目的 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台接口规范通用数据代码表（v2.0）》中国省市代码表",
+      "column_name": "dst_ip_province",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950644,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "remarks",
+      "label": "备注",
+      "description": "对于邮件类协议应包括邮件发件人地址、邮件收件人地址、数据置信度等信息",
+      "column_name": "remarks",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950645,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "comcode",
+      "label": "运营商编码",
+      "description": "运营商编码，见《基础电信企业网络安全系列平台接口规范通用数据代码表》运营商代码表",
+      "column_name": "comcode",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950646,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "area",
+      "label": "上报省份",
+      "description": "上报省份，见《基础电信企业网络安全系列平台接口规范通用数据代码表》中国省市代码表",
+      "column_name": "area",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950647,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "url",
+      "label": "URL 地址",
+      "description": "采用 base64 编码后的 URL(HTTP 协议需要留存 URL)",
+      "column_name": "url",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950648,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "protocol_type",
+      "label": "传输层协议类型",
+      "description": "1-TCP；2-UDP；3-其他",
+      "column_name": "protocol_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950649,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "application_protocol",
+      "label": "应用层协议类型",
+      "description": "应用层协议类型，见《基础电信企业网络安全系列平台通用数据代码表》应用层协议类型代码表",
+      "column_name": "application_protocol",
+      "column_type": "UInt16",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950650,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "malware_sm3",
+      "label": "恶意样本SM3",
+      "description": "恶意样本的SM3，如：0AC0A9FEF0D212AA76A3C431F793853C89eb4405ef85b599c041001bc772ee25",
+      "column_name": "malware_sm3",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950651,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "hacker_organization",
+      "label": "黑客组织",
+      "description": "恶意样本归属的黑客组织的名称，如：匿名者",
+      "column_name": "hacker_organization",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950652,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "area_send_time",
+      "label": "企业侧上报消息时间",
+      "description": "企业侧上报消息时间，如：yyyy-MM-dd HH:mm:ss（英文半角格式）",
+      "column_name": "area_send_time",
+      "column_type": "DateTime",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "datetime",
+      "retrieval_type": "date"
+    },
+    {
+      "id": 950653,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "sender",
+      "label": "发件人",
+      "description": "发件人邮箱地址，应用层协议为SMTP时必填",
+      "column_name": "sender",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950654,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "receiver",
+      "label": "收件人",
+      "description": "收件人邮箱地址，应用层协议为IMAP、POP3时必填",
+      "column_name": "receiver",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950655,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "email_subject",
+      "label": "邮件标题",
+      "description": "邮件标题，字段缺省可以为空，超过限制长度截断",
+      "column_name": "email_subject",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950656,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "email_content",
+      "label": "邮件正文",
+      "description": "邮件正文内容，采用base64编码，字段缺省可以为空，超过限制长度截断",
+      "column_name": "email_content",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950657,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "payload_length",
+      "label": "payload数据长度",
+      "description": "payload数据长度",
+      "column_name": "payload_length",
+      "column_type": "UInt32",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950658,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "rule_desc_packets",
+      "label": "命中的规则包数",
+      "description": "命中的规则包数",
+      "column_name": "rule_desc_packets",
+      "column_type": "UInt32",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950659,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "user_agent",
+      "label": "User-Agent",
+      "description": "User-Agent",
+      "column_name": "user_agent",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950660,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "content_type",
+      "label": "Content-type",
+      "description": "Content-type",
+      "column_name": "content_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950661,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "file_path",
+      "label": "有害程序文件路径",
+      "description": "有害程序文件路径",
+      "column_name": "file_path",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950662,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "device_ip",
+      "label": "采集设备IP地址",
+      "description": "采集设备IP地址",
+      "column_name": "device_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950663,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "src_info",
+      "label": "源IP主体信息",
+      "description": "源IP为IDC侧资源时必填，填写使用单位名称",
+      "column_name": "src_info",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950664,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "dst_info",
+      "label": "目的IP主体信息",
+      "description": "目的IP为IDC侧资源时必填，填写使用单位名称",
+      "column_name": "dst_info",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950665,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "domain",
+      "label": "域名",
+      "description": "域名",
+      "column_name": "domain",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950666,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "attack_status",
+      "label": "是否攻击成功判断",
+      "description": "1：攻击成功；2：攻击失败；3：攻击尝试；4：状态未知；可参考以下方式进行判定：；a.可利用Snort规则内容对事件结果状态进行判断是否失陷或是否攻击成功，根据规则对事件进行标记处理；；b.可通过攻击载荷判断攻击成功或失败；；c.可基于请求和响应信息判断攻击成功或失败，如响应码为404或400，则基本确认攻击失败，响应码（如200）可判断攻击成功；；d.部分漏洞利用事件具有特定特征，可通过分析响应特征判断攻击的成功与否。",
+      "column_name": "attack_status",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950667,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "rule_desc",
+      "label": "规则描述",
+      "description": "规则描述",
+      "column_name": "rule_desc",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950668,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "src_ip_id",
+      "label": "源IP设备指纹",
+      "description": "源IP设备的唯一性标识",
+      "column_name": "src_ip_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950669,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "dst_ip_id",
+      "label": "目的IP设备指纹",
+      "description": "目的IP设备的唯一性标识",
+      "column_name": "dst_ip_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950670,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "asset_type",
+      "label": "目标资产类型",
+      "description": "目标资产类型",
+      "column_name": "asset_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950671,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "asset_system",
+      "label": "目标资产所在系统",
+      "description": "目标资产所在系统",
+      "column_name": "asset_system",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950672,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "asset_name",
+      "label": "目标资产名称",
+      "description": "目标资产名称",
+      "column_name": "asset_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950673,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "asset_id",
+      "label": "目标资产ID",
+      "description": "目标资产ID",
+      "column_name": "asset_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950674,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "asset_owner",
+      "label": "目标资产责任人",
+      "description": "目标资产责任人",
+      "column_name": "asset_owner",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950675,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "target_equipment_type",
+      "label": "目标设备类型",
+      "description": "目标设备类型",
+      "column_name": "target_equipment_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950676,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "ul_traffic",
+      "label": "上行流量",
+      "description": "上行流量，单位：byte",
+      "column_name": "ul_traffic",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950677,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "dl_traffic",
+      "label": "下行流量",
+      "description": "下行流量，单位：byte",
+      "column_name": "dl_traffic",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950678,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "ul_packets",
+      "label": "上行包数量",
+      "description": "上行包数量，单位:个",
+      "column_name": "ul_packets",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950679,
+      "entity": "denoise_btw_0003_propagation_event",
+      "name": "dl_packets",
+      "label": "下行包数量",
+      "description": "下行包数量，单位:个",
+      "column_name": "dl_packets",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950701,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "version",
+      "label": "版本号",
+      "description": "协议版本格式：主版本号.副版本号，本规范主版本号为3，副版本号为0，即3.0",
+      "column_name": "version",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950702,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "event_id",
+      "label": "事件唯一编号",
+      "description": "区别每条上报日志的唯一标识，以上报系统编号（1--移动恶意程序、2--僵木蠕、3--态势感知、4--物联网、5--IDC）+事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南》附录）+生成时间（YYYYMMDDHHMMSSmmm）+三位序列号（001~999）",
+      "column_name": "event_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail?entity=denoise_btw_0004_topic_event&record_id={zenvis_id}"
+    },
+    {
+      "id": 950703,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "rule_id",
+      "label": "规则 ID",
+      "description": "事件触发规则的唯一编号，确保每个规则有独立标识，避免重复，规则编号要求可追溯。；规则编号说明：6位厂商代码+三级事件分类编号+20位企业自定义规则编号",
+      "column_name": "rule_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950704,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "device_vendor",
+      "label": "采集设备供应商",
+      "description": "设备供应商（厂商）名称（见《基础电信企业网络安全系列平台通用数据代码表》附录）厂商名称代码表",
+      "column_name": "device_vendor",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950705,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "device_id",
+      "label": "采集设备编号",
+      "description": "厂商设备编号",
+      "column_name": "device_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950706,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "device_type",
+      "label": "采集设备型号",
+      "description": "厂商设备型号，应包含品牌字串",
+      "column_name": "device_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950707,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "device_version",
+      "label": "采集设备软件版本信息",
+      "description": "厂商设备的软件版本信息",
+      "column_name": "device_version",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950708,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "src_ip_type",
+      "label": "源 IP 类型",
+      "description": "IPV4 用“0”表示，IPV6用“1”表示",
+      "column_name": "src_ip_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950709,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "dst_ip_type",
+      "label": "目的 IP 类型",
+      "description": "IPV4 用“0”表示，IPV6用“1”表示",
+      "column_name": "dst_ip_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950710,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "src_ip",
+      "label": "源 IP",
+      "description": "IPV4地址用“点分十进制”表示，IPV6地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，使用大写英文字母",
+      "column_name": "src_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.ip-statistics?ip={src_ip}"
+    },
+    {
+      "id": 950711,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "dest_ip",
+      "label": "目的 IP",
+      "description": "IPV4地址用“点分十进制”表示，IPV6地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，使用大写英文字母",
+      "column_name": "dest_ip",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true,
+      "link_template": "/#/service/low-code-page/com.coolxer.plugin.denoise.ip-statistics?ip={dest_ip}"
+    },
+    {
+      "id": 950712,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "src_port",
+      "label": "源端口",
+      "description": "源端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。",
+      "column_name": "src_port",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950713,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "dest_port",
+      "label": "目的端口",
+      "description": "目标端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。",
+      "column_name": "dest_port",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950714,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "src_ip_province",
+      "label": "源 IP 所属地区",
+      "description": "源 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台接口规范通用数据代码表》中国省市代码表",
+      "column_name": "src_ip_province",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950715,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "dst_ip_province",
+      "label": "目的 IP 所属地区",
+      "description": "目的 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台通用数据代码表》中国省市代码表",
+      "column_name": "dst_ip_province",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950716,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "protocol_type",
+      "label": "传输层协议类型",
+      "description": "1-TCP；2-UDP；3-其他",
+      "column_name": "protocol_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950717,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "application_protocol",
+      "label": "应用层协议类型",
+      "description": "应用层协议类型，见《基础电信企业网络安全系列平台通用数据代码表》应用层协议类型代码表",
+      "column_name": "application_protocol",
+      "column_type": "UInt16",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950718,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "event_time",
+      "label": "事件发现时间",
+      "description": "监测到攻击事件时间，采用 yyyy-MM-dd HH:mm:ss 的格式",
+      "column_name": "event_time",
+      "column_type": "DateTime",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "search_type": "datetime",
+      "retrieval_type": "date"
+    },
+    {
+      "id": 950719,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "info_category",
+      "label": "信息类别",
+      "description": "01-恶意网络资源；02-恶意程序；03-安全隐患；04-安全事件；05-定制恶意规则；09-其他；该数据的信息类别必填：02或04",
+      "column_name": "info_category",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950720,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "event_type",
+      "label": "事件分类",
+      "description": "事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南》附录）",
+      "column_name": "event_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950721,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "severity",
+      "label": "危害等级",
+      "description": "1：高危；2：中危；3：低危",
+      "column_name": "severity",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950722,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "description",
+      "label": "事件详细描述",
+      "description": "事件详细描述",
+      "column_name": "description",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false
+    },
+    {
+      "id": 950723,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "payload",
+      "label": "载荷片段",
+      "description": "payload部分需要记录每个命中威胁特征部分的请求报文和响应报文，如果特征命中响应报文，则不需要上报请求报文；原始串长度不超过4554字节，每个报文采用base64编码，多个报文以英文逗号进行分割，多段报文base64后长度超出6092，丢弃最后一段报文；基于统计类规则的安全事件需记录一次攻击的内容；针对多威胁特征跨包检测规则，需要记录命中全部威胁特征时的报文，如果有响应报文需上报对应的响应报文；载荷内容为空的统一填写base64编码的内层IP头信息(ipHdr)。信息类别为02-恶意程序时，payload选填。",
+      "column_name": "payload",
+      "column_type": "Array(String)",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "retrieval_type": "array"
+    },
+    {
+      "id": 950724,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "organization_name",
+      "label": "受影响单位名称",
+      "description": "受有害程序影响的单位名称",
+      "column_name": "organization_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950725,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "organization_position",
+      "label": "受影响单位网络方向",
+      "description": "受影响单位处于网络通信的方向；1-源 IP，；2-目的 IP",
+      "column_name": "organization_position",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950726,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "event_direction",
+      "label": "威胁方向",
+      "description": "攻击方向：；1- 源IP为攻击端/主控端/传播端；2- 目的IP为攻击端/主控端/传播端；3- 无威胁方向",
+      "column_name": "event_direction",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950727,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "kill_chain",
+      "label": "攻击阶段",
+      "description": "杀伤链阶段:0-侦察跟踪；1-武器构建；2-载荷投递；3-漏洞利用；4-安装植入；5-命令与控制；6-目标达成；7-其他",
+      "column_name": "kill_chain",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950728,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "virus_family",
+      "label": "恶意家族",
+      "description": "恶意代码家族名称，恶意程序网络活动监测、恶意程序文件还原检测必填",
+      "column_name": "virus_family",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950729,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "virus_name",
+      "label": "恶意代码名称",
+      "description": "恶意代码完整名称字符串，包含家族、变种等信息",
+      "column_name": "virus_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950730,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "malware_md5",
+      "label": "恶意样本 MD5",
+      "description": "信息类别为02-恶意程序时，恶意样本的MD5必填，样本的 MD5，如：71eb4405ef85b284c041001bc772ee25",
+      "column_name": "malware_md5",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950731,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "malware_sha1",
+      "label": "恶意样本SHA1",
+      "description": "恶意样本的 SHA1，如：c4695850b7b4c588080045fbed69a2329a4efa5d",
+      "column_name": "malware_sha1",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950732,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "malware_sha256",
+      "label": "告警关联的恶意样本SHA256",
+      "description": "恶意样本的SHA256，如：dffd6021bb2bd5b0af676290809ec3a53191dd81c7f70a4b28688a362182986f",
+      "column_name": "malware_sha256",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950733,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "sample_name",
+      "label": "文件名",
+      "description": "文件名",
+      "column_name": "sample_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950734,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "is_upload_file",
+      "label": "是否上报样本文件",
+      "description": "是否上报样本文件；0-否；1-是；若“是”，则通过附件上报样本文件，详见6.3.1.2章节",
+      "column_name": "is_upload_file",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950735,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "reliability",
+      "label": "可信度",
+      "description": "3：高可信；2：中可信；1：低可信",
+      "column_name": "reliability",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950736,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "url",
+      "label": "URL 地址",
+      "description": "采用 base64 编码后的 URL(HTTP 协议需要留存 URL)",
+      "column_name": "url",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "copyable": true
+    },
+    {
+      "id": 950737,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "comcode",
+      "label": "运营商编码",
+      "description": "运营商编码，见《基础电信企业网络安全系列平台通用数据代码表》运营商代码表",
+      "column_name": "comcode",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950738,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "area",
+      "label": "上报省份",
+      "description": "上报省份，见《基础电信企业网络安全系列平台通用数据代码表》中国省市代码表",
+      "column_name": "area",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950739,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "involved_area",
+      "label": "事件涉及领域",
+      "description": "枚举范围见《基础电信企业网络安全系列平台通用数据代码表》所属领域类型枚举表，涉及多个用“,”分隔",
+      "column_name": "involved_area",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950740,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "detail_info",
+      "label": "扩展字段信息",
+      "description": "根据事件涉及领域填写不同的扩展字段内容，后续如果有新增加专题事件可根据此字段扩展。填写格式必须为 json，例如下面介绍",
+      "column_name": "detail_info",
+      "column_type": "json",
+      "operators": [
+        "equal",
+        "notequal",
+        "in"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "retrieval_type": "json",
+      "display_type": "json"
+    },
+    {
+      "id": 950741,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "area_send_time",
+      "label": "省侧上报消息时间",
+      "description": "省侧上报消息时间，如：YYYY-MM-DD hh:mm:ss（英文半角格式）",
+      "column_name": "area_send_time",
+      "column_type": "DateTime",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "datetime",
+      "retrieval_type": "date"
+    },
+    {
+      "id": 950742,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "detail_type",
+      "label": "专题任务事件分类类型",
+      "description": "1：工业互联网；；2：车联网；；3：虚拟货币；；4：涉诈网址；；5：勒索；；9：其他",
+      "column_name": "detail_type",
+      "column_type": "UInt8",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": true,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950743,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "ul_traffic",
+      "label": "上行流量",
+      "description": "上行流量，单位：byte",
+      "column_name": "ul_traffic",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950744,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "dl_traffic",
+      "label": "下行流量",
+      "description": "下行流量，单位：byte",
+      "column_name": "dl_traffic",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950745,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "ul_packets",
+      "label": "上行包数量",
+      "description": "上行包数量，单位:个",
+      "column_name": "ul_packets",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950746,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "dl_packets",
+      "label": "下行包数量",
+      "description": "下行包数量，单位:个",
+      "column_name": "dl_packets",
+      "column_type": "UInt64",
+      "operators": [
+        "equal",
+        "notequal",
+        "greatthan",
+        "greatequalthan",
+        "lessthan",
+        "lessequalthan",
+        "between"
+      ],
+      "display_selected": false,
+      "must_candidate": false,
+      "search_type": "number"
+    },
+    {
+      "id": 950747,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "src_ip_id",
+      "label": "源IP设备指纹",
+      "description": "源IP设备的唯一性标识",
+      "column_name": "src_ip_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950748,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "dst_ip_id",
+      "label": "目的IP设备指纹",
+      "description": "目的IP设备的唯一性标识",
+      "column_name": "dst_ip_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950749,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "asset_type",
+      "label": "目标资产类型",
+      "description": "目标资产类型",
+      "column_name": "asset_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950750,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "asset_system",
+      "label": "目标资产所在系统",
+      "description": "目标资产所在系统",
+      "column_name": "asset_system",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950751,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "asset_name",
+      "label": "目标资产名称",
+      "description": "目标资产名称",
+      "column_name": "asset_name",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950752,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "asset_id",
+      "label": "目标资产ID",
+      "description": "目标资产ID",
+      "column_name": "asset_id",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950753,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "asset_owner",
+      "label": "目标资产责任人",
+      "description": "目标资产责任人",
+      "column_name": "asset_owner",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    },
+    {
+      "id": 950754,
+      "entity": "denoise_btw_0004_topic_event",
+      "name": "target_equipment_type",
+      "label": "目标设备类型",
+      "description": "目标设备类型",
+      "column_name": "target_equipment_type",
+      "column_type": "String",
+      "operators": [
+        "equal",
+        "notequal",
+        "in",
+        "match"
+      ],
+      "display_selected": false,
+      "must_candidate": false
+    }
+  ]
+}

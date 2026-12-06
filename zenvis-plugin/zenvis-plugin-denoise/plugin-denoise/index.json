@@ -1,0 +1,8 @@
+{
+  "name": "日志降噪",
+  "package_name": "com.coolxer.plugin.denoise",
+  "version": "1.0.0",
+  "description": "以多源异构的安全日志为基础，提供通用的日志降噪提纯处理：对已接入的标准化安全日志执行 9 类静态白名单过滤、动态去重合并和可解释风险定级，静态规则支持 TTL、永久与撤销，并提供风险优先级筛选、命中审计、规则与评分配置以及 Cron 定时/手动降噪任务。",
+  "author": "CoolXer",
+  "icon": "icon.png"
+}

@@ -1,0 +1,1242 @@
+{
+  "type": "page",
+  "title": "静态白名单过滤",
+  "subTitle": "第一层按 9 类白名单过滤原始日志，规则统一支持 TTL、永久与审计撤销",
+  "body": [
+    {
+      "type": "service",
+      "name": "denoise-static-auth",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/auth",
+        "adaptor": "var d=payload&&payload.data?payload.data:{};return {status:0,msg:'',data:{can_write:!!d.can_write,auth_mode:d.auth_mode||'PAGE'}};"
+      },
+      "messages": {
+        "fetchFailed": "登录状态不可用，写操作保持隐藏；请重新登录或使用 API Bearer"
+      },
+      "body": [
+        {
+          "type": "alert",
+          "level": "info",
+          "showIcon": true,
+          "visibleOn": "${can_write !== false}",
+          "body": "静态层只做白名单过滤：命中或上游已处理时写入抑制决策，其余事件在内存中进入动态去重与合并；命中审计只覆盖静态层。白名单按日志源、IP/网段、主机/资产、账号、检测规则、事件内容、事件指纹、事件UID和组合自定义 9 类，按 priority 升序、再按规则 ID 升序，首个命中生效。"
+        },
+        {
+          "type": "alert",
+          "level": "warning",
+          "showIcon": true,
+          "visibleOn": "${can_write === false}",
+          "body": "当前页面为只读模式：未检测到有效的 ZenVis 登录会话。请重新登录；API Bearer 调用仍可写入。"
+        },
+        {
+          "type": "tabs",
+          "tabs": [
+            {
+              "title": "白名单规则",
+              "body": [
+                {
+                  "type": "crud",
+                  "name": "denoise-static-rule-crud",
+                  "api": {
+                    "method": "get",
+                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules?stage=STATIC",
+                    "adaptor": "var d=payload&&payload.data?payload.data:{},items=Array.isArray(d.items)?d.items:[];return {status:0,msg:'',data:{rows:items,total:Number(d.total||0)}};"
+                  },
+                  "defaultParams": {
+                    "page": 1,
+                    "perPage": 20
+                  },
+                  "filter": {
+                    "title": "白名单检索",
+                    "body": [
+                      {
+                        "type": "select",
+                        "name": "rule_type",
+                        "label": "白名单类型",
+                        "clearable": true,
+                        "options": [
+                          {
+                            "label": "日志源",
+                            "value": "WHITELIST_SOURCE"
+                          },
+                          {
+                            "label": "IP/网段",
+                            "value": "WHITELIST_IP"
+                          },
+                          {
+                            "label": "主机/资产",
+                            "value": "WHITELIST_HOST"
+                          },
+                          {
+                            "label": "账号",
+                            "value": "WHITELIST_ACCOUNT"
+                          },
+                          {
+                            "label": "检测规则",
+                            "value": "WHITELIST_RULE"
+                          },
+                          {
+                            "label": "事件内容",
+                            "value": "WHITELIST_EVENT"
+                          },
+                          {
+                            "label": "事件指纹",
+                            "value": "WHITELIST_FINGERPRINT"
+                          },
+                          {
+                            "label": "事件UID",
+                            "value": "WHITELIST_EVENT_UID"
+                          },
+                          {
+                            "label": "组合自定义",
+                            "value": "WHITELIST_CUSTOM"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "select",
+                        "name": "status",
+                        "label": "生命周期",
+                        "clearable": true,
+                        "options": [
+                          {
+                            "label": "生效中",
+                            "value": "ACTIVE"
+                          },
+                          {
+                            "label": "已停用",
+                            "value": "DISABLED"
+                          },
+                          {
+                            "label": "已过期",
+                            "value": "EXPIRED"
+                          },
+                          {
+                            "label": "已撤销",
+                            "value": "REVOKED"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "input-text",
+                        "name": "keyword",
+                        "label": "关键字",
+                        "placeholder": "规则名称或描述",
+                        "clearable": true
+                      }
+                    ],
+                    "actions": [
+                      {
+                        "type": "reset",
+                        "label": "重置"
+                      },
+                      {
+                        "type": "submit",
+                        "label": "查询",
+                        "level": "primary"
+                      }
+                    ]
+                  },
+                  "headerToolbar": [
+                    {
+                      "type": "button",
+                      "label": "新建白名单",
+                      "icon": "fa-solid fa-plus",
+                      "level": "primary",
+                      "visibleOn": "${can_write}",
+                      "actionType": "dialog",
+                      "dialog": {
+                        "title": "新建静态白名单",
+                        "size": "lg",
+                        "body": {
+                          "type": "form",
+                          "name": "denoise-static-rule-create",
+                          "mode": "horizontal",
+                          "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules",
+                          "reload": "denoise-static-rule-crud",
+                          "body": [
+                            {
+                              "type": "hidden",
+                              "name": "stage",
+                              "value": "STATIC"
+                            },
+                            {
+                              "type": "input-text",
+                              "name": "name",
+                              "label": "规则名称",
+                              "required": true,
+                              "maxLength": 120
+                            },
+                            {
+                              "type": "select",
+                              "name": "rule_type",
+                              "label": "白名单类型",
+                              "required": true,
+                              "value": "WHITELIST_SOURCE",
+                              "options": [
+                                {
+                                  "label": "日志源（source_id / product / log_type 等）",
+                                  "value": "WHITELIST_SOURCE"
+                                },
+                                {
+                                  "label": "IP/网段（源/目的 CIDR）",
+                                  "value": "WHITELIST_IP"
+                                },
+                                {
+                                  "label": "主机/资产（host_name / asset_id）",
+                                  "value": "WHITELIST_HOST"
+                                },
+                                {
+                                  "label": "账号（user_name）",
+                                  "value": "WHITELIST_ACCOUNT"
+                                },
+                                {
+                                  "label": "检测规则（rule_id / rule_name / category 等）",
+                                  "value": "WHITELIST_RULE"
+                                },
+                                {
+                                  "label": "事件内容（message）",
+                                  "value": "WHITELIST_EVENT"
+                                },
+                                {
+                                  "label": "事件指纹（fingerprint）",
+                                  "value": "WHITELIST_FINGERPRINT"
+                                },
+                                {
+                                  "label": "事件UID（event_uid）",
+                                  "value": "WHITELIST_EVENT_UID"
+                                },
+                                {
+                                  "label": "组合自定义（AND/OR JSON）",
+                                  "value": "WHITELIST_CUSTOM"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "select",
+                              "name": "match_field",
+                              "label": "匹配字段",
+                              "required": true,
+                              "visibleOn": "${rule_type !== 'WHITELIST_IP' && rule_type !== 'WHITELIST_FINGERPRINT' && rule_type !== 'WHITELIST_EVENT_UID' && rule_type !== 'WHITELIST_CUSTOM'}",
+                              "options": [
+                                {
+                                  "label": "source_id",
+                                  "value": "source_id"
+                                },
+                                {
+                                  "label": "source_name",
+                                  "value": "source_name"
+                                },
+                                {
+                                  "label": "product",
+                                  "value": "product"
+                                },
+                                {
+                                  "label": "vendor",
+                                  "value": "vendor"
+                                },
+                                {
+                                  "label": "log_type",
+                                  "value": "log_type"
+                                },
+                                {
+                                  "label": "host_name",
+                                  "value": "host_name"
+                                },
+                                {
+                                  "label": "asset_id",
+                                  "value": "asset_id"
+                                },
+                                {
+                                  "label": "user_name",
+                                  "value": "user_name"
+                                },
+                                {
+                                  "label": "rule_id",
+                                  "value": "rule_id"
+                                },
+                                {
+                                  "label": "rule_name",
+                                  "value": "rule_name"
+                                },
+                                {
+                                  "label": "event_id",
+                                  "value": "event_id"
+                                },
+                                {
+                                  "label": "category",
+                                  "value": "category"
+                                },
+                                {
+                                  "label": "message",
+                                  "value": "message"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "input-text",
+                              "name": "source_id",
+                              "label": "限定数据源",
+                              "visibleOn": "${rule_type === 'WHITELIST_FINGERPRINT' || rule_type === 'WHITELIST_EVENT_UID'}",
+                              "maxLength": 128,
+                              "placeholder": "留空表示所有数据源"
+                            },
+                            {
+                              "type": "select",
+                              "name": "direction",
+                              "label": "IP 方向",
+                              "visibleOn": "${rule_type === 'WHITELIST_IP'}",
+                              "value": "src",
+                              "options": [
+                                {
+                                  "label": "源地址",
+                                  "value": "src"
+                                },
+                                {
+                                  "label": "目的地址",
+                                  "value": "dst"
+                                },
+                                {
+                                  "label": "源或目的地址",
+                                  "value": "either"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "select",
+                              "name": "match_mode",
+                              "label": "规则名匹配",
+                              "visibleOn": "${rule_type === 'WHITELIST_RULE' && match_field === 'rule_name'}",
+                              "value": "in",
+                              "options": [
+                                {
+                                  "label": "精确匹配",
+                                  "value": "in"
+                                },
+                                {
+                                  "label": "包含子串",
+                                  "value": "contains"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "select",
+                              "name": "operator",
+                              "label": "消息匹配",
+                              "visibleOn": "${rule_type === 'WHITELIST_EVENT'}",
+                              "value": "contains",
+                              "options": [
+                                {
+                                  "label": "包含",
+                                  "value": "contains"
+                                },
+                                {
+                                  "label": "前缀",
+                                  "value": "prefix"
+                                },
+                                {
+                                  "label": "后缀",
+                                  "value": "suffix"
+                                },
+                                {
+                                  "label": "正则",
+                                  "value": "regex"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "input-tag",
+                              "name": "values",
+                              "label": "匹配值",
+                              "required": true,
+                              "visibleOn": "${rule_type !== 'WHITELIST_CUSTOM'}",
+                              "placeholder": "回车添加 1–100 个值；指纹 64 位，事件UID 8–256 位；IP 支持 CIDR"
+                            },
+                            {
+                              "type": "switch",
+                              "name": "ignore_case",
+                              "label": "忽略大小写",
+                              "visibleOn": "${rule_type !== 'WHITELIST_IP' && rule_type !== 'WHITELIST_CUSTOM'}",
+                              "value": false
+                            },
+                            {
+                              "type": "textarea",
+                              "name": "conditions",
+                              "label": "条件 JSON",
+                              "visibleOn": "${rule_type === 'WHITELIST_CUSTOM'}",
+                              "required": true,
+                              "minRows": 8,
+                              "maxLength": 20000,
+                              "placeholder": "{\"logic\":\"AND\",\"conditions\":[{\"field\":\"src_ip\",\"op\":\"cidr\",\"value\":\"203.0.113.0/24\"}]}"
+                            },
+                            {
+                              "type": "button",
+                              "label": "预览编译条件",
+                              "level": "info",
+                              "actionType": "reload",
+                              "target": "denoise-static-rule-compile"
+                            },
+                            {
+                              "type": "service",
+                              "name": "denoise-static-rule-compile",
+                              "initFetch": false,
+                              "api": {
+                                "method": "post",
+                                "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/compile",
+                                "data": {
+                                  "rule_type": "${rule_type}",
+                                  "match_field": "${match_field}",
+                                  "values": "${values}",
+                                  "direction": "${direction}",
+                                  "operator": "${operator}",
+                                  "match_mode": "${match_mode}",
+                                  "ignore_case": "${ignore_case}",
+                                  "source_id": "${source_id}",
+                                  "conditions": "${conditions}"
+                                },
+                                "sendOn": "${rule_type}"
+                              },
+                              "messages": {
+                                "fetchFailed": "条件编译失败，请检查字段、匹配值、CIDR 或正则。"
+                              },
+                              "body": [
+                                {
+                                  "type": "alert",
+                                  "level": "info",
+                                  "showIcon": true,
+                                  "body": "匹配摘要：${summary}"
+                                },
+                                {
+                                  "type": "tpl",
+                                  "tpl": "<div style=\"white-space:pre-wrap;font-family:monospace;max-height:220px;overflow:auto;background:#f8fafc;padding:10px;border-radius:6px\">${conditions}</div>"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "textarea",
+                              "name": "description",
+                              "label": "描述",
+                              "minRows": 2,
+                              "maxLength": 1000
+                            },
+                            {
+                              "type": "input-number",
+                              "name": "priority",
+                              "label": "优先级",
+                              "value": 100,
+                              "min": 0,
+                              "max": 10000,
+                              "required": true
+                            },
+                            {
+                              "type": "switch",
+                              "name": "permanent",
+                              "label": "永久有效",
+                              "value": true
+                            },
+                            {
+                              "type": "input-number",
+                              "name": "ttl_seconds",
+                              "label": "有效秒数",
+                              "value": 604800,
+                              "min": 60,
+                              "max": 31536000,
+                              "visibleOn": "${!permanent}",
+                              "description": "默认 604800 秒（7 天），保存后从当前时间计算过期时间"
+                            },
+                            {
+                              "type": "switch",
+                              "name": "enabled",
+                              "label": "启用",
+                              "value": true
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ],
+                  "columnsTogglable": "auto",
+                  "placeholder": "暂无静态白名单",
+                  "columns": [
+                    {
+                      "name": "id",
+                      "label": "ID",
+                      "width": 70,
+                      "sortable": true
+                    },
+                    {
+                      "name": "rule_type",
+                      "label": "类型",
+                      "width": 150,
+                      "type": "mapping",
+                      "map": {
+                        "WHITELIST_SOURCE": "<span class='label label-info'>日志源</span>",
+                        "WHITELIST_IP": "<span class='label label-info'>IP/网段</span>",
+                        "WHITELIST_HOST": "<span class='label label-info'>主机/资产</span>",
+                        "WHITELIST_ACCOUNT": "<span class='label label-info'>账号</span>",
+                        "WHITELIST_RULE": "<span class='label label-info'>检测规则</span>",
+                        "WHITELIST_EVENT": "<span class='label label-info'>事件内容</span>",
+                        "WHITELIST_FINGERPRINT": "<span class='label label-primary'>事件指纹</span>",
+                        "WHITELIST_EVENT_UID": "<span class='label label-primary'>事件UID</span>",
+                        "WHITELIST_CUSTOM": "<span class='label label-warning'>组合自定义</span>"
+                      }
+                    },
+                    {
+                      "name": "name",
+                      "label": "名称",
+                      "width": 220
+                    },
+                    {
+                      "name": "conditions",
+                      "label": "编译条件",
+                      "type": "tpl",
+                      "tpl": "<span class=\"text-truncate d-inline-block\" style=\"max-width:360px\">${conditions}</span>",
+                      "popOver": {
+                        "trigger": "hover",
+                        "body": {
+                          "type": "tpl",
+                          "tpl": "<pre style=\"white-space:pre-wrap;max-width:640px\">${conditions}</pre>"
+                        }
+                      }
+                    },
+                    {
+                      "name": "priority",
+                      "label": "优先级",
+                      "width": 90
+                    },
+                    {
+                      "name": "permanent",
+                      "label": "有效期",
+                      "width": 100,
+                      "type": "mapping",
+                      "map": {
+                        "true": "<span class='label label-success'>永久</span>",
+                        "false": "<span class='label label-default'>TTL</span>"
+                      }
+                    },
+                    {
+                      "name": "expires_at",
+                      "label": "过期时间",
+                      "width": 190,
+                      "type": "tpl",
+                      "tpl": "${expires_at ? expires_at : '-'}",
+                      "popOver": {
+                        "trigger": "hover",
+                        "body": {
+                          "type": "tpl",
+                          "tpl": "撤销时间：${revoked_at || '-'}"
+                        }
+                      }
+                    },
+                    {
+                      "name": "status",
+                      "label": "状态",
+                      "width": 100,
+                      "type": "mapping",
+                      "map": {
+                        "ACTIVE": "<span class='label label-success'>生效中</span>",
+                        "DISABLED": "<span class='label label-default'>已停用</span>",
+                        "EXPIRED": "<span class='label label-warning'>已过期</span>",
+                        "REVOKED": "<span class='label label-danger'>已撤销</span>"
+                      }
+                    },
+                    {
+                      "name": "update_time",
+                      "label": "更新时间",
+                      "width": 190
+                    },
+                    {
+                      "type": "operation",
+                      "label": "操作",
+                      "width": 400,
+                      "buttons": [
+                        {
+                          "type": "button",
+                          "label": "试算",
+                          "level": "link",
+                          "actionType": "dialog",
+                          "dialog": {
+                            "title": "条件试算 · ${name}",
+                            "size": "md",
+                            "body": {
+                              "type": "wrapper",
+                              "body": [
+                                {
+                                  "type": "alert",
+                                  "level": "info",
+                                  "showIcon": true,
+                                  "body": "使用当前规则的编译条件对示例事件试算；只读，不写入决策。"
+                                },
+                                {
+                                  "type": "form",
+                                  "name": "denoise-static-rule-test-form",
+                                  "mode": "horizontal",
+                                  "wrapWithPanel": false,
+                                  "target": "denoise-static-rule-test-service",
+                                  "body": [
+                                    {
+                                      "type": "hidden",
+                                      "name": "conditions",
+                                      "value": "${conditions}"
+                                    },
+                                    {
+                                      "type": "textarea",
+                                      "name": "event_json",
+                                      "label": "示例事件 JSON",
+                                      "minRows": 10,
+                                      "maxLength": 20000,
+                                      "value": "{\"event_uid\": \"evt-demo-0001\", \"source_id\": \"waf-01\", \"source_name\": \"边界 WAF\", \"product\": \"WAF\", \"vendor\": \"Example\", \"log_type\": \"waf\", \"event_id\": \"1001\", \"event_time\": \"2026-11-25T10:00:10Z\", \"received_at\": \"2026-11-25T10:00:12Z\", \"severity\": \"LOW\", \"category\": \"intrusion\", \"rule_id\": \"1001\", \"rule_name\": \"SQL 注入\", \"attack_stage\": \"INITIAL_ACCESS\", \"src_ip\": \"10.1.2.3\", \"dst_ip\": \"10.24.8.15\", \"user_name\": \"alice\", \"host_name\": \"web-01\", \"asset_id\": \"asset-001\", \"asset_criticality\": \"HIGH\", \"outcome\": \"success\", \"handling_status\": \"OPEN\", \"confidence\": 0.9, \"message\": \"SQL injection detected\"}"
+                                    }
+                                  ],
+                                  "actions": [
+                                    {
+                                      "type": "submit",
+                                      "label": "试算",
+                                      "level": "primary"
+                                    },
+                                    {
+                                      "type": "reset",
+                                      "label": "重置"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "service",
+                                  "name": "denoise-static-rule-test-service",
+                                  "initFetch": false,
+                                  "api": {
+                                    "method": "post",
+                                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/test",
+                                    "data": {
+                                      "conditions": "${conditions}",
+                                      "event": "${event_json}"
+                                    },
+                                    "requestAdaptor": "var raw=api.data||{};if(typeof raw.event==='string'){try{raw.event=JSON.parse(raw.event);}catch(error){throw new Error('示例事件 JSON 不合法');}}api.data=raw;return api;"
+                                  },
+                                  "messages": {
+                                    "fetchFailed": "条件试算失败，请检查条件 JSON 和示例事件。"
+                                  },
+                                  "body": [
+                                    {
+                                      "type": "alert",
+                                      "level": "info",
+                                      "showIcon": true,
+                                      "body": "匹配结果：${matched ? '命中' : '未命中'}；${reason}；耗时 ${elapsed_micros} µs"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "label": "编辑",
+                          "level": "link",
+                          "visibleOn": "${can_write && status !== 'REVOKED'}",
+                          "actionType": "dialog",
+                          "dialog": {
+                            "title": "编辑白名单 · ${name}",
+                            "size": "lg",
+                            "body": {
+                              "type": "form",
+                              "name": "denoise-static-rule-edit",
+                              "mode": "horizontal",
+                              "initApi": {
+                                "method": "get",
+                                "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/${id}",
+                                "adaptor": "var d=payload&&payload.data?payload.data:{},c=d.rule_config||{};d.match_field=c.field||'';d.values=c.values||[];d.direction=c.direction||'src';d.operator=c.operator||'contains';d.match_mode=c.match||'in';d.ignore_case=!!c.ignore_case;d.source_id=c.source_id||'';d.reset_lifecycle=false;return {status:0,msg:'',data:d};"
+                              },
+                              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/${id}/update",
+                              "reload": "denoise-static-rule-crud",
+                              "body": [
+                                {
+                                  "type": "hidden",
+                                  "name": "stage",
+                                  "value": "STATIC"
+                                },
+                                {
+                                  "type": "input-text",
+                                  "name": "name",
+                                  "label": "规则名称",
+                                  "required": true,
+                                  "maxLength": 120
+                                },
+                                {
+                                  "type": "select",
+                                  "name": "rule_type",
+                                  "label": "白名单类型",
+                                  "required": true,
+                                  "options": [
+                                    {
+                                      "label": "日志源",
+                                      "value": "WHITELIST_SOURCE"
+                                    },
+                                    {
+                                      "label": "IP/网段",
+                                      "value": "WHITELIST_IP"
+                                    },
+                                    {
+                                      "label": "主机/资产",
+                                      "value": "WHITELIST_HOST"
+                                    },
+                                    {
+                                      "label": "账号",
+                                      "value": "WHITELIST_ACCOUNT"
+                                    },
+                                    {
+                                      "label": "检测规则",
+                                      "value": "WHITELIST_RULE"
+                                    },
+                                    {
+                                      "label": "事件内容",
+                                      "value": "WHITELIST_EVENT"
+                                    },
+                                    {
+                                      "label": "事件指纹",
+                                      "value": "WHITELIST_FINGERPRINT"
+                                    },
+                                    {
+                                      "label": "事件UID",
+                                      "value": "WHITELIST_EVENT_UID"
+                                    },
+                                    {
+                                      "label": "组合自定义",
+                                      "value": "WHITELIST_CUSTOM"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "select",
+                                  "name": "match_field",
+                                  "label": "匹配字段",
+                                  "visibleOn": "${rule_type !== 'WHITELIST_IP' && rule_type !== 'WHITELIST_FINGERPRINT' && rule_type !== 'WHITELIST_EVENT_UID' && rule_type !== 'WHITELIST_CUSTOM'}",
+                                  "options": [
+                                    {
+                                      "label": "source_id",
+                                      "value": "source_id"
+                                    },
+                                    {
+                                      "label": "source_name",
+                                      "value": "source_name"
+                                    },
+                                    {
+                                      "label": "product",
+                                      "value": "product"
+                                    },
+                                    {
+                                      "label": "vendor",
+                                      "value": "vendor"
+                                    },
+                                    {
+                                      "label": "log_type",
+                                      "value": "log_type"
+                                    },
+                                    {
+                                      "label": "host_name",
+                                      "value": "host_name"
+                                    },
+                                    {
+                                      "label": "asset_id",
+                                      "value": "asset_id"
+                                    },
+                                    {
+                                      "label": "user_name",
+                                      "value": "user_name"
+                                    },
+                                    {
+                                      "label": "rule_id",
+                                      "value": "rule_id"
+                                    },
+                                    {
+                                      "label": "rule_name",
+                                      "value": "rule_name"
+                                    },
+                                    {
+                                      "label": "event_id",
+                                      "value": "event_id"
+                                    },
+                                    {
+                                      "label": "category",
+                                      "value": "category"
+                                    },
+                                    {
+                                      "label": "message",
+                                      "value": "message"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "input-text",
+                                  "name": "source_id",
+                                  "label": "限定数据源",
+                                  "visibleOn": "${rule_type === 'WHITELIST_FINGERPRINT' || rule_type === 'WHITELIST_EVENT_UID'}",
+                                  "maxLength": 128,
+                                  "placeholder": "留空表示所有数据源"
+                                },
+                                {
+                                  "type": "select",
+                                  "name": "direction",
+                                  "label": "IP 方向",
+                                  "visibleOn": "${rule_type === 'WHITELIST_IP'}",
+                                  "options": [
+                                    {
+                                      "label": "源地址",
+                                      "value": "src"
+                                    },
+                                    {
+                                      "label": "目的地址",
+                                      "value": "dst"
+                                    },
+                                    {
+                                      "label": "源或目的地址",
+                                      "value": "either"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "select",
+                                  "name": "match_mode",
+                                  "label": "规则名匹配",
+                                  "visibleOn": "${rule_type === 'WHITELIST_RULE' && match_field === 'rule_name'}",
+                                  "options": [
+                                    {
+                                      "label": "精确匹配",
+                                      "value": "in"
+                                    },
+                                    {
+                                      "label": "包含子串",
+                                      "value": "contains"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "select",
+                                  "name": "operator",
+                                  "label": "消息匹配",
+                                  "visibleOn": "${rule_type === 'WHITELIST_EVENT'}",
+                                  "options": [
+                                    {
+                                      "label": "包含",
+                                      "value": "contains"
+                                    },
+                                    {
+                                      "label": "前缀",
+                                      "value": "prefix"
+                                    },
+                                    {
+                                      "label": "后缀",
+                                      "value": "suffix"
+                                    },
+                                    {
+                                      "label": "正则",
+                                      "value": "regex"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "input-tag",
+                                  "name": "values",
+                                  "label": "匹配值",
+                                  "visibleOn": "${rule_type !== 'WHITELIST_CUSTOM'}"
+                                },
+                                {
+                                  "type": "switch",
+                                  "name": "ignore_case",
+                                  "label": "忽略大小写",
+                                  "visibleOn": "${rule_type !== 'WHITELIST_IP' && rule_type !== 'WHITELIST_CUSTOM'}"
+                                },
+                                {
+                                  "type": "textarea",
+                                  "name": "conditions",
+                                  "label": "条件 JSON",
+                                  "visibleOn": "${rule_type === 'WHITELIST_CUSTOM'}",
+                                  "minRows": 8,
+                                  "maxLength": 20000
+                                },
+                                {
+                                  "type": "button",
+                                  "label": "预览编译条件",
+                                  "level": "info",
+                                  "actionType": "reload",
+                                  "target": "denoise-static-rule-compile"
+                                },
+                                {
+                                  "type": "service",
+                                  "name": "denoise-static-rule-compile",
+                                  "initFetch": false,
+                                  "api": {
+                                    "method": "post",
+                                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/compile",
+                                    "data": {
+                                      "rule_type": "${rule_type}",
+                                      "match_field": "${match_field}",
+                                      "values": "${values}",
+                                      "direction": "${direction}",
+                                      "operator": "${operator}",
+                                      "match_mode": "${match_mode}",
+                                      "ignore_case": "${ignore_case}",
+                                      "source_id": "${source_id}",
+                                      "conditions": "${conditions}"
+                                    },
+                                    "sendOn": "${rule_type}"
+                                  },
+                                  "messages": {
+                                    "fetchFailed": "条件编译失败，请检查字段、匹配值、CIDR 或正则。"
+                                  },
+                                  "body": [
+                                    {
+                                      "type": "alert",
+                                      "level": "info",
+                                      "showIcon": true,
+                                      "body": "匹配摘要：${summary}"
+                                    },
+                                    {
+                                      "type": "tpl",
+                                      "tpl": "<div style=\"white-space:pre-wrap;font-family:monospace;max-height:220px;overflow:auto;background:#f8fafc;padding:10px;border-radius:6px\">${conditions}</div>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "textarea",
+                                  "name": "description",
+                                  "label": "描述",
+                                  "minRows": 2,
+                                  "maxLength": 1000
+                                },
+                                {
+                                  "type": "input-number",
+                                  "name": "priority",
+                                  "label": "优先级",
+                                  "min": 0,
+                                  "max": 10000,
+                                  "required": true
+                                },
+                                {
+                                  "type": "tpl",
+                                  "tpl": "<div style=\"color:#64748b\">当前状态：${status || '-'}；当前过期时间：${expires_at || '永久有效'}</div>"
+                                },
+                                {
+                                  "type": "switch",
+                                  "name": "reset_lifecycle",
+                                  "label": "调整有效期",
+                                  "value": false,
+                                  "description": "关闭时保持当前过期时间；开启后按所选永久或 TTL 从现在重新计算"
+                                },
+                                {
+                                  "type": "switch",
+                                  "name": "permanent",
+                                  "label": "永久有效",
+                                  "visibleOn": "${reset_lifecycle}",
+                                  "clearValueOnHidden": true
+                                },
+                                {
+                                  "type": "input-number",
+                                  "name": "ttl_seconds",
+                                  "label": "有效秒数",
+                                  "value": 604800,
+                                  "min": 60,
+                                  "max": 31536000,
+                                  "visibleOn": "${reset_lifecycle && !permanent}",
+                                  "clearValueOnHidden": true,
+                                  "description": "保存后从当前时间重新计算过期时间"
+                                },
+                                {
+                                  "type": "switch",
+                                  "name": "enabled",
+                                  "label": "启用"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "label": "查看命中",
+                          "level": "link",
+                          "actionType": "dialog",
+                          "dialog": {
+                            "title": "白名单命中审计 · ${name}",
+                            "size": "xl",
+                            "body": [
+                              {
+                                "type": "alert",
+                                "level": "info",
+                                "showIcon": true,
+                                "body": "仅展示命中当前白名单规则的静态抑制记录；动态合并在降噪结果详情查看。"
+                              },
+                              {
+                                "type": "crud",
+                                "name": "denoise-rule-hit-crud",
+                                "api": {
+                                  "method": "get",
+                                  "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/suppressions?static_rule_id=${id}",
+                                  "adaptor": "var p=payload||{},d=p.data||{};if(p.status!==undefined&&p.status!==0){return {status:p.status,msg:p.msg||'命中审计接口不可用'};}var items=Array.isArray(d.items)?d.items:[];return {status:0,msg:'',data:{rows:items,total:Number(d.total||0)}};"
+                                },
+                                "defaultParams": {
+                                  "page": 1,
+                                  "perPage": 20
+                                },
+                                "columnsTogglable": "auto",
+                                "placeholder": "暂无命中记录",
+                                "columns": [
+                                  {
+                                    "name": "event_uid",
+                                    "label": "事件UID",
+                                    "width": 230,
+                                    "copyable": true
+                                  },
+                                  {
+                                    "name": "updated_at",
+                                    "label": "决策时间",
+                                    "type": "datetime",
+                                    "format": "YYYY-MM-DD HH:mm:ss",
+                                    "displayTimeZone": "Asia/Shanghai",
+                                    "width": 190
+                                  },
+                                  {
+                                    "name": "static_decision",
+                                    "label": "命中类型",
+                                    "width": 150
+                                  },
+                                  {
+                                    "name": "suppress_reason",
+                                    "label": "抑制原因",
+                                    "type": "tpl",
+                                    "tpl": "<span class=\"text-truncate d-inline-block\" style=\"max-width:360px\">${suppress_reason}</span>"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "label": "重排",
+                          "level": "link",
+                          "visibleOn": "${can_write && status !== 'REVOKED'}",
+                          "actionType": "dialog",
+                          "dialog": {
+                            "title": "调整规则优先级 · ${name}",
+                            "body": {
+                              "type": "form",
+                              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/${id}/reorder",
+                              "reload": "denoise-static-rule-crud",
+                              "body": [
+                                {
+                                  "type": "input-number",
+                                  "name": "priority",
+                                  "label": "新优先级",
+                                  "required": true,
+                                  "min": 0,
+                                  "max": 10000
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "label": "停用",
+                          "level": "link",
+                          "className": "text-warning",
+                          "visibleOn": "${can_write && enabled && status !== 'REVOKED'}",
+                          "actionType": "ajax",
+                          "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/${id}/disable",
+                          "confirmText": "确定停用规则“${name}”吗？",
+                          "reload": "denoise-static-rule-crud"
+                        },
+                        {
+                          "type": "button",
+                          "label": "启用",
+                          "level": "link",
+                          "visibleOn": "${can_write && !enabled && status !== 'REVOKED'}",
+                          "actionType": "ajax",
+                          "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/${id}/enable",
+                          "confirmText": "确定启用规则“${name}”吗？",
+                          "reload": "denoise-static-rule-crud"
+                        },
+                        {
+                          "type": "button",
+                          "label": "撤销",
+                          "level": "link",
+                          "className": "text-danger",
+                          "visibleOn": "${can_write && status !== 'REVOKED'}",
+                          "actionType": "ajax",
+                          "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/${id}/revoke",
+                          "confirmText": "确定撤销规则“${name}”吗？撤销后立即停止匹配，记录保留且无法重新启用。",
+                          "reload": "denoise-static-rule-crud"
+                        },
+                        {
+                          "type": "button",
+                          "label": "删除",
+                          "level": "link",
+                          "className": "text-danger",
+                          "visibleOn": "${can_write}",
+                          "actionType": "ajax",
+                          "api": "delete:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/${id}",
+                          "confirmText": "确定删除规则“${name}”吗？删除为软删除，历史决策仍保留。",
+                          "reload": "denoise-static-rule-crud"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "命中审计",
+              "body": [
+                {
+                  "type": "crud",
+                  "name": "denoise-suppression-crud",
+                  "api": {
+                    "method": "get",
+                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/suppressions",
+                    "adaptor": "var p=payload||{},d=p.data||{};if(p.status!==undefined&&p.status!==0){return {status:p.status,msg:p.msg||'命中审计接口不可用'};}var items=Array.isArray(d.items)?d.items:[];return {status:0,msg:'',data:{rows:items,total:Number(d.total||0)}};"
+                  },
+                  "defaultParams": {
+                    "page": 1,
+                    "perPage": 20
+                  },
+                  "filter": {
+                    "title": "命中检索",
+                    "body": [
+                      {
+                        "type": "input-datetime",
+                        "name": "from",
+                        "label": "开始时间",
+                        "clearable": true,
+                        "format": "YYYY-MM-DD HH:mm:ss",
+                        "inputFormat": "YYYY-MM-DD HH:mm:ss",
+                        "valueFormat": "YYYY-MM-DDTHH:mm:ssZ",
+                        "timeZone": "Asia/Shanghai",
+                        "displayTimeZone": "Asia/Shanghai",
+                        "placeholder": "默认最近 24 小时"
+                      },
+                      {
+                        "type": "input-datetime",
+                        "name": "to",
+                        "label": "结束时间",
+                        "clearable": true,
+                        "format": "YYYY-MM-DD HH:mm:ss",
+                        "inputFormat": "YYYY-MM-DD HH:mm:ss",
+                        "valueFormat": "YYYY-MM-DDTHH:mm:ssZ",
+                        "timeZone": "Asia/Shanghai",
+                        "displayTimeZone": "Asia/Shanghai",
+                        "placeholder": "默认当前时间"
+                      },
+                      {
+                        "type": "input-text",
+                        "name": "source_id",
+                        "label": "数据源ID",
+                        "clearable": true
+                      },
+                      {
+                        "type": "input-number",
+                        "name": "static_rule_id",
+                        "label": "白名单规则ID",
+                        "clearable": true
+                      },
+                      {
+                        "type": "select",
+                        "name": "static_decision",
+                        "label": "命中类型",
+                        "clearable": true,
+                        "options": [
+                          {
+                            "label": "上游已处理 UPSTREAM_HANDLED",
+                            "value": "UPSTREAM_HANDLED"
+                          },
+                          {
+                            "label": "白名单 WHITELIST",
+                            "value": "WHITELIST"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "input-text",
+                        "name": "keyword",
+                        "label": "关键字",
+                        "placeholder": "event_uid / result_id / 抑制原因",
+                        "clearable": true
+                      }
+                    ],
+                    "actions": [
+                      {
+                        "type": "reset",
+                        "label": "重置"
+                      },
+                      {
+                        "type": "submit",
+                        "label": "查询",
+                        "level": "primary"
+                      }
+                    ]
+                  },
+                  "columnsTogglable": "auto",
+                  "placeholder": "暂无命中记录",
+                  "columns": [
+                    {
+                      "name": "event_uid",
+                      "label": "事件UID",
+                      "width": 230,
+                      "copyable": true
+                    },
+                    {
+                      "name": "updated_at",
+                      "label": "决策时间",
+                      "type": "datetime",
+                      "format": "YYYY-MM-DD HH:mm:ss",
+                      "displayTimeZone": "Asia/Shanghai",
+                      "width": 190
+                    },
+                    {
+                      "name": "static_decision",
+                      "label": "命中类型",
+                      "width": 160
+                    },
+                    {
+                      "name": "static_rule_id",
+                      "label": "白名单规则ID",
+                      "width": 120
+                    },
+                    {
+                      "name": "suppress_reason",
+                      "label": "抑制原因",
+                      "type": "tpl",
+                      "tpl": "<span class=\"text-truncate d-inline-block\" style=\"max-width:420px\">${suppress_reason}</span>",
+                      "popOver": {
+                        "trigger": "hover",
+                        "body": {
+                          "type": "tpl",
+                          "tpl": "<div style=\"white-space:pre-wrap;max-width:560px\">${suppress_reason}</div>"
+                        }
+                      }
+                    },
+                    {
+                      "type": "operation",
+                      "label": "操作",
+                      "width": 90,
+                      "buttons": [
+                        {
+                          "type": "button",
+                          "label": "事件详情",
+                          "level": "link",
+                          "actionType": "url",
+                          "url": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail-event?record_id=${event_uid}",
+                          "blank": true
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

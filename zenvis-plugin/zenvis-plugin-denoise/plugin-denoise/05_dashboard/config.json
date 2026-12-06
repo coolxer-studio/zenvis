@@ -1,0 +1,8 @@
+[
+  {
+    "name": "日志降噪态势",
+    "code": "com.coolxer.plugin.denoise.dashboard.overview",
+    "type": "HTML_PAGE",
+    "html_path": "denoise-overview.html"
+  }
+]

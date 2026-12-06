@@ -204,8 +204,10 @@
       const withApiBaseUrl = function (path) {
         return apiBaseUrl + (path.charAt(0) === '/' ? path : '/' + path);
       };
+      const configUrl = '/api/v1/config/' + encodeURIComponent(pageConfig || '')
+        + '/get?file_name=index.json&_t=' + Date.now();
       // 请求 JSON 配置
-      axios.get(withApiBaseUrl('/api/v1/config/' + encodeURIComponent(pageConfig || '') + '/get?file_name=index.json')).then(function (response) {
+      axios.get(withApiBaseUrl(configUrl)).then(function (response) {
         var amisJSON = response.data; // 获取到的 JSON 配置
         if (!amisJSON || typeof amisJSON !== 'object' || !amisJSON.type) {
           throw new Error((amisJSON && amisJSON.msg) || '低代码页面配置无效');

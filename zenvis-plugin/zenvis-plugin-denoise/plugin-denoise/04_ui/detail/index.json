@@ -1,0 +1,1751 @@
+{
+  "type": "page",
+  "title": "BTW 原始日志详情",
+  "subTitle": "根据实体类型与 Zenvis 内置记录 ID 展示 BTW 原始日志 v3.0 记录的全部业务属性",
+  "body": [
+    {
+      "type": "alert",
+      "level": "warning",
+      "showIcon": true,
+      "visibleOn": "${!entity || !record_id}",
+      "body": "详情链接缺少实体类型或 Zenvis 内置记录 ID，无法查询当前记录。"
+    },
+    {
+      "type": "alert",
+      "level": "warning",
+      "showIcon": true,
+      "visibleOn": "${!!entity && !!record_id && entity !== 'denoise_btw_0001_controlled_event' && entity !== 'denoise_btw_0002_security_threat_event' && entity !== 'denoise_btw_0003_propagation_event' && entity !== 'denoise_btw_0004_topic_event'}",
+      "body": "当前实体类型不受该插件详情页面支持：${entity}"
+    },
+    {
+      "type": "service",
+      "name": "record_detail_0001",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/entity/denoise_btw_0001_controlled_event/${record_id}/view",
+        "sendOn": "${entity === 'denoise_btw_0001_controlled_event' && !!record_id}",
+        "adaptor": "var response = payload || {}; var data = response.data || {}; var normalizeJson = function(value) { var current = value; for (var depth = 0; depth < 2 && typeof current === 'string'; depth++) { var text = current.trim(); if (!text) return {_raw: current}; try { current = JSON.parse(text); } catch (error) { return {_raw: current}; } } return current && typeof current === 'object' ? current : {_raw: current}; }; data.detail_info_json = normalizeJson(data.detail_info); response.data = data; return response;"
+      },
+      "body": [
+        {
+          "type": "alert",
+          "level": "info",
+          "showIcon": true,
+          "body": "木马和僵尸网络受控事件，平台记录 ID：${record_id}"
+        },
+        {
+          "type": "property",
+          "title": "0001 木马和僵尸网络受控事件详细信息（v3.0）",
+          "column": 2,
+          "items": [
+            {
+              "label": "平台记录ID",
+              "content": "${zenvis_id | default:'-'}",
+              "remark": "Zenvis 为当前记录自动生成的唯一 UUID，用于详情、更新和删除接口。",
+              "span": 2
+            },
+            {
+              "label": "入库时间",
+              "content": "${zenvis_insert_time | default:'-'}",
+              "remark": "Zenvis 自动记录的数据入库时间。",
+              "span": 2
+            },
+            {
+              "label": "版本号",
+              "content": "${version | default:'-'}",
+              "remark": "协议版本格式：主版本号.副版本号，本规范主版本号为3，副版本号为0，即3.0"
+            },
+            {
+              "label": "事件唯一编号",
+              "content": "${event_id | default:'-'}",
+              "remark": "区别每条上报日志的唯一标识，以上报系统编号（1--移动恶意程序、2--僵木蠕、3--态势感知、4--物联网、5--IDC）+事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南》附录）+生成时间（YYYYMMDDHHMMSSmmm）+三位序列号（001~999）"
+            },
+            {
+              "label": "规则 ID",
+              "content": "${rule_id | default:'-'}",
+              "remark": "事件触发规则的唯一编号，确保每个规则有独立标识，避免重复，规则编号要求可追溯。；规则编号说明：6位厂商代码+三级事件分类编号+20位企业自定义规则编号"
+            },
+            {
+              "label": "采集设备编号",
+              "content": "${device_id | default:'-'}",
+              "remark": "监测设备编号信息"
+            },
+            {
+              "label": "采集设备供应商",
+              "content": "${device_vendor | default:'-'}",
+              "remark": "监测设备厂商名称，（见《基础电信企业网络安全系列平台通用数据代码表》附录）厂商名称代码表"
+            },
+            {
+              "label": "采集设备型号",
+              "content": "${device_type | default:'-'}",
+              "remark": "监测设备型号"
+            },
+            {
+              "label": "采集设备软件版本信息",
+              "content": "${device_version | default:'-'}",
+              "remark": "监测设备软件版本号"
+            },
+            {
+              "label": "信息类别",
+              "content": "${info_category | default:'-'}",
+              "remark": "01-恶意网络资源；02-恶意程序；03-安全隐患；04-安全事件；05-定制恶意规则；09-其他；该数据的信息类别必填：02或04"
+            },
+            {
+              "label": "事件分类",
+              "content": "${event_type | default:'-'}",
+              "remark": "事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南》附录）"
+            },
+            {
+              "label": "事件涉及领域",
+              "content": "${involved_area | default:'-'}",
+              "remark": "枚举范围见《基础电信企业网络安全系列平台通用数据代码表》所属领域类型枚举表，涉及多个用“,”分隔"
+            },
+            {
+              "label": "发现时间",
+              "content": "${found_time | default:'-'}",
+              "remark": "监测到主机受控的时间，YYYY-MM-DD hh:mm:ss（英文半角格式）"
+            },
+            {
+              "label": "处置结果",
+              "content": "${disposition_result | default:'-'}",
+              "remark": "“0”表示未处置，“1”表示已处置"
+            },
+            {
+              "label": "处置措施",
+              "content": "${disposition_measure | default:'-'}",
+              "remark": "如已处置，填写处置方式，例如：受控主机已断网；如未处置，处置结果为“无”"
+            },
+            {
+              "label": "受影响单位名称",
+              "content": "${organization_name | default:'-'}",
+              "remark": "受控端所属单位名称"
+            },
+            {
+              "label": "威胁方向",
+              "content": "${event_direction | default:'-'}",
+              "remark": "攻击方向：；1- 源IP为攻击端/主控端/传播端；2- 目的IP为攻击端/主控端/传播端；3- 无威胁方向"
+            },
+            {
+              "label": "源 IP类型",
+              "content": "${src_ip_type | default:'-'}",
+              "remark": "IPV4 用“0”表示，IPV6 用“1”表示"
+            },
+            {
+              "label": "目的 IP类型",
+              "content": "${dst_ip_type | default:'-'}",
+              "remark": "IPV4 用“0”表示，IPV6 用“1”表示"
+            },
+            {
+              "label": "源 ip地址",
+              "content": "${src_ip | default:'-'}",
+              "remark": "源 IP 地址，IPV4 地址用“点分十进制”表示，IPV6 地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，并采用大写英文字母"
+            },
+            {
+              "label": "源端口",
+              "content": "${src_port | default:'-'}",
+              "remark": "源端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。"
+            },
+            {
+              "label": "目的 IP地址",
+              "content": "${dst_ip | default:'-'}",
+              "remark": "目标 IP 地址，IPV4 地址用“点分十进制”表示，IPV6 地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，并采用大写英文字母"
+            },
+            {
+              "label": "目的端口",
+              "content": "${dst_port | default:'-'}",
+              "remark": "目标端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。"
+            },
+            {
+              "label": "源 IP所属地区",
+              "content": "${src_ip_province | default:'-'}",
+              "remark": "源 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台通用数据代码表》中国省市代码表"
+            },
+            {
+              "label": "目的 IP所属地区",
+              "content": "${dst_ip_province | default:'-'}",
+              "remark": "目的 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台接口规范通用数据代码表》中国省市代码表"
+            },
+            {
+              "label": "客户端主机的ID",
+              "content": "${m_id | join:'、' | default:'-'}",
+              "remark": "客户端主机的 ID，如果涉及多个 ID，用“,” 分隔。ID 需与受攻击端信息一一对应"
+            },
+            {
+              "label": "受影响域名",
+              "content": "${affect_domain | default:'-'}",
+              "remark": "受影响域名"
+            },
+            {
+              "label": "解决方案",
+              "content": "${solution | default:'-'}",
+              "remark": "填写可解决该类安全事件的方案，例如：使用杀毒软件对受控主机进行查杀"
+            },
+            {
+              "label": "传输层协议类型",
+              "content": "${protocol_type | default:'-'}",
+              "remark": "1-TCP；2-UDP；3-其他"
+            },
+            {
+              "label": "应用层协议类型",
+              "content": "${application_protocol | default:'-'}",
+              "remark": "应用层协议类型，见《基础电信企业网络安全系列平台接口规范通用数据代码表》应用层协议类型代码表"
+            },
+            {
+              "label": "备注",
+              "content": "${remarks | default:'-'}",
+              "remark": "受控事件描述，包括但不限于：恶意软件类型，恶意软件名，恶意样本文件名称，恶意程序样本，恶意样本MD5，恶意样本SHA1，恶意样本数量，邮件发件人地址，邮件收件人地址，文件大小，文件下载的 URL 等",
+              "span": 2
+            },
+            {
+              "label": "载荷片段",
+              "content": {
+                "type": "flex",
+                "justify": "space-between",
+                "alignItems": "flex-start",
+                "items": [
+                  {
+                    "type": "tpl",
+                    "tpl": "${payload | join:'、' | default:'-'}",
+                    "style": {
+                      "flex": "1",
+                      "minWidth": 0,
+                      "wordBreak": "break-all",
+                      "whiteSpace": "pre-wrap"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "Base64解码",
+                    "icon": "fa fa-code",
+                    "level": "link",
+                    "size": "sm",
+                    "className": "m-l-sm",
+                    "actionType": "ajax",
+                    "disabledOn": "${!payload || payload.length === 0}",
+                    "api": {
+                      "method": "post",
+                      "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/payload/base64/decode",
+                      "data": {
+                        "payload_input": "${payload}"
+                      },
+                      "requestAdaptor": "var value = api.data.payload_input; var values = Array.isArray(value) ? value : [value]; api.data = {payloads: values.filter(function(item) { return item !== undefined && item !== null && String(item).trim() !== ''; }).map(function(item) { return String(item); })}; return api;",
+                      "adaptor": "var data = payload || {}; var segments = Array.isArray(data.segments) ? data.segments : []; data.decodedText = segments.map(function(item) { if (item.text_preview !== undefined && item.text_preview !== null) return String(item.text_preview); if (item.textPreview !== undefined && item.textPreview !== null) return String(item.textPreview); return item.error ? String(item.error) : ''; }).join('\\n\\n'); var failedCount = data.failed_count !== undefined ? data.failed_count : data.failedCount; return {status: 0, msg: failedCount > 0 ? '部分片段解码失败' : 'Base64 解码完成', data: data};"
+                    },
+                    "feedback": {
+                      "title": "Payload Base64 解码结果",
+                      "size": "lg",
+                      "body": {
+                        "type": "tpl",
+                        "tpl": "<pre style=\"max-height:520px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0\"><%- data.decodedText %></pre>"
+                      }
+                    }
+                  }
+                ]
+              },
+              "remark": "payload部分需要记录每个命中威胁特征部分的请求报文和响应报文，如果特征命中响应报文，则不需要上报请求报文；原始串长度不超过4554字节，每个报文采用base64编码，多个报文以英文逗号进行分割，多段报文base64后长度超出6092，丢弃最后一段报文；基于统计类规则的安全事件需记录一次攻击的内容；针对多威胁特征跨包检测规则，需要记录命中全部威胁特征时的报文，如果有响应报文需上报对应的响应报文；载荷内容为空的统一填写base64编码的内层IP头信息(ipHdr)。",
+              "span": 2
+            },
+            {
+              "label": "危害等级",
+              "content": "${severity | default:'-'}",
+              "remark": "1：高危，2：中危，3：低危"
+            },
+            {
+              "label": "攻击阶段",
+              "content": "${kill_chain | default:'-'}",
+              "remark": "杀伤链阶段:0-侦察跟踪；1-武器构建；2-载荷投递；3-漏洞利用；4-安装植入；5-命令与控制；6-目标达成；7-其他"
+            },
+            {
+              "label": "行业分类（大类）",
+              "content": "${industry | default:'-'}",
+              "remark": "枚举范围见《基础电信企业网络安全系列平台通用数据代码表》行业分类枚举表"
+            },
+            {
+              "label": "行业分类（小类）",
+              "content": "${sub_industry | default:'-'}",
+              "remark": "枚举范围见《基础电信企业网络安全系列平台通用数据代码表》行业分类枚举表"
+            },
+            {
+              "label": "可信度",
+              "content": "${reliability | default:'-'}",
+              "remark": "3：高可信；2：中可信；1：低可信"
+            },
+            {
+              "label": "事件详细描述",
+              "content": "${description | default:'-'}",
+              "remark": "如：感染僵尸网络家族 Mirai",
+              "span": 2
+            },
+            {
+              "label": "受影响企业性质",
+              "content": "${organization_type | default:'-'}",
+              "remark": "企业类型，如：国有企业，参考《基础电信企业网络安全系列平台接口规范通用数据代码表》企业性质对照表"
+            },
+            {
+              "label": "运营商编码",
+              "content": "${comcode | default:'-'}",
+              "remark": "运营商编码，见《基础电信企业网络安全系列平台通用数据代码表》运营商代码表"
+            },
+            {
+              "label": "上报省份",
+              "content": "${area | default:'-'}",
+              "remark": "上报省份，见《基础电信企业网络安全系列平台通用数据代码表》中国省市代码表"
+            },
+            {
+              "label": "URL地址",
+              "content": "${url | default:'-'}",
+              "remark": "采用 base64 编码后的 URL(HTTP 协议需要留存 URL)",
+              "span": 2
+            },
+            {
+              "label": "告警关联的恶意样本的MD5",
+              "content": "${malware_md5 | default:'-'}",
+              "remark": "恶意样本的MD5，如：71eb4405ef85b284c041001bc772ee25"
+            },
+            {
+              "label": "告警关联的恶意样本SHA1",
+              "content": "${malware_sha1 | default:'-'}",
+              "remark": "恶意样本的SHA1，如：c4695850b7b4c588080045fbed69a2329a4efa5d"
+            },
+            {
+              "label": "告警关联的恶意样本SHA256",
+              "content": "${malware_sha256 | default:'-'}",
+              "remark": "恶意样本的SHA256，如：dffd6021bb2bd5b0af676290809ec3a53191dd81c7f70a4b28688a362182986f"
+            },
+            {
+              "label": "恶意样本回联的域名",
+              "content": "${back_conn_domain | default:'-'}",
+              "remark": "恶意样本回联的域名信息"
+            },
+            {
+              "label": "恶意样本回联的邮箱",
+              "content": "${back_conn_email | default:'-'}",
+              "remark": "恶意样本回联的邮箱信息"
+            },
+            {
+              "label": "恶意样本回联的IP",
+              "content": "${back_conn_ip | default:'-'}",
+              "remark": "恶意样本回联的IP地址"
+            },
+            {
+              "label": "恶意样本进程名称",
+              "content": "${process_name | default:'-'}",
+              "remark": "恶意样本运行执行的进程名称"
+            },
+            {
+              "label": "恶意样本SM3",
+              "content": "${malware_sm3 | default:'-'}",
+              "remark": "恶意样本的SM3，如：0AC0A9FEF0D212AA76A3C431F793853C89eb4405ef85b599c041001bc772ee25"
+            },
+            {
+              "label": "黑客组织",
+              "content": "${hacker_organization | default:'-'}",
+              "remark": "恶意样本归属的黑客组织的名称，如：匿名者"
+            },
+            {
+              "label": "证书版本号",
+              "content": "${cert_info_version | default:'-'}",
+              "remark": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书版本号字符串，例如1、2、3"
+            },
+            {
+              "label": "证书序列号",
+              "content": "${cert_info_serial_number | default:'-'}",
+              "remark": "填写证书的唯一序列号，TLS/SSL加密流量时填写X.509格式的证书信息"
+            },
+            {
+              "label": "证书签名算法",
+              "content": "${cert_info_algorithm | default:'-'}",
+              "remark": "填写证书签名算法，TLS/SSL加密流量时填写X.509格式的证书信息"
+            },
+            {
+              "label": "证书签发者信息",
+              "content": "${cert_info_issuer | default:'-'}",
+              "remark": "填写签发证书的实体名称，TLS/SSL加密流量时填写X.509格式的证书信息",
+              "span": 2
+            },
+            {
+              "label": "证书有效期",
+              "content": "${cert_info_validity | default:'-'}",
+              "remark": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书有效期，格式为：“证书有效期起始时间,证书有效期终止时间”。",
+              "span": 2
+            },
+            {
+              "label": "证书主体信息",
+              "content": "${cert_info_subject | default:'-'}",
+              "remark": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书主体的实体名称。",
+              "span": 2
+            },
+            {
+              "label": "企业侧上报消息时间",
+              "content": "${area_send_time | default:'-'}",
+              "remark": "企业侧上报消息时间，如：yyyy-MM-dd HH:mm:ss（英文半角格式）"
+            },
+            {
+              "label": "命中的规则包数",
+              "content": "${rule_desc_packets | default:'-'}",
+              "remark": "命中的规则包数"
+            },
+            {
+              "label": "User-Agent",
+              "content": "${user_agent | default:'-'}",
+              "remark": "User-Agent"
+            },
+            {
+              "label": "Content-type",
+              "content": "${content_type | default:'-'}",
+              "remark": "Content-type"
+            },
+            {
+              "label": "域名",
+              "content": "${domain | default:'-'}",
+              "remark": "域名"
+            },
+            {
+              "label": "是否攻击成功",
+              "content": "${attack_status | default:'-'}",
+              "remark": "1：攻击成功；2：攻击失败；3：攻击尝试；4：状态未知；可参考以下方式进行判定：；a.可利用Snort规则内容对事件结果状态进行判断是否失陷或是否攻击成功，根据规则对事件进行标记处理；；b.可通过攻击载荷判断攻击成功或失败；；c.可基于请求和响应信息判断攻击成功或失败，如响应码为404或400，则基本确认攻击失败，响应码（如200）可判断攻击成功；；d.部分漏洞利用事件具有特定特征，可通过分析响应特征判断攻击的成功与否。"
+            },
+            {
+              "label": "源IP设备指纹",
+              "content": "${src_ip_id | default:'-'}",
+              "remark": "源IP设备的唯一性标识"
+            },
+            {
+              "label": "目的IP设备指纹",
+              "content": "${dst_ip_id | default:'-'}",
+              "remark": "目的IP设备的唯一性标识"
+            },
+            {
+              "label": "采集设备ID",
+              "content": "${acquisition_equipment_id | default:'-'}",
+              "remark": "采集设备ID"
+            },
+            {
+              "label": "目标资产类型",
+              "content": "${asset_type | default:'-'}",
+              "remark": "目标资产类型"
+            },
+            {
+              "label": "目标资产所在系统",
+              "content": "${asset_system | default:'-'}",
+              "remark": "目标资产所在系统"
+            },
+            {
+              "label": "目标资产名称",
+              "content": "${asset_name | default:'-'}",
+              "remark": "目标资产名称"
+            },
+            {
+              "label": "目标资产ID",
+              "content": "${asset_id | default:'-'}",
+              "remark": "目标资产ID"
+            },
+            {
+              "label": "目标资产责任人",
+              "content": "${asset_owner | default:'-'}",
+              "remark": "目标资产责任人"
+            },
+            {
+              "label": "目标设备类型",
+              "content": "${target_equipment_type | default:'-'}",
+              "remark": "目标设备类型"
+            },
+            {
+              "label": "上行流量",
+              "content": "${ul_traffic | default:'-'}",
+              "remark": "上行流量，单位：byte"
+            },
+            {
+              "label": "下行流量",
+              "content": "${dl_traffic | default:'-'}",
+              "remark": "下行流量，单位：byte"
+            },
+            {
+              "label": "上行包数量",
+              "content": "${ul_packets | default:'-'}",
+              "remark": "上行包数量，单位:个"
+            },
+            {
+              "label": "下行包数量",
+              "content": "${dl_packets | default:'-'}",
+              "remark": "下行包数量，单位:个"
+            }
+          ]
+        }
+      ],
+      "visibleOn": "${entity === 'denoise_btw_0001_controlled_event'}"
+    },
+    {
+      "type": "service",
+      "name": "record_detail_0002",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/entity/denoise_btw_0002_security_threat_event/${record_id}/view",
+        "sendOn": "${entity === 'denoise_btw_0002_security_threat_event' && !!record_id}",
+        "adaptor": "var response = payload || {}; var data = response.data || {}; var normalizeJson = function(value) { var current = value; for (var depth = 0; depth < 2 && typeof current === 'string'; depth++) { var text = current.trim(); if (!text) return {_raw: current}; try { current = JSON.parse(text); } catch (error) { return {_raw: current}; } } return current && typeof current === 'object' ? current : {_raw: current}; }; data.detail_info_json = normalizeJson(data.detail_info); data.event_extend_info_json = normalizeJson(data.event_extend_info); response.data = data; return response;"
+      },
+      "body": [
+        {
+          "type": "alert",
+          "level": "info",
+          "showIcon": true,
+          "body": "网络安全威胁事件，平台记录 ID：${record_id}"
+        },
+        {
+          "type": "property",
+          "title": "0002 网络安全威胁事件详细信息（v3.0）",
+          "column": 2,
+          "items": [
+            {
+              "label": "平台记录ID",
+              "content": "${zenvis_id | default:'-'}",
+              "remark": "Zenvis 为当前记录自动生成的唯一 UUID，用于详情、更新和删除接口。",
+              "span": 2
+            },
+            {
+              "label": "入库时间",
+              "content": "${zenvis_insert_time | default:'-'}",
+              "remark": "Zenvis 自动记录的数据入库时间。",
+              "span": 2
+            },
+            {
+              "label": "版本号",
+              "content": "${version | default:'-'}",
+              "remark": "协议版本格式：主版本号.副版本号，本规范主版本号为3，副版本号为0，即3.0本规范主版本号为3，副版本号为0，即3.0"
+            },
+            {
+              "label": "事件唯一编号",
+              "content": "${event_id | default:'-'}",
+              "remark": "区别每条上报日志的唯一标识，以上报系统编号（1--移动恶意程序、2--僵木蠕、3--态势感知、4--物联网、5--IDC）+事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南》附录）+生成时间（YYYYMMDDHHMMSSmmm）+三位序列号（001~999）"
+            },
+            {
+              "label": "规则 ID",
+              "content": "${rule_id | default:'-'}",
+              "remark": "事件触发规则的唯一编号，确保每个规则有独立标识，避免重复，规则编号要求可追溯。；规则编号说明：6位厂商代码+三级事件分类编号+20位企业自定义规则编号"
+            },
+            {
+              "label": "采集设备编号",
+              "content": "${device_id | default:'-'}",
+              "remark": "监测设备编号信息"
+            },
+            {
+              "label": "采集设备供应商",
+              "content": "${device_vendor | default:'-'}",
+              "remark": "监测设备厂商名称，（见《基础电信企业网络安全系列平台通用数据代码表》附录）厂商名称代码表"
+            },
+            {
+              "label": "采集设备型号",
+              "content": "${device_type | default:'-'}",
+              "remark": "监测设备型号"
+            },
+            {
+              "label": "采集设备软件版本信息",
+              "content": "${device_version | default:'-'}",
+              "remark": "监测设备软件版本号"
+            },
+            {
+              "label": "信息类别",
+              "content": "${info_category | default:'-'}",
+              "remark": "01-恶意网络资源；02-恶意程序；03-安全隐患；04-安全事件；05-定制恶意规则；09-其他；该数据的信息类别必填：04"
+            },
+            {
+              "label": "事件分类",
+              "content": "${event_type | default:'-'}",
+              "remark": "事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南2.0》附录）"
+            },
+            {
+              "label": "事件涉及领域",
+              "content": "${involved_area | default:'-'}",
+              "remark": "枚举范围见《基础电信企业网络安全系列平台通用数据代码表》所属领域类型枚举表，涉及多个用“,”分隔"
+            },
+            {
+              "label": "事件描述",
+              "content": "${description | default:'-'}",
+              "remark": "攻击事件描述",
+              "span": 2
+            },
+            {
+              "label": "发现时间",
+              "content": "${found_time | default:'-'}",
+              "remark": "监测到攻击的时间，YYYY-MM-DD hh:mm:ss（英文半角格式）"
+            },
+            {
+              "label": "源 IP 类型",
+              "content": "${src_ip_type | default:'-'}",
+              "remark": "IPV4 用“0”表示，IPV6 用“1”表示"
+            },
+            {
+              "label": "目的 IP 类型",
+              "content": "${dst_ip_type | default:'-'}",
+              "remark": "IPV4 用“0”表示，IPV6 用“1”表示"
+            },
+            {
+              "label": "源 IP",
+              "content": "${src_ip | default:'-'}",
+              "remark": "IPV4 地址用“点分十进制”表示，IPV6 地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，并采用大写英文字母"
+            },
+            {
+              "label": "目的 IP",
+              "content": "${dst_ip | default:'-'}",
+              "remark": "IPV4 地址用“点分十进制”表示，IPV6 地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，并采用大写英文字母"
+            },
+            {
+              "label": "源端口",
+              "content": "${src_port | default:'-'}",
+              "remark": "源端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。"
+            },
+            {
+              "label": "目的端口",
+              "content": "${dst_port | default:'-'}",
+              "remark": "目的端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。"
+            },
+            {
+              "label": "传输层协议类型",
+              "content": "${protocol_type | default:'-'}",
+              "remark": "1-TCP；2-UDP；3-其他"
+            },
+            {
+              "label": "应用层协议类型",
+              "content": "${application_protocol | default:'-'}",
+              "remark": "应用层协议类型，见《基础电信企业网络安全系列平台通用数据代码表》应用层协议类型代码表"
+            },
+            {
+              "label": "源IP所在国家名",
+              "content": "${src_ip_country | default:'-'}",
+              "remark": "源IP所在国家中文名，见《基础电信企业网络安全系列平台接口规范通用数据代码表》国家及地区电话代码表"
+            },
+            {
+              "label": "源 IP 所属地区",
+              "content": "${src_ip_province | default:'-'}",
+              "remark": "源 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台接口规范通用数据代码表》中国省市代码表"
+            },
+            {
+              "label": "源 IP 所属运营商",
+              "content": "${src_isp_name | default:'-'}",
+              "remark": "运营商编码，见《基础电信企业网络安全系列平台通用数据代码表》运营商代码表"
+            },
+            {
+              "label": "目的 IP 所在国家名",
+              "content": "${dst_ip_country | default:'-'}",
+              "remark": "目的 IP 所在国家中文名，见《基础电信企业网络安全系列平台接口规范通用数据代码表》国家及地区代码表"
+            },
+            {
+              "label": "目的 IP 所属地区",
+              "content": "${dst_ip_province | default:'-'}",
+              "remark": "目的 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台接口规范通用数据代码表》中国省市代码表"
+            },
+            {
+              "label": "目的 IP 所属运营商",
+              "content": "${dst_isp_name | default:'-'}",
+              "remark": "运营商编码，见《基础电信企业网络安全系列平台通用数据代码表》运营商代码表"
+            },
+            {
+              "label": "受影响单位名称",
+              "content": "${organization_name | default:'-'}",
+              "remark": "被攻击对象所属单位名称"
+            },
+            {
+              "label": "威胁方向",
+              "content": "${event_direction | default:'-'}",
+              "remark": "攻击方向：；1- 源IP为攻击端/主控端/传播端；2- 目的IP为攻击端/主控端/传播端；3- 无威胁方向"
+            },
+            {
+              "label": "上行流量",
+              "content": "${ul_traffic | default:'-'}",
+              "remark": "上行流量，单位：byte"
+            },
+            {
+              "label": "下行流量",
+              "content": "${dl_traffic | default:'-'}",
+              "remark": "下行流量，单位：byte"
+            },
+            {
+              "label": "上行包数量",
+              "content": "${ul_packets | default:'-'}",
+              "remark": "上行包数量，单位:个"
+            },
+            {
+              "label": "下行包数量",
+              "content": "${dl_packets | default:'-'}",
+              "remark": "下行包数量，单位:个"
+            },
+            {
+              "label": "载荷片段",
+              "content": {
+                "type": "flex",
+                "justify": "space-between",
+                "alignItems": "flex-start",
+                "items": [
+                  {
+                    "type": "tpl",
+                    "tpl": "${payload | join:'、' | default:'-'}",
+                    "style": {
+                      "flex": "1",
+                      "minWidth": 0,
+                      "wordBreak": "break-all",
+                      "whiteSpace": "pre-wrap"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "Base64解码",
+                    "icon": "fa fa-code",
+                    "level": "link",
+                    "size": "sm",
+                    "className": "m-l-sm",
+                    "actionType": "ajax",
+                    "disabledOn": "${!payload || payload.length === 0}",
+                    "api": {
+                      "method": "post",
+                      "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/payload/base64/decode",
+                      "data": {
+                        "payload_input": "${payload}"
+                      },
+                      "requestAdaptor": "var value = api.data.payload_input; var values = Array.isArray(value) ? value : [value]; api.data = {payloads: values.filter(function(item) { return item !== undefined && item !== null && String(item).trim() !== ''; }).map(function(item) { return String(item); })}; return api;",
+                      "adaptor": "var data = payload || {}; var segments = Array.isArray(data.segments) ? data.segments : []; data.decodedText = segments.map(function(item) { if (item.text_preview !== undefined && item.text_preview !== null) return String(item.text_preview); if (item.textPreview !== undefined && item.textPreview !== null) return String(item.textPreview); return item.error ? String(item.error) : ''; }).join('\\n\\n'); var failedCount = data.failed_count !== undefined ? data.failed_count : data.failedCount; return {status: 0, msg: failedCount > 0 ? '部分片段解码失败' : 'Base64 解码完成', data: data};"
+                    },
+                    "feedback": {
+                      "title": "Payload Base64 解码结果",
+                      "size": "lg",
+                      "body": {
+                        "type": "tpl",
+                        "tpl": "<pre style=\"max-height:520px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0\"><%- data.decodedText %></pre>"
+                      }
+                    }
+                  }
+                ]
+              },
+              "remark": "payload部分需要记录每个命中威胁特征部分的请求报文和响应报文，如果特征命中响应报文，则不需要上报请求报文；原始串长度不超过4554字节，每个报文采用base64编码，多个报文以英文逗号进行分割，多段报文base64后长度超出6092，丢弃最后一段报文；基于统计类规则的安全事件需记录一次攻击的内容；针对多威胁特征跨包检测规则，需要记录命中全部威胁特征时的报文，如果有响应报文需上报对应的响应报文；载荷内容为空的统一填写base64编码的内层IP头信息(ipHdr)。",
+              "span": 2
+            },
+            {
+              "label": "危害等级",
+              "content": "${severity | default:'-'}",
+              "remark": "1：高危；2：中危；3：低危"
+            },
+            {
+              "label": "备注",
+              "content": "${remarks | default:'-'}",
+              "remark": "对于邮件类协议应包括邮件发件人地址、邮件收件人地址、数据置信度等信息",
+              "span": 2
+            },
+            {
+              "label": "攻击阶段",
+              "content": "${kill_chain | default:'-'}",
+              "remark": "杀伤链阶段：0-侦察跟踪；1-武器构建；2-载荷投递；3-漏洞利用；4-安装植入；5-命令与控制；6-目标达成；7-其他"
+            },
+            {
+              "label": "行业分类（大类）",
+              "content": "${industry | default:'-'}",
+              "remark": "枚举范围见《基础电信企业网络安全系列平台通用数据代码表》行业分类枚举表"
+            },
+            {
+              "label": "行业分类（小类）",
+              "content": "${sub_industry | default:'-'}",
+              "remark": "枚举范围见《基础电信企业网络安全系列平台通用数据代码表》行业分类枚举表"
+            },
+            {
+              "label": "可信度",
+              "content": "${reliability | default:'-'}",
+              "remark": "3：高可信；2：中可信；1：低可信"
+            },
+            {
+              "label": "受影响企业性质",
+              "content": "${organization_type | default:'-'}",
+              "remark": "企业类型，如：国有企业，参考《基础电信企业网络安全系列平台接口规范通用数据代码表》企业性质对照表"
+            },
+            {
+              "label": "运营商编码",
+              "content": "${comcode | default:'-'}",
+              "remark": "运营商编码，见《基础电信企业网络安全系列平台通用数据代码表》运营商代码表"
+            },
+            {
+              "label": "上报省份",
+              "content": "${area | default:'-'}",
+              "remark": "上报省份，见《基础电信企业网络安全系列平台接口规范通用数据代码表（v2.0）》中国省市代码表"
+            },
+            {
+              "label": "URL 地址",
+              "content": "${url | default:'-'}",
+              "remark": "采用 base64 编码后的 URL(HTTP 协议需要留存 URL)",
+              "span": 2
+            },
+            {
+              "label": "告警关联的恶意样本的MD5",
+              "content": "${malware_md5 | default:'-'}",
+              "remark": "恶意样本的MD5，如：71eb4405ef85b284c041001bc772ee25"
+            },
+            {
+              "label": "告警关联的恶意样本SHA1",
+              "content": "${malware_sha1 | default:'-'}",
+              "remark": "恶意样本的SHA1，如：c4695850b7b4c588080045fbed69a2329a4efa5d"
+            },
+            {
+              "label": "告警关联的恶意样本SHA256",
+              "content": "${malware_sha256 | default:'-'}",
+              "remark": "恶意样本的SHA256，如：dffd6021bb2bd5b0af676290809ec3a53191dd81c7f70a4b28688a362182986f"
+            },
+            {
+              "label": "威胁事件状态",
+              "content": "${attack_status | default:'-'}",
+              "remark": "1：攻击成功；2：攻击失败；3：攻击尝试；4：状态未知；可参考以下方式进行判定：；a.可利用Snort规则内容对事件结果状态进行判断是否失陷或是否攻击成功，根据规则对事件进行标记处理；；b.可通过攻击载荷判断攻击成功或失败；；c.可基于请求和响应信息判断攻击成功或失败，如响应码为404或400，则基本确认攻击失败，响应码（如200）可判断攻击成功；；d.部分漏洞利用事件具有特定特征，可通过分析响应特征判断攻击的成功与否。"
+            },
+            {
+              "label": "被扫描攻击端口列表",
+              "content": "${port_list | default:'-'}",
+              "remark": "被扫描端口列表，多个端口之间用“,”隔开"
+            },
+            {
+              "label": "扫描攻击每分钟尝试次数",
+              "content": "${times_per_min | default:'-'}",
+              "remark": "每分钟扫描尝试次数"
+            },
+            {
+              "label": "扫描开始时间",
+              "content": "${start_time | default:'-'}",
+              "remark": "扫描开始的时间，如：YYYY-MM-DD hh:mm:ss（英文半角格式）"
+            },
+            {
+              "label": "事件扩展信息",
+              "content": {
+                "type": "json",
+                "value": "${event_extend_info_json | json}",
+                "levelExpand": 5,
+                "mutable": false,
+                "displayDataTypes": false,
+                "enableClipboard": true,
+                "quotesOnKeys": true,
+                "sortKeys": false,
+                "ellipsisThreshold": false
+              },
+              "remark": "事件扩展信息，采用JSON格式，用于存放事件的特有属性，详见网络安全威胁事件扩展信息表",
+              "span": 2
+            },
+            {
+              "label": "证书版本号",
+              "content": "${cert_info_version | default:'-'}",
+              "remark": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书版本号字符串，例如1、2、3。"
+            },
+            {
+              "label": "证书序列号",
+              "content": "${cert_info_serial_number | default:'-'}",
+              "remark": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书的唯一序列号。"
+            },
+            {
+              "label": "证书签名算法",
+              "content": "${cert_info_algorithm | default:'-'}",
+              "remark": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书签名算法。"
+            },
+            {
+              "label": "证书签发者信息",
+              "content": "${cert_info_issuer | default:'-'}",
+              "remark": "TLS/SSL加密流量时填写X.509格式的证书信息。；签写证书的实体名称。",
+              "span": 2
+            },
+            {
+              "label": "证书有效期",
+              "content": "${cert_info_validity | default:'-'}",
+              "remark": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书有效期，格式为：“证书有效期起始时间,证书有效期终止时间”。",
+              "span": 2
+            },
+            {
+              "label": "证书主体信息",
+              "content": "${cert_info_subject | default:'-'}",
+              "remark": "TLS/SSL加密流量时填写X.509格式的证书信息。；证书主体的实体名称。",
+              "span": 2
+            },
+            {
+              "label": "扫描结束时间",
+              "content": "${end_time | default:'-'}",
+              "remark": "扫描结束的时间，如：YYYY-MM-DD hh:mm:ss（英文半角格式）"
+            },
+            {
+              "label": "企业侧上报消息时间",
+              "content": "${area_send_time | default:'-'}",
+              "remark": "企业侧上报消息时间，如：yyyy-MM-dd HH:mm:ss（英文半角格式）"
+            },
+            {
+              "label": "payload数据长度",
+              "content": "${payload_length | default:'-'}",
+              "remark": "payload数据长度"
+            },
+            {
+              "label": "User-Agent",
+              "content": "${user_agent | default:'-'}",
+              "remark": "User-Agent"
+            },
+            {
+              "label": "Content-type",
+              "content": "${content_type | default:'-'}",
+              "remark": "Content-type"
+            },
+            {
+              "label": "采集设备IP地址",
+              "content": "${device_ip | default:'-'}",
+              "remark": "采集设备IP地址"
+            },
+            {
+              "label": "源IP主体信息",
+              "content": "${src_info | default:'-'}",
+              "remark": "源IP为IDC侧资源时必填，填写使用单位名称"
+            },
+            {
+              "label": "目的IP主体信息",
+              "content": "${dst_info | default:'-'}",
+              "remark": "目的IP为IDC侧资源时必填，填写使用单位名称"
+            },
+            {
+              "label": "域名",
+              "content": "${domain | default:'-'}",
+              "remark": "域名"
+            },
+            {
+              "label": "源IP设备指纹",
+              "content": "${src_ip_id | default:'-'}",
+              "remark": "源IP设备的唯一性标识"
+            },
+            {
+              "label": "目的IP设备指纹",
+              "content": "${dst_ip_id | default:'-'}",
+              "remark": "目的IP设备的唯一性标识"
+            },
+            {
+              "label": "目标资产类型",
+              "content": "${asset_type | default:'-'}",
+              "remark": "目标资产类型"
+            },
+            {
+              "label": "目标资产所在系统",
+              "content": "${asset_system | default:'-'}",
+              "remark": "目标资产所在系统"
+            },
+            {
+              "label": "目标资产名称",
+              "content": "${asset_name | default:'-'}",
+              "remark": "目标资产名称"
+            },
+            {
+              "label": "目标资产ID",
+              "content": "${asset_id | default:'-'}",
+              "remark": "目标资产ID"
+            },
+            {
+              "label": "目标资产责任人",
+              "content": "${asset_owner | default:'-'}",
+              "remark": "目标资产责任人"
+            },
+            {
+              "label": "目标设备类型",
+              "content": "${target_equipment_type | default:'-'}",
+              "remark": "目标设备类型"
+            }
+          ]
+        }
+      ],
+      "visibleOn": "${entity === 'denoise_btw_0002_security_threat_event'}"
+    },
+    {
+      "type": "service",
+      "name": "record_detail_0003",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/entity/denoise_btw_0003_propagation_event/${record_id}/view",
+        "sendOn": "${entity === 'denoise_btw_0003_propagation_event' && !!record_id}",
+        "adaptor": "var response = payload || {}; var data = response.data || {}; var normalizeJson = function(value) { var current = value; for (var depth = 0; depth < 2 && typeof current === 'string'; depth++) { var text = current.trim(); if (!text) return {_raw: current}; try { current = JSON.parse(text); } catch (error) { return {_raw: current}; } } return current && typeof current === 'object' ? current : {_raw: current}; }; data.detail_info_json = normalizeJson(data.detail_info); response.data = data; return response;"
+      },
+      "body": [
+        {
+          "type": "alert",
+          "level": "info",
+          "showIcon": true,
+          "body": "木马和僵尸网络传播事件，平台记录 ID：${record_id}"
+        },
+        {
+          "type": "property",
+          "title": "0003 木马和僵尸网络传播事件详细信息（v3.0）",
+          "column": 2,
+          "items": [
+            {
+              "label": "平台记录ID",
+              "content": "${zenvis_id | default:'-'}",
+              "remark": "Zenvis 为当前记录自动生成的唯一 UUID，用于详情、更新和删除接口。",
+              "span": 2
+            },
+            {
+              "label": "入库时间",
+              "content": "${zenvis_insert_time | default:'-'}",
+              "remark": "Zenvis 自动记录的数据入库时间。",
+              "span": 2
+            },
+            {
+              "label": "版本号",
+              "content": "${version | default:'-'}",
+              "remark": "协议版本格式：主版本号副版本号，本规范主版本号为3，副版本号为0，即3.0"
+            },
+            {
+              "label": "事件唯一编号",
+              "content": "${event_id | default:'-'}",
+              "remark": "区别每条上报日志的唯一标识，以上报系统编号（1--移动恶意程序、2--僵木蠕、3--态势感知、4--物联网、5--IDC）+事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南》附录）+生成时间（YYYYMMDDHHMMSSmmm）+三位序列号（001~999）"
+            },
+            {
+              "label": "规则 ID",
+              "content": "${rule_id | default:'-'}",
+              "remark": "事件触发规则的唯一编号，确保每个规则有独立标识，避免重复，规则编号要求可追溯。；规则编号说明：6位厂商代码+三级事件分类编号+20位企业自定义规则编号"
+            },
+            {
+              "label": "采集设备编号",
+              "content": "${device_id | default:'-'}",
+              "remark": "监测设备编号信息"
+            },
+            {
+              "label": "采集设备供应商",
+              "content": "${device_vendor | default:'-'}",
+              "remark": "监测设备厂商名称，（见《基础电信企业网络安全系列平台接口规范通用数据代码表》附录）厂商名称代码表"
+            },
+            {
+              "label": "采集设备型号",
+              "content": "${device_type | default:'-'}",
+              "remark": "监测设备型号"
+            },
+            {
+              "label": "采集设备软件版本信息",
+              "content": "${device_version | default:'-'}",
+              "remark": "监测设备软件版本号"
+            },
+            {
+              "label": "信息类别",
+              "content": "${info_category | default:'-'}",
+              "remark": "01-恶意网络资源；02-恶意程序；03-安全隐患；04-安全事件；05-定制恶意规则；09-其他；该数据的信息类别必填：02"
+            },
+            {
+              "label": "信息子类",
+              "content": "${info_type | default:'-'}",
+              "remark": "0201-计算机恶意程序；0202-移动恶意程序；0203-工控恶意程序；0204-物联网恶意程序；0299-其他"
+            },
+            {
+              "label": "事件分类",
+              "content": "${event_type | default:'-'}",
+              "remark": "事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南》附录）"
+            },
+            {
+              "label": "事件涉及领域",
+              "content": "${involved_area | default:'-'}",
+              "remark": "枚举范围见《基础电信企业网络安全系列平台接口规范通用数据代码表》所属领域类型枚举表，涉及多个用“,”分隔"
+            },
+            {
+              "label": "有害程序应用类型",
+              "content": "${app_type | default:'-'}",
+              "remark": "有害程序应用类型枚举，见《基础电信企业网络安全系列平台通用数据代码表》有害程序应用类型枚举表"
+            },
+            {
+              "label": "所属应用商店",
+              "content": "${app_store | default:'-'}",
+              "remark": "有害程序所属应用商店名称"
+            },
+            {
+              "label": "开发者名称",
+              "content": "${developer | default:'-'}",
+              "remark": "开发者名称"
+            },
+            {
+              "label": "影响设备类型",
+              "content": "${equipment_type | default:'-'}",
+              "remark": "有害程序影响的设备类型，枚举类型如《基础电信企业网络安全系列平台接口规范通用数据代码表》设备类型枚举表，涉及多个用“,”分隔设"
+            },
+            {
+              "label": "发现时间",
+              "content": "${found_time | default:'-'}",
+              "remark": "发现攻击的时间，YYYY-MM-DD hh:mm:ss（英文半角格式）"
+            },
+            {
+              "label": "有害程序名称",
+              "content": "${virus_name | default:'-'}",
+              "remark": "建议采用以下病毒标识方式：受影响操作系统编码.恶意代码属性分类编码.恶意代码名称.变种名称.[扩展字段]例如：；s.remote.dumusicplay.b 可参见《基础电信企业网络安全系列平台通用数据代码表》移动互联网恶意程序命名规范"
+            },
+            {
+              "label": "家族名称",
+              "content": "${family_name | default:'-'}",
+              "remark": "如：RLocker，参考《基础电信企业网络安全系列平台通用数据代码表》移动互联网恶意程序命名规范"
+            },
+            {
+              "label": "变种",
+              "content": "${variant | default:'-'}",
+              "remark": "如：a，参考《基础电信企业网络安全系列平台接口规范通用数据代码表》移动互联网恶意程序命名规范"
+            },
+            {
+              "label": "恶意样本文件名称",
+              "content": "${malware_name | default:'-'}",
+              "remark": "填写恶意样本文件全称，与上报的恶意样本文件名称一致"
+            },
+            {
+              "label": "有害程序样本",
+              "content": "${malware_sample | default:'-'}",
+              "remark": "是否有恶意程序的样本文件，；0-否；1-是；若“是”，则通过附件上报样本文件，详见 6.3.1.2 章节"
+            },
+            {
+              "label": "恶意样本的MD5",
+              "content": "${malware_md5 | default:'-'}",
+              "remark": "恶意样本的 MD5，如：71eb4405ef85b284c041001bc772ee25"
+            },
+            {
+              "label": "恶意样本SHA1",
+              "content": "${malware_sha1 | default:'-'}",
+              "remark": "恶意样本的 SHA1，如：c4695850b7b4c588080045fbed69a2329a4efa5d"
+            },
+            {
+              "label": "恶意样本SHA256",
+              "content": "${malware_sha256 | default:'-'}",
+              "remark": "恶意样本的SHA256，如：dffd6021bb2bd5b0af676290809ec3a53191dd81c7f70a4b28688a362182986f"
+            },
+            {
+              "label": "文件传输长度",
+              "content": "${file_len | default:'-'}",
+              "remark": "有害程序大小，单位：MB"
+            },
+            {
+              "label": "首次获取恶意样本时间",
+              "content": "${malware_catch_time | default:'-'}",
+              "remark": "YYYY-MM-DD hh:mm:ss（英文半角格式）"
+            },
+            {
+              "label": "操作系统",
+              "content": "${virus_os | default:'-'}",
+              "remark": "枚举范围见《基础电信企业网络安全系列平台接口规范通用数据代码表》操作系统枚举表"
+            },
+            {
+              "label": "受影响单位名称",
+              "content": "${organization_name | default:'-'}",
+              "remark": "受有害程序影响的单位名称"
+            },
+            {
+              "label": "威胁方向",
+              "content": "${event_direction | default:'-'}",
+              "remark": "攻击方向：；1- 源IP为攻击端/主控端/传播端；2- 目的IP为攻击端/主控端/传播端；3- 无威胁方向"
+            },
+            {
+              "label": "恶意行为描述",
+              "content": "${description | default:'-'}",
+              "remark": "用于请求者描述该恶意样本的典型行为",
+              "span": 2
+            },
+            {
+              "label": "解决方案",
+              "content": "${solution | default:'-'}",
+              "remark": "填写可解决该有害程序的方案，例如：关闭运行中的不明程序"
+            },
+            {
+              "label": "恶意样本数量",
+              "content": "${malware_count | default:'-'}",
+              "remark": "恶意样本数量"
+            },
+            {
+              "label": "感染对象",
+              "content": "${infection_app | default:'-'}",
+              "remark": "恶意程序感染应用名单，用逗号“,”分隔",
+              "span": 2
+            },
+            {
+              "label": "本地行为",
+              "content": "${local_behavior | default:'-'}",
+              "remark": "恶意程序在本地发生的恶意行为描述，如获取用户文件信息等"
+            },
+            {
+              "label": "网络行为",
+              "content": "${network_behavior | default:'-'}",
+              "remark": "恶意程序通过网络发生的恶意行为描述，如传输用户文件信息到指定邮箱等"
+            },
+            {
+              "label": "源 IP 类型",
+              "content": "${src_ip_type | default:'-'}",
+              "remark": "IPV4 用“0”表示，IPV6 用“1”表示"
+            },
+            {
+              "label": "目的 IP 类型",
+              "content": "${dst_ip_type | default:'-'}",
+              "remark": "IPV4 用“0”表示，IPV6 用“1”表示"
+            },
+            {
+              "label": "源 ip 地址",
+              "content": "${src_ip | default:'-'}",
+              "remark": "源 IP 地址，IPV4 地址用“点分十进制”表示，IPV6 地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，并采用大写英文字母"
+            },
+            {
+              "label": "源端口",
+              "content": "${src_port | default:'-'}",
+              "remark": "源端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。"
+            },
+            {
+              "label": "目的 IP 地址",
+              "content": "${dst_ip | default:'-'}",
+              "remark": "目标 IP 地址，IPV4 地址用“点分十进制”表示，IPV6 地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，并采用大写英文字母"
+            },
+            {
+              "label": "目的端口",
+              "content": "${dst_port | default:'-'}",
+              "remark": "目标端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。"
+            },
+            {
+              "label": "源 IP 所属地区",
+              "content": "${src_ip_province | default:'-'}",
+              "remark": "源 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台通用数据代码表》中国省市代码表"
+            },
+            {
+              "label": "目的 IP 所属地区",
+              "content": "${dst_ip_province | default:'-'}",
+              "remark": "目的 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台接口规范通用数据代码表（v2.0）》中国省市代码表"
+            },
+            {
+              "label": "备注",
+              "content": "${remarks | default:'-'}",
+              "remark": "对于邮件类协议应包括邮件发件人地址、邮件收件人地址、数据置信度等信息",
+              "span": 2
+            },
+            {
+              "label": "运营商编码",
+              "content": "${comcode | default:'-'}",
+              "remark": "运营商编码，见《基础电信企业网络安全系列平台接口规范通用数据代码表》运营商代码表"
+            },
+            {
+              "label": "上报省份",
+              "content": "${area | default:'-'}",
+              "remark": "上报省份，见《基础电信企业网络安全系列平台接口规范通用数据代码表》中国省市代码表"
+            },
+            {
+              "label": "URL 地址",
+              "content": "${url | default:'-'}",
+              "remark": "采用 base64 编码后的 URL(HTTP 协议需要留存 URL)",
+              "span": 2
+            },
+            {
+              "label": "传输层协议类型",
+              "content": "${protocol_type | default:'-'}",
+              "remark": "1-TCP；2-UDP；3-其他"
+            },
+            {
+              "label": "应用层协议类型",
+              "content": "${application_protocol | default:'-'}",
+              "remark": "应用层协议类型，见《基础电信企业网络安全系列平台通用数据代码表》应用层协议类型代码表"
+            },
+            {
+              "label": "恶意样本SM3",
+              "content": "${malware_sm3 | default:'-'}",
+              "remark": "恶意样本的SM3，如：0AC0A9FEF0D212AA76A3C431F793853C89eb4405ef85b599c041001bc772ee25"
+            },
+            {
+              "label": "黑客组织",
+              "content": "${hacker_organization | default:'-'}",
+              "remark": "恶意样本归属的黑客组织的名称，如：匿名者"
+            },
+            {
+              "label": "企业侧上报消息时间",
+              "content": "${area_send_time | default:'-'}",
+              "remark": "企业侧上报消息时间，如：yyyy-MM-dd HH:mm:ss（英文半角格式）"
+            },
+            {
+              "label": "发件人",
+              "content": "${sender | default:'-'}",
+              "remark": "发件人邮箱地址，应用层协议为SMTP时必填"
+            },
+            {
+              "label": "收件人",
+              "content": "${receiver | default:'-'}",
+              "remark": "收件人邮箱地址，应用层协议为IMAP、POP3时必填"
+            },
+            {
+              "label": "邮件标题",
+              "content": "${email_subject | default:'-'}",
+              "remark": "邮件标题，字段缺省可以为空，超过限制长度截断"
+            },
+            {
+              "label": "邮件正文",
+              "content": "${email_content | default:'-'}",
+              "remark": "邮件正文内容，采用base64编码，字段缺省可以为空，超过限制长度截断"
+            },
+            {
+              "label": "payload数据长度",
+              "content": "${payload_length | default:'-'}",
+              "remark": "payload数据长度"
+            },
+            {
+              "label": "命中的规则包数",
+              "content": "${rule_desc_packets | default:'-'}",
+              "remark": "命中的规则包数"
+            },
+            {
+              "label": "User-Agent",
+              "content": "${user_agent | default:'-'}",
+              "remark": "User-Agent"
+            },
+            {
+              "label": "Content-type",
+              "content": "${content_type | default:'-'}",
+              "remark": "Content-type"
+            },
+            {
+              "label": "有害程序文件路径",
+              "content": "${file_path | default:'-'}",
+              "remark": "有害程序文件路径",
+              "span": 2
+            },
+            {
+              "label": "采集设备IP地址",
+              "content": "${device_ip | default:'-'}",
+              "remark": "采集设备IP地址"
+            },
+            {
+              "label": "源IP主体信息",
+              "content": "${src_info | default:'-'}",
+              "remark": "源IP为IDC侧资源时必填，填写使用单位名称"
+            },
+            {
+              "label": "目的IP主体信息",
+              "content": "${dst_info | default:'-'}",
+              "remark": "目的IP为IDC侧资源时必填，填写使用单位名称"
+            },
+            {
+              "label": "域名",
+              "content": "${domain | default:'-'}",
+              "remark": "域名"
+            },
+            {
+              "label": "是否攻击成功判断",
+              "content": "${attack_status | default:'-'}",
+              "remark": "1：攻击成功；2：攻击失败；3：攻击尝试；4：状态未知；可参考以下方式进行判定：；a.可利用Snort规则内容对事件结果状态进行判断是否失陷或是否攻击成功，根据规则对事件进行标记处理；；b.可通过攻击载荷判断攻击成功或失败；；c.可基于请求和响应信息判断攻击成功或失败，如响应码为404或400，则基本确认攻击失败，响应码（如200）可判断攻击成功；；d.部分漏洞利用事件具有特定特征，可通过分析响应特征判断攻击的成功与否。"
+            },
+            {
+              "label": "规则描述",
+              "content": "${rule_desc | default:'-'}",
+              "remark": "规则描述"
+            },
+            {
+              "label": "源IP设备指纹",
+              "content": "${src_ip_id | default:'-'}",
+              "remark": "源IP设备的唯一性标识"
+            },
+            {
+              "label": "目的IP设备指纹",
+              "content": "${dst_ip_id | default:'-'}",
+              "remark": "目的IP设备的唯一性标识"
+            },
+            {
+              "label": "目标资产类型",
+              "content": "${asset_type | default:'-'}",
+              "remark": "目标资产类型"
+            },
+            {
+              "label": "目标资产所在系统",
+              "content": "${asset_system | default:'-'}",
+              "remark": "目标资产所在系统"
+            },
+            {
+              "label": "目标资产名称",
+              "content": "${asset_name | default:'-'}",
+              "remark": "目标资产名称"
+            },
+            {
+              "label": "目标资产ID",
+              "content": "${asset_id | default:'-'}",
+              "remark": "目标资产ID"
+            },
+            {
+              "label": "目标资产责任人",
+              "content": "${asset_owner | default:'-'}",
+              "remark": "目标资产责任人"
+            },
+            {
+              "label": "目标设备类型",
+              "content": "${target_equipment_type | default:'-'}",
+              "remark": "目标设备类型"
+            },
+            {
+              "label": "上行流量",
+              "content": "${ul_traffic | default:'-'}",
+              "remark": "上行流量，单位：byte"
+            },
+            {
+              "label": "下行流量",
+              "content": "${dl_traffic | default:'-'}",
+              "remark": "下行流量，单位：byte"
+            },
+            {
+              "label": "上行包数量",
+              "content": "${ul_packets | default:'-'}",
+              "remark": "上行包数量，单位:个"
+            },
+            {
+              "label": "下行包数量",
+              "content": "${dl_packets | default:'-'}",
+              "remark": "下行包数量，单位:个"
+            }
+          ]
+        }
+      ],
+      "visibleOn": "${entity === 'denoise_btw_0003_propagation_event'}"
+    },
+    {
+      "type": "service",
+      "name": "record_detail_0004",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/entity/denoise_btw_0004_topic_event/${record_id}/view",
+        "sendOn": "${entity === 'denoise_btw_0004_topic_event' && !!record_id}",
+        "adaptor": "var response = payload || {}; var data = response.data || {}; var normalizeJson = function(value) { var current = value; for (var depth = 0; depth < 2 && typeof current === 'string'; depth++) { var text = current.trim(); if (!text) return {_raw: current}; try { current = JSON.parse(text); } catch (error) { return {_raw: current}; } } return current && typeof current === 'object' ? current : {_raw: current}; }; data.detail_info_json = normalizeJson(data.detail_info); response.data = data; return response;"
+      },
+      "body": [
+        {
+          "type": "alert",
+          "level": "info",
+          "showIcon": true,
+          "body": "专题任务事件，平台记录 ID：${record_id}"
+        },
+        {
+          "type": "property",
+          "title": "0004 专题任务事件详细信息（v3.0）",
+          "column": 2,
+          "items": [
+            {
+              "label": "平台记录ID",
+              "content": "${zenvis_id | default:'-'}",
+              "remark": "Zenvis 为当前记录自动生成的唯一 UUID，用于详情、更新和删除接口。",
+              "span": 2
+            },
+            {
+              "label": "入库时间",
+              "content": "${zenvis_insert_time | default:'-'}",
+              "remark": "Zenvis 自动记录的数据入库时间。",
+              "span": 2
+            },
+            {
+              "label": "版本号",
+              "content": "${version | default:'-'}",
+              "remark": "协议版本格式：主版本号.副版本号，本规范主版本号为3，副版本号为0，即3.0"
+            },
+            {
+              "label": "事件唯一编号",
+              "content": "${event_id | default:'-'}",
+              "remark": "区别每条上报日志的唯一标识，以上报系统编号（1--移动恶意程序、2--僵木蠕、3--态势感知、4--物联网、5--IDC）+事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南》附录）+生成时间（YYYYMMDDHHMMSSmmm）+三位序列号（001~999）"
+            },
+            {
+              "label": "规则 ID",
+              "content": "${rule_id | default:'-'}",
+              "remark": "事件触发规则的唯一编号，确保每个规则有独立标识，避免重复，规则编号要求可追溯。；规则编号说明：6位厂商代码+三级事件分类编号+20位企业自定义规则编号"
+            },
+            {
+              "label": "采集设备供应商",
+              "content": "${device_vendor | default:'-'}",
+              "remark": "设备供应商（厂商）名称（见《基础电信企业网络安全系列平台通用数据代码表》附录）厂商名称代码表"
+            },
+            {
+              "label": "采集设备编号",
+              "content": "${device_id | default:'-'}",
+              "remark": "厂商设备编号"
+            },
+            {
+              "label": "采集设备型号",
+              "content": "${device_type | default:'-'}",
+              "remark": "厂商设备型号，应包含品牌字串"
+            },
+            {
+              "label": "采集设备软件版本信息",
+              "content": "${device_version | default:'-'}",
+              "remark": "厂商设备的软件版本信息"
+            },
+            {
+              "label": "源 IP 类型",
+              "content": "${src_ip_type | default:'-'}",
+              "remark": "IPV4 用“0”表示，IPV6用“1”表示"
+            },
+            {
+              "label": "目的 IP 类型",
+              "content": "${dst_ip_type | default:'-'}",
+              "remark": "IPV4 用“0”表示，IPV6用“1”表示"
+            },
+            {
+              "label": "源 IP",
+              "content": "${src_ip | default:'-'}",
+              "remark": "IPV4地址用“点分十进制”表示，IPV6地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，使用大写英文字母"
+            },
+            {
+              "label": "目的 IP",
+              "content": "${dest_ip | default:'-'}",
+              "remark": "IPV4地址用“点分十进制”表示，IPV6地址用“冒分十六进制”表示，填写完整的8组16进制数值，无需简写，使用大写英文字母"
+            },
+            {
+              "label": "源端口",
+              "content": "${src_port | default:'-'}",
+              "remark": "源端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。"
+            },
+            {
+              "label": "目的端口",
+              "content": "${dest_port | default:'-'}",
+              "remark": "目标端口，当传输层协议为TCP、UDP、SCTP协议时必填，其他未能提取端口时写0。"
+            },
+            {
+              "label": "源 IP 所属地区",
+              "content": "${src_ip_province | default:'-'}",
+              "remark": "源 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台接口规范通用数据代码表》中国省市代码表"
+            },
+            {
+              "label": "目的 IP 所属地区",
+              "content": "${dst_ip_province | default:'-'}",
+              "remark": "目的 IP 所属地区，枚举范围见《基础电信企业网络安全系列平台通用数据代码表》中国省市代码表"
+            },
+            {
+              "label": "传输层协议类型",
+              "content": "${protocol_type | default:'-'}",
+              "remark": "1-TCP；2-UDP；3-其他"
+            },
+            {
+              "label": "应用层协议类型",
+              "content": "${application_protocol | default:'-'}",
+              "remark": "应用层协议类型，见《基础电信企业网络安全系列平台通用数据代码表》应用层协议类型代码表"
+            },
+            {
+              "label": "事件发现时间",
+              "content": "${event_time | default:'-'}",
+              "remark": "监测到攻击事件时间，采用 yyyy-MM-dd HH:mm:ss 的格式"
+            },
+            {
+              "label": "信息类别",
+              "content": "${info_category | default:'-'}",
+              "remark": "01-恶意网络资源；02-恶意程序；03-安全隐患；04-安全事件；05-定制恶意规则；09-其他；该数据的信息类别必填：02或04"
+            },
+            {
+              "label": "事件分类",
+              "content": "${event_type | default:'-'}",
+              "remark": "事件三级分类编号（见《信息通信行业网络安全威胁分类分级指南》附录）"
+            },
+            {
+              "label": "危害等级",
+              "content": "${severity | default:'-'}",
+              "remark": "1：高危；2：中危；3：低危"
+            },
+            {
+              "label": "事件详细描述",
+              "content": "${description | default:'-'}",
+              "remark": "事件详细描述",
+              "span": 2
+            },
+            {
+              "label": "载荷片段",
+              "content": {
+                "type": "flex",
+                "justify": "space-between",
+                "alignItems": "flex-start",
+                "items": [
+                  {
+                    "type": "tpl",
+                    "tpl": "${payload | join:'、' | default:'-'}",
+                    "style": {
+                      "flex": "1",
+                      "minWidth": 0,
+                      "wordBreak": "break-all",
+                      "whiteSpace": "pre-wrap"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "Base64解码",
+                    "icon": "fa fa-code",
+                    "level": "link",
+                    "size": "sm",
+                    "className": "m-l-sm",
+                    "actionType": "ajax",
+                    "disabledOn": "${!payload || payload.length === 0}",
+                    "api": {
+                      "method": "post",
+                      "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/payload/base64/decode",
+                      "data": {
+                        "payload_input": "${payload}"
+                      },
+                      "requestAdaptor": "var value = api.data.payload_input; var values = Array.isArray(value) ? value : [value]; api.data = {payloads: values.filter(function(item) { return item !== undefined && item !== null && String(item).trim() !== ''; }).map(function(item) { return String(item); })}; return api;",
+                      "adaptor": "var data = payload || {}; var segments = Array.isArray(data.segments) ? data.segments : []; data.decodedText = segments.map(function(item) { if (item.text_preview !== undefined && item.text_preview !== null) return String(item.text_preview); if (item.textPreview !== undefined && item.textPreview !== null) return String(item.textPreview); return item.error ? String(item.error) : ''; }).join('\\n\\n'); var failedCount = data.failed_count !== undefined ? data.failed_count : data.failedCount; return {status: 0, msg: failedCount > 0 ? '部分片段解码失败' : 'Base64 解码完成', data: data};"
+                    },
+                    "feedback": {
+                      "title": "Payload Base64 解码结果",
+                      "size": "lg",
+                      "body": {
+                        "type": "tpl",
+                        "tpl": "<pre style=\"max-height:520px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0\"><%- data.decodedText %></pre>"
+                      }
+                    }
+                  }
+                ]
+              },
+              "remark": "payload部分需要记录每个命中威胁特征部分的请求报文和响应报文，如果特征命中响应报文，则不需要上报请求报文；原始串长度不超过4554字节，每个报文采用base64编码，多个报文以英文逗号进行分割，多段报文base64后长度超出6092，丢弃最后一段报文；基于统计类规则的安全事件需记录一次攻击的内容；针对多威胁特征跨包检测规则，需要记录命中全部威胁特征时的报文，如果有响应报文需上报对应的响应报文；载荷内容为空的统一填写base64编码的内层IP头信息(ipHdr)。信息类别为02-恶意程序时，payload选填。",
+              "span": 2
+            },
+            {
+              "label": "受影响单位名称",
+              "content": "${organization_name | default:'-'}",
+              "remark": "受有害程序影响的单位名称"
+            },
+            {
+              "label": "受影响单位网络方向",
+              "content": "${organization_position | default:'-'}",
+              "remark": "受影响单位处于网络通信的方向；1-源 IP，；2-目的 IP"
+            },
+            {
+              "label": "威胁方向",
+              "content": "${event_direction | default:'-'}",
+              "remark": "攻击方向：；1- 源IP为攻击端/主控端/传播端；2- 目的IP为攻击端/主控端/传播端；3- 无威胁方向"
+            },
+            {
+              "label": "攻击阶段",
+              "content": "${kill_chain | default:'-'}",
+              "remark": "杀伤链阶段:0-侦察跟踪；1-武器构建；2-载荷投递；3-漏洞利用；4-安装植入；5-命令与控制；6-目标达成；7-其他"
+            },
+            {
+              "label": "恶意家族",
+              "content": "${virus_family | default:'-'}",
+              "remark": "恶意代码家族名称，恶意程序网络活动监测、恶意程序文件还原检测必填"
+            },
+            {
+              "label": "恶意代码名称",
+              "content": "${virus_name | default:'-'}",
+              "remark": "恶意代码完整名称字符串，包含家族、变种等信息"
+            },
+            {
+              "label": "恶意样本 MD5",
+              "content": "${malware_md5 | default:'-'}",
+              "remark": "信息类别为02-恶意程序时，恶意样本的MD5必填，样本的 MD5，如：71eb4405ef85b284c041001bc772ee25"
+            },
+            {
+              "label": "恶意样本SHA1",
+              "content": "${malware_sha1 | default:'-'}",
+              "remark": "恶意样本的 SHA1，如：c4695850b7b4c588080045fbed69a2329a4efa5d"
+            },
+            {
+              "label": "告警关联的恶意样本SHA256",
+              "content": "${malware_sha256 | default:'-'}",
+              "remark": "恶意样本的SHA256，如：dffd6021bb2bd5b0af676290809ec3a53191dd81c7f70a4b28688a362182986f"
+            },
+            {
+              "label": "文件名",
+              "content": "${sample_name | default:'-'}",
+              "remark": "文件名"
+            },
+            {
+              "label": "是否上报样本文件",
+              "content": "${is_upload_file | default:'-'}",
+              "remark": "是否上报样本文件；0-否；1-是；若“是”，则通过附件上报样本文件，详见6.3.1.2章节"
+            },
+            {
+              "label": "可信度",
+              "content": "${reliability | default:'-'}",
+              "remark": "3：高可信；2：中可信；1：低可信"
+            },
+            {
+              "label": "URL 地址",
+              "content": "${url | default:'-'}",
+              "remark": "采用 base64 编码后的 URL(HTTP 协议需要留存 URL)",
+              "span": 2
+            },
+            {
+              "label": "运营商编码",
+              "content": "${comcode | default:'-'}",
+              "remark": "运营商编码，见《基础电信企业网络安全系列平台通用数据代码表》运营商代码表"
+            },
+            {
+              "label": "上报省份",
+              "content": "${area | default:'-'}",
+              "remark": "上报省份，见《基础电信企业网络安全系列平台通用数据代码表》中国省市代码表"
+            },
+            {
+              "label": "事件涉及领域",
+              "content": "${involved_area | default:'-'}",
+              "remark": "枚举范围见《基础电信企业网络安全系列平台通用数据代码表》所属领域类型枚举表，涉及多个用“,”分隔"
+            },
+            {
+              "label": "扩展字段信息",
+              "content": {
+                "type": "json",
+                "value": "${detail_info_json | json}",
+                "levelExpand": 5,
+                "mutable": false,
+                "displayDataTypes": false,
+                "enableClipboard": true,
+                "quotesOnKeys": true,
+                "sortKeys": false,
+                "ellipsisThreshold": false
+              },
+              "remark": "根据事件涉及领域填写不同的扩展字段内容，后续如果有新增加专题事件可根据此字段扩展。填写格式必须为 json，例如下面介绍",
+              "span": 2
+            },
+            {
+              "label": "省侧上报消息时间",
+              "content": "${area_send_time | default:'-'}",
+              "remark": "省侧上报消息时间，如：YYYY-MM-DD hh:mm:ss（英文半角格式）"
+            },
+            {
+              "label": "专题任务事件分类类型",
+              "content": "${detail_type | default:'-'}",
+              "remark": "1：工业互联网；；2：车联网；；3：虚拟货币；；4：涉诈网址；；5：勒索；；9：其他"
+            },
+            {
+              "label": "上行流量",
+              "content": "${ul_traffic | default:'-'}",
+              "remark": "上行流量，单位：byte"
+            },
+            {
+              "label": "下行流量",
+              "content": "${dl_traffic | default:'-'}",
+              "remark": "下行流量，单位：byte"
+            },
+            {
+              "label": "上行包数量",
+              "content": "${ul_packets | default:'-'}",
+              "remark": "上行包数量，单位:个"
+            },
+            {
+              "label": "下行包数量",
+              "content": "${dl_packets | default:'-'}",
+              "remark": "下行包数量，单位:个"
+            },
+            {
+              "label": "源IP设备指纹",
+              "content": "${src_ip_id | default:'-'}",
+              "remark": "源IP设备的唯一性标识"
+            },
+            {
+              "label": "目的IP设备指纹",
+              "content": "${dst_ip_id | default:'-'}",
+              "remark": "目的IP设备的唯一性标识"
+            },
+            {
+              "label": "目标资产类型",
+              "content": "${asset_type | default:'-'}",
+              "remark": "目标资产类型"
+            },
+            {
+              "label": "目标资产所在系统",
+              "content": "${asset_system | default:'-'}",
+              "remark": "目标资产所在系统"
+            },
+            {
+              "label": "目标资产名称",
+              "content": "${asset_name | default:'-'}",
+              "remark": "目标资产名称"
+            },
+            {
+              "label": "目标资产ID",
+              "content": "${asset_id | default:'-'}",
+              "remark": "目标资产ID"
+            },
+            {
+              "label": "目标资产责任人",
+              "content": "${asset_owner | default:'-'}",
+              "remark": "目标资产责任人"
+            },
+            {
+              "label": "目标设备类型",
+              "content": "${target_equipment_type | default:'-'}",
+              "remark": "目标设备类型"
+            }
+          ]
+        }
+      ],
+      "visibleOn": "${entity === 'denoise_btw_0004_topic_event'}"
+    }
+  ]
+}

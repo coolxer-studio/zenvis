@@ -1,0 +1,228 @@
+{
+  "type": "page",
+  "title": "原始事件与降噪决策",
+  "subTitle": "查看标准事件、静态/动态决策、抑制原因和关联结果",
+  "toolbar": [
+    {
+      "type": "button",
+      "label": "返回原始事件",
+      "icon": "fa-solid fa-arrow-left",
+      "actionType": "url",
+      "url": "/#/service/low-code-app/com.coolxer.plugin.denoise.app?page=%2Fevents",
+      "blank": true
+    },
+    {
+      "type": "button",
+      "label": "关闭",
+      "actionType": "custom",
+      "onEvent": {
+        "click": {
+          "actions": [
+            {"actionType": "custom", "script": "window.close();"}
+          ]
+        }
+      }
+    }
+  ],
+  "body": [
+    {
+      "type": "service",
+      "name": "denoise-event-auth",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/auth",
+        "adaptor": "var d=payload&&payload.data?payload.data:{};return {status:0,msg:'',data:{can_write:!!d.can_write,auth_mode:d.auth_mode||'PAGE'}};"
+      },
+      "messages": {
+        "fetchFailed": "登录状态不可用，写操作保持隐藏"
+      },
+      "body": [
+        {
+          "type": "alert",
+          "level": "warning",
+          "showIcon": true,
+          "visibleOn": "${!record_id}",
+          "body": "详情链接缺少 record_id，无法查询当前事件。"
+        },
+        {
+          "type": "panel",
+          "title": "处理动作",
+          "visibleOn": "${!!record_id}",
+          "body": [
+            {
+              "type": "button",
+              "label": "标记已处理",
+              "icon": "fa-solid fa-check",
+              "level": "warning",
+              "visibleOn": "${can_write}",
+              "actionType": "dialog",
+              "dialog": {
+                "title": "标记已处理",
+                "size": "md",
+                "body": {
+                  "type": "form",
+                  "name": "denoise-event-mark-processed",
+                  "mode": "horizontal",
+                  "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/mark-processed",
+                  "reload": "denoise-event-detail",
+                  "body": [
+                    {"type": "hidden", "name": "event_uid", "value": "${record_id}"},
+                    {
+                      "type": "select",
+                      "name": "scope",
+                      "label": "标记范围",
+                      "value": "BOTH",
+                      "options": [
+                        {"label": "事件UID + 事件指纹", "value": "BOTH"},
+                        {"label": "仅事件指纹", "value": "FINGERPRINT"},
+                        {"label": "仅当前事件UID", "value": "EVENT"}
+                      ]
+                    },
+                    {"type": "textarea", "name": "reason", "label": "原因", "minRows": 2, "maxLength": 500, "value": "人工标记已处理"},
+                    {"type": "switch", "name": "permanent", "label": "永久有效", "value": false},
+                    {
+                      "type": "input-number",
+                      "name": "ttl_seconds",
+                      "label": "有效秒数",
+                      "value": 604800,
+                      "min": 60,
+                      "max": 31536000,
+                      "visibleOn": "${!permanent}",
+                      "description": "默认 604800 秒（7 天）"
+                    }
+                  ],
+                  "actions": [
+                    {"type": "submit", "label": "创建白名单", "level": "warning"},
+                    {"type": "reset", "label": "取消"}
+                  ]
+                }
+              }
+            },
+            {
+              "type": "tpl",
+              "visibleOn": "${!can_write}",
+              "tpl": "<span style=\"color:#64748b\">当前为只读模式：请先登录 ZenVis 后创建事件指纹或事件UID白名单。</span>"
+            }
+          ]
+        },
+        {
+          "type": "service",
+          "name": "denoise-event-detail",
+          "api": {
+            "method": "get",
+            "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/events/${record_id}",
+            "sendOn": "${!!record_id}",
+            "adaptor": "var d=payload&&payload.data?payload.data:{},ev=d.event||{},de=d.decision||null,re=d.result||null;return {status:0,msg:'',data:{event:ev,decision:de,result:re,has_decision:!!de,has_result:!!re,result_id:re&&re.result_id?re.result_id:(de&&de.result_id?de.result_id:'')}};"
+          },
+          "messages": {
+            "fetchFailed": "事件不存在、尚未入库或已超过 90 天保留期"
+          },
+          "body": [
+            {
+              "type": "property",
+              "title": "标准事件",
+              "column": 3,
+              "items": [
+                {"label": "事件UID", "content": "${event.event_uid || '-'}", "copyable": true},
+                {"label": "数据源ID", "content": "${event.source_id || '-'}"},
+                {"label": "数据源名称", "content": "${event.source_name || '-'}"},
+                {"label": "产品 / 厂商", "content": "${event.product || '-'} / ${event.vendor || '-'}"},
+                {"label": "日志类型", "content": "${event.log_type || '-'}"},
+                {"label": "厂商事件ID", "content": "${event.event_id || '-'}"},
+                {"label": "事件时间", "content": {"type": "datetime", "value": "${event.event_time}", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai"}},
+                {"label": "接入时间", "content": {"type": "datetime", "value": "${event.received_at}", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai"}},
+                {"label": "严重度", "content": "${event.severity || '-'}"},
+                {"label": "事件分类", "content": "${event.category || '-'}"},
+                {"label": "检测规则", "content": "${event.rule_id || '-'} / ${event.rule_name || '-'}"},
+                {"label": "攻击阶段", "content": "${event.attack_stage || '-'}"},
+                {"label": "源 IP / 端口", "content": "${event.src_ip || '-'} : ${event.src_port || '-'}"},
+                {"label": "目的 IP / 端口", "content": "${event.dst_ip || '-'} : ${event.dst_port || '-'}"},
+                {"label": "用户", "content": "${event.user_name || '-'}"},
+                {"label": "主机", "content": "${event.host_name || '-'}"},
+                {"label": "资产 / 重要性", "content": "${event.asset_id || '-'} / ${event.asset_criticality || '-'}"},
+                {"label": "动作 / 结果", "content": "${event.action || '-'} / ${event.outcome || '-'}"},
+                {"label": "处置状态", "content": "${event.handling_status || '-'}"},
+                {"label": "置信度", "content": "${event.confidence === null || event.confidence === undefined ? '-' : event.confidence}"}
+              ]
+            },
+            {
+              "type": "panel",
+              "title": "降噪决策",
+              "visibleOn": "${has_decision}",
+              "body": [
+                {
+                  "type": "property",
+                  "column": 3,
+                  "items": [
+                    {"label": "最终决策", "content": "${decision.decision || '-'}"},
+                    {"label": "静态决策", "content": "${decision.static_rule_id ? 'STATIC_RULE' : '-'}"},
+                    {"label": "静态规则ID", "content": "${decision.static_rule_id === null || decision.static_rule_id === undefined ? '-' : decision.static_rule_id}"},
+                    {"label": "动态规则ID", "content": "${decision.dynamic_rule_id === null || decision.dynamic_rule_id === undefined ? '-' : decision.dynamic_rule_id}"},
+                    {"label": "簇ID", "content": "${decision.cluster_id || '-'}"},
+                    {"label": "结果ID", "content": "${decision.result_id || '-'}"},
+                    {"label": "迟到事件", "content": "${decision.late_event ? '是' : '否'}"},
+                    {"label": "运行ID", "content": "${decision.run_id || '-'}"},
+                    {"label": "决策时间", "content": {"type": "datetime", "value": "${decision.updated_at}", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai"}}
+                  ]
+                },
+                {
+                  "type": "alert",
+                  "level": "info",
+                  "showIcon": true,
+                  "visibleOn": "${!!record_id && decision.suppress_reason}",
+                  "body": "抑制原因：${decision.suppress_reason}"
+                },
+                {
+                  "type": "button",
+                  "label": "查看关联降噪结果",
+                  "level": "primary",
+                  "visibleOn": "${has_result && result_id}",
+                  "actionType": "url",
+                  "url": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail-result?record_id=${result_id}",
+                  "blank": true
+                }
+              ]
+            },
+            {
+              "type": "alert",
+              "level": "default",
+              "showIcon": true,
+              "visibleOn": "${!!record_id && !has_decision}",
+              "body": "该事件尚未被降噪 Worker 处理，或决策明细已超过 90 天保留期。原始事件本身仍在保留期内。"
+            },
+            {
+              "type": "tabs",
+              "tabs": [
+                {
+                  "title": "消息",
+                  "body": {
+                    "type": "tpl",
+                    "tpl": "<div style=\"white-space:pre-wrap;line-height:1.65\">${event.message || '-'}</div>"
+                  }
+                },
+                {
+                  "title": "标准事件 JSON",
+                  "body": {
+                    "type": "json",
+                    "value": "${event.event_json|raw}",
+                    "levelExpand": 3,
+                    "mutable": false,
+                    "displayDataTypes": false,
+                    "enableClipboard": true
+                  }
+                },
+                {
+                  "title": "原始载荷",
+                  "body": {
+                    "type": "tpl",
+                    "tpl": "<pre style=\"white-space:pre-wrap;line-height:1.6\">${event.raw_payload || '-'}</pre>"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

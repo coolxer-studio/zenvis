@@ -1,0 +1,279 @@
+{
+  "type": "page",
+  "title": "动态降噪分析",
+  "subTitle": "精确去重与固定时间窗口行为合并",
+  "body": [
+    {
+      "type": "service",
+      "name": "denoise-dynamic-auth",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/auth",
+        "adaptor": "var d=payload&&payload.data?payload.data:{};return {status:0,msg:'',data:{can_write:!!d.can_write,auth_mode:d.auth_mode||'PAGE'}};"
+      },
+      "messages": {
+        "fetchFailed": "登录状态不可用，写操作保持隐藏"
+      },
+      "body": [
+        {
+          "type": "alert",
+          "level": "info",
+          "showIcon": true,
+          "visibleOn": "${can_write !== false}",
+          "body": "EXACT_DUPLICATE 按事件指纹在窗口内去重；TIME_WINDOW_GROUP 按 1–8 个白名单字段合并。窗口为按 event_time 对齐的固定窗口，默认 300 秒，可配置 30–86400 秒。"
+        },
+        {
+          "type": "alert",
+          "level": "warning",
+          "showIcon": true,
+          "visibleOn": "${can_write === false}",
+          "body": "当前页面为只读模式：请先登录 ZenVis。API Bearer 调用仍可写入规则。"
+        },
+        {
+          "type": "crud",
+          "name": "denoise-dynamic-rule-crud",
+          "api": {
+            "method": "get",
+            "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules?stage=DYNAMIC",
+            "adaptor": "var d=payload&&payload.data?payload.data:{},items=Array.isArray(d.items)?d.items:[];return {status:0,msg:'',data:{rows:items,total:Number(d.total||0)}};"
+          },
+          "defaultParams": {
+            "page": 1,
+            "perPage": 20
+          },
+          "filter": {
+            "title": "动态规则检索",
+            "body": [
+              {
+                "type": "select",
+                "name": "rule_type",
+                "label": "规则类型",
+                "clearable": true,
+                "options": [
+                  {"label": "精确去重 EXACT_DUPLICATE", "value": "EXACT_DUPLICATE"},
+                  {"label": "时间窗口合并 TIME_WINDOW_GROUP", "value": "TIME_WINDOW_GROUP"}
+                ]
+              },
+              {
+                "type": "select",
+                "name": "enabled",
+                "label": "状态",
+                "clearable": true,
+                "options": [
+                  {"label": "启用", "value": "true"},
+                  {"label": "停用", "value": "false"}
+                ]
+              },
+              {
+                "type": "input-text",
+                "name": "keyword",
+                "label": "关键字",
+                "placeholder": "规则名称或描述",
+                "clearable": true
+              }
+            ],
+            "actions": [
+              {"type": "reset", "label": "重置"},
+              {"type": "submit", "label": "查询", "level": "primary"}
+            ]
+          },
+          "headerToolbar": [
+            {
+              "type": "button",
+              "label": "新建动态规则",
+              "icon": "fa-solid fa-plus",
+              "level": "primary",
+              "visibleOn": "${can_write}",
+              "actionType": "dialog",
+              "dialog": {
+                "title": "新建动态规则",
+                "size": "lg",
+                "body": {
+                  "type": "form",
+                  "name": "denoise-dynamic-rule-create",
+                  "mode": "horizontal",
+                  "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules",
+                  "reload": "denoise-dynamic-rule-crud",
+                  "body": [
+                    {"type": "hidden", "name": "stage", "value": "DYNAMIC"},
+                    {"type": "input-text", "name": "name", "label": "规则名称", "required": true, "maxLength": 120},
+                    {
+                      "type": "select",
+                      "name": "rule_type",
+                      "label": "规则类型",
+                      "required": true,
+                      "value": "EXACT_DUPLICATE",
+                      "options": [
+                        {"label": "精确去重 EXACT_DUPLICATE", "value": "EXACT_DUPLICATE"},
+                        {"label": "时间窗口合并 TIME_WINDOW_GROUP", "value": "TIME_WINDOW_GROUP"}
+                      ]
+                    },
+                    {"type": "textarea", "name": "description", "label": "描述", "minRows": 2, "maxLength": 1000},
+                    {
+                      "type": "textarea",
+                      "name": "conditions",
+                      "label": "匹配条件 JSON",
+                      "minRows": 6,
+                      "maxLength": 20000,
+                      "placeholder": "留空表示匹配全部事件；例如 {\"logic\":\"AND\",\"conditions\":[{\"field\":\"severity\",\"op\":\"in\",\"value\":[\"LOW\",\"INFO\"]}]}"
+                    },
+                    {"type": "input-number", "name": "window_seconds", "label": "窗口秒数", "value": 300, "min": 30, "max": 86400, "required": true},
+                    {
+                      "type": "input-text",
+                      "name": "group_by",
+                      "label": "分组字段",
+                      "placeholder": "source_id,rule_id,dst_ip",
+                      "visibleOn": "${rule_type === 'TIME_WINDOW_GROUP'}",
+                      "description": "1–8 个白名单字段，逗号分隔"
+                    },
+                    {"type": "input-number", "name": "priority", "label": "优先级", "value": 100, "min": 0, "max": 10000, "required": true},
+                    {"type": "switch", "name": "enabled", "label": "启用", "value": true}
+                  ]
+                }
+              }
+            }
+          ],
+          "columnsTogglable": "auto",
+          "placeholder": "暂无动态规则",
+          "columns": [
+            {"name": "id", "label": "ID", "width": 70, "sortable": true},
+            {
+              "name": "rule_type",
+              "label": "类型",
+              "width": 190,
+              "type": "mapping",
+              "map": {
+                "EXACT_DUPLICATE": "<span class='label label-info'>EXACT_DUPLICATE</span>",
+                "TIME_WINDOW_GROUP": "<span class='label label-primary'>TIME_WINDOW_GROUP</span>"
+              }
+            },
+            {"name": "name", "label": "名称", "width": 200},
+            {"name": "window_seconds", "label": "窗口秒", "width": 90},
+            {"name": "group_by", "label": "分组字段", "width": 220},
+            {
+              "name": "conditions",
+              "label": "条件",
+              "type": "tpl",
+              "tpl": "<span class=\"text-truncate d-inline-block\" style=\"max-width:320px\">${conditions}</span>",
+              "popOver": {
+                "trigger": "hover",
+                "body": {
+                  "type": "tpl",
+                  "tpl": "<pre style=\"white-space:pre-wrap;max-width:640px\">${conditions}</pre>"
+                }
+              }
+            },
+            {"name": "priority", "label": "优先级", "width": 90},
+            {
+              "name": "enabled",
+              "label": "状态",
+              "width": 90,
+              "type": "mapping",
+              "map": {
+                "true": "<span class='label label-success'>启用</span>",
+                "false": "<span class='label label-default'>停用</span>"
+              }
+            },
+            {"name": "update_time", "label": "更新时间", "width": 190},
+            {
+              "type": "operation",
+              "label": "操作",
+              "width": 280,
+              "buttons": [
+                {
+                  "type": "button",
+                  "label": "编辑",
+                  "level": "link",
+                  "visibleOn": "${can_write}",
+                  "actionType": "dialog",
+                  "dialog": {
+                    "title": "编辑动态规则 · ${name}",
+                    "size": "lg",
+                    "body": {
+                      "type": "form",
+                      "name": "denoise-dynamic-rule-edit",
+                      "mode": "horizontal",
+                      "initApi": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/${id}",
+                      "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/${id}/update",
+                      "reload": "denoise-dynamic-rule-crud",
+                      "body": [
+                        {"type": "hidden", "name": "stage", "value": "DYNAMIC"},
+                        {"type": "input-text", "name": "name", "label": "规则名称", "required": true, "maxLength": 120},
+                        {
+                          "type": "select",
+                          "name": "rule_type",
+                          "label": "规则类型",
+                          "required": true,
+                          "options": [
+                            {"label": "精确去重 EXACT_DUPLICATE", "value": "EXACT_DUPLICATE"},
+                            {"label": "时间窗口合并 TIME_WINDOW_GROUP", "value": "TIME_WINDOW_GROUP"}
+                          ]
+                        },
+                        {"type": "textarea", "name": "description", "label": "描述", "minRows": 2, "maxLength": 1000},
+                        {"type": "textarea", "name": "conditions", "label": "匹配条件 JSON", "minRows": 6, "maxLength": 20000},
+                        {"type": "input-number", "name": "window_seconds", "label": "窗口秒数", "min": 30, "max": 86400, "required": true},
+                        {"type": "input-text", "name": "group_by", "label": "分组字段", "visibleOn": "${rule_type === 'TIME_WINDOW_GROUP'}"},
+                        {"type": "input-number", "name": "priority", "label": "优先级", "min": 0, "max": 10000, "required": true},
+                        {"type": "switch", "name": "enabled", "label": "启用"}
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "label": "重排",
+                  "level": "link",
+                  "visibleOn": "${can_write}",
+                  "actionType": "dialog",
+                  "dialog": {
+                    "title": "调整规则优先级 · ${name}",
+                    "body": {
+                      "type": "form",
+                      "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/${id}/reorder",
+                      "reload": "denoise-dynamic-rule-crud",
+                      "body": [
+                        {"type": "input-number", "name": "priority", "label": "新优先级", "required": true, "min": 0, "max": 10000}
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "label": "停用",
+                  "level": "link",
+                  "className": "text-warning",
+                  "visibleOn": "${can_write && enabled}",
+                  "actionType": "ajax",
+                  "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/${id}/disable",
+                  "confirmText": "确定停用规则“${name}”吗？",
+                  "reload": "denoise-dynamic-rule-crud"
+                },
+                {
+                  "type": "button",
+                  "label": "启用",
+                  "level": "link",
+                  "visibleOn": "${can_write && !enabled}",
+                  "actionType": "ajax",
+                  "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/${id}/enable",
+                  "confirmText": "确定启用规则“${name}”吗？",
+                  "reload": "denoise-dynamic-rule-crud"
+                },
+                {
+                  "type": "button",
+                  "label": "删除",
+                  "level": "link",
+                  "className": "text-danger",
+                  "visibleOn": "${can_write}",
+                  "actionType": "ajax",
+                  "api": "delete:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/rules/${id}",
+                  "confirmText": "确定删除规则“${name}”吗？",
+                  "reload": "denoise-dynamic-rule-crud"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

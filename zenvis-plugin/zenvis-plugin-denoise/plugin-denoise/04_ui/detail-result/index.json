@@ -1,0 +1,434 @@
+{
+  "type": "page",
+  "title": "降噪结果详情",
+  "subTitle": "可解释风险分、优先级原因、簇成员与逐事件决策",
+  "toolbar": [
+    {
+      "type": "button",
+      "label": "返回降噪结果",
+      "icon": "fa-solid fa-arrow-left",
+      "actionType": "url",
+      "url": "/#/service/low-code-app/com.coolxer.plugin.denoise.app?page=%2Fresults",
+      "blank": true
+    },
+    {
+      "type": "button",
+      "label": "关闭",
+      "actionType": "custom",
+      "onEvent": {
+        "click": {
+          "actions": [
+            {"actionType": "custom", "script": "window.close();"}
+          ]
+        }
+      }
+    }
+  ],
+  "body": [
+    {
+      "type": "alert",
+      "level": "warning",
+      "showIcon": true,
+      "visibleOn": "${!record_id}",
+      "body": "详情链接缺少 record_id，无法查询当前降噪结果。"
+    },
+    {
+      "type": "service",
+      "name": "denoise-result-detail",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/results/${record_id}?event_limit=200",
+        "sendOn": "${!!record_id}",
+        "adaptor": "var d=payload&&payload.data?payload.data:{},re=d.result||{},ev=Array.isArray(d.events)?d.events:[],de=Array.isArray(d.decisions)?d.decisions:[],detail={},score={};try{detail=re.detail_json?JSON.parse(re.detail_json):{};}catch(e){detail={};}try{score=re.score_breakdown?JSON.parse(re.score_breakdown):{};}catch(e){score={};}if(!detail||typeof detail!=='object'||Array.isArray(detail))detail={};if(!score||typeof score!=='object'||Array.isArray(score))score={};function num(v,f){var n=Number(v);return isFinite(n)?n:(f||0);}function txt(v,f){return v===null||v===undefined||String(v)===''?(f||'-'):String(v);}function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(new RegExp(String.fromCharCode(34),'g'),'&quot;').replace(/'/g,'&#39;');}function shTime(v){var dt=new Date(v);if(!v||isNaN(dt.getTime()))return '';var p={};new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(dt).forEach(function(x){p[x.type]=x.value;});return p.year+'-'+p.month+'-'+p.day+' '+p.hour+':'+p.minute+':'+p.second;}var startSh=shTime(re.first_event_time),endSh=shTime(re.last_event_time);function ipUrl(ip){var url='/#/service/low-code-page/com.coolxer.plugin.denoise.ip-statistics?ip='+encodeURIComponent(ip);if(startSh&&endSh){url+='&startTime='+encodeURIComponent(startSh)+'&endTime='+encodeURIComponent(endSh);}return url;}var deleted=detail.deleted===true;var defs=[{key:'severity',label:'严重度',desc:'事件自身严重度，越高代表单事件危害越大',kind:'text'},{key:'confidence',label:'置信度',desc:'检测置信度，缺失时按 50% 计算',kind:'percent'},{key:'asset_criticality',label:'资产重要性',desc:'受影响资产的重要程度',kind:'text'},{key:'attack_stage',label:'攻击阶段',desc:'攻击所处链路阶段，越关键得分越高',kind:'text'},{key:'frequency',label:'频次',desc:'簇内成员事件数，1 条记 0 分',kind:'count',unit:'条'},{key:'breadth',label:'影响广度',desc:'资产、用户、源IP、目的IP去重数的最大值',kind:'count',unit:'类'}];var defaultWeights={severity:30,confidence:20,asset_criticality:15,attack_stage:15,frequency:10,breadth:10},weights=score.weights||{};var dimensions=defs.map(function(def){var node=score[def.key]||{},max=num(weights[def.key],defaultWeights[def.key]),value=node.value,sc=num(node.score,0),display;if(def.kind==='percent'){display=Math.round(Math.max(0,Math.min(1,num(value,0)))*100)+'%';}else if(def.kind==='count'){display=txt(value,'0')+def.unit;}else{display=txt(value,'UNKNOWN');}var pct=max>0?Math.max(0,Math.min(100,sc/max*100)):0;var color=pct>=80?'#dc2626':pct>=60?'#ea580c':pct>=35?'#2563eb':'#94a3b8';return {key:def.key,label:def.label,description:def.desc,display_value:display,score:sc,max:max,pct:Math.round(pct*10)/10,color:color};});var hasScore=false;defs.forEach(function(def){if(score&&score[def.key]&&typeof score[def.key]==='object')hasScore=true;});var total=num(score.total,num(re.risk_score,0));var topDims=dimensions.slice(0).sort(function(a,b){return b.score-a.score;}).slice(0,2).filter(function(item){return item.score>0;});var topText=topDims.length?topDims.map(function(item){return item.label+' '+item.score+'分';}).join(' · '):'暂无得分贡献';var priority=txt(re.priority,'-'),priorityColor=priority==='P0'?'#dc2626':priority==='P1'?'#ea580c':priority==='P2'?'#2563eb':'#64748b',priorityBg=priority==='P0'?'#fef2f2':priority==='P1'?'#fff7ed':priority==='P2'?'#eff6ff':'#f8fafc';var chartOption={tooltip:{trigger:'item'},radar:{indicator:dimensions.map(function(item){return {name:item.label,max:item.max};}),radius:'62%',center:['50%','52%'],splitNumber:4,axisName:{color:'#475569',fontSize:12},splitArea:{areaStyle:{color:['#f8fafc','#eef2f7']}},splitLine:{lineStyle:{color:'#e2e8f0'}},axisLine:{lineStyle:{color:'#e2e8f0'}}},series:[{type:'radar',name:'当前结果',symbol:'circle',symbolSize:5,data:[{value:dimensions.map(function(item){return item.score;}),name:'当前结果',lineStyle:{width:2,color:priorityColor},itemStyle:{color:priorityColor},areaStyle:{color:priorityColor,opacity:0.18}}]}]};var weightText='当前权重：'+defs.map(function(def){return def.label+' '+num(weights[def.key],defaultWeights[def.key]);}).join(' · ');var emptyScoreText=deleted?'该结果重放后已无剩余成员，六维评分不可用。':'当前结果没有可用的六维评分明细。';var scoreView={has_score:hasScore&&!deleted,deleted:deleted,total:total,priority:priority,priority_reason:txt(re.priority_reason,'-'),priority_color:priorityColor,priority_bg:priorityBg,top_text:topText,dimensions:dimensions,chart_option:chartOption,weight_text:weightText,empty_text:emptyScoreText};var counts=detail.distinct_counts||{},assetCount=num(counts.assets,0),userCount=num(counts.users,0),srcIpCount=num(counts.src_ips,0),dstIpCount=num(counts.dst_ips,0),breadth=Math.max(assetCount,userCount,srcIpCount,dstIpCount);var breadthDrivers=[];if(breadth>0){if(assetCount===breadth)breadthDrivers.push('资产');if(userCount===breadth)breadthDrivers.push('用户');if(srcIpCount===breadth)breadthDrivers.push('源IP');if(dstIpCount===breadth)breadthDrivers.push('目的IP');}var breadthLabel=breadth===0?'暂无实体':breadthDrivers.join('、'),breadthHint=breadth===0?'暂无实体':'由'+breadthLabel+'决定';var ipStyle='display:inline-block;margin:0 6px 6px 0;padding:3px 9px;border-radius:999px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:12px;text-decoration:none;',textStyle='display:inline-block;margin:0 6px 6px 0;padding:3px 9px;border-radius:999px;background:#f8fafc;border:1px solid #e2e8f0;color:#334155;font-size:12px;';function tag(text,href){var safe=esc(text);if(href){return `<a href='${esc(href)}' target='_blank' rel='noopener noreferrer' style='${ipStyle}' title='${safe}'>${safe}</a>`;}return `<span style='${textStyle}' title='${safe}'>${safe}</span>`;}function items(list,isIp){return (Array.isArray(list)?list:[]).map(function(value){var text=String(value==null?'':value).trim();if(!text)return null;return {value:text,html:tag(text,isIp?ipUrl(text):'')};}).filter(Boolean);}var breadthOption={tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:62,right:48,top:14,bottom:22},xAxis:{type:'value',minInterval:1,axisLabel:{color:'#64748b'},splitLine:{lineStyle:{color:'#eef2f7'}}},yAxis:{type:'category',data:['资产','用户','源IP','目的IP'],axisLabel:{color:'#475569'},axisLine:{show:false},axisTick:{show:false}},series:[{type:'bar',barWidth:14,data:[assetCount,userCount,srcIpCount,dstIpCount],label:{show:true,position:'right',color:'#334155'},itemStyle:{color:'#3b82f6',borderRadius:[0,7,7,0]}}]};var hasDetail=!deleted&&Object.keys(detail).length>0,detailEmptyText=deleted?'该结果重放后已无剩余成员，聚合明细不可用。':'当前结果没有可用的聚合明细。';var aggregateView={has_detail:hasDetail,deleted:deleted,member_count:num(re.member_count,0),assets:assetCount,users:userCount,src_ips:srcIpCount,dst_ips:dstIpCount,breadth:breadth,breadth_label:breadthLabel,breadth_hint:breadthHint,breadth_option:breadthOption,asset_count:assetCount,user_count:userCount,src_ip_count:srcIpCount,dst_ip_count:dstIpCount,asset_items:items(detail.sample_assets,false),user_items:items(detail.sample_users,false),src_ip_items:items(detail.sample_src_ips,true),dst_ip_items:items(detail.sample_dst_ips,true),sample_limit:num(detail.sample_limit,200),empty_text:detailEmptyText};return {status:0,msg:'',data:{result:re,events:ev,decisions:de,detail:detail,score_view:scoreView,aggregate_view:aggregateView}};"
+      },
+      "messages": {
+        "fetchFailed": "降噪结果不存在或已超过 180 天保留期"
+      },
+      "body": [
+        {
+          "type": "property",
+          "title": "结果属性",
+          "column": 3,
+          "items": [
+            {"label": "结果ID", "content": "${result.result_id || '-'}", "copyable": true},
+            {"label": "结果类型", "content": "${result.result_type || '-'}"},
+            {"label": "簇ID", "content": "${result.cluster_id || '-'}"},
+            {"label": "动态规则ID", "content": "${result.dynamic_rule_id === null || result.dynamic_rule_id === undefined ? '-' : result.dynamic_rule_id}"},
+            {"label": "代表事件UID", "content": "${result.representative_event_uid || '-'}", "copyable": true},
+            {"label": "数据源", "content": "${result.source_name || result.source_id || '-'}"},
+            {"label": "严重度", "content": "${result.severity || '-'}"},
+            {"label": "攻击阶段", "content": "${result.attack_stage || '-'}"},
+            {"label": "资产重要性", "content": "${result.asset_criticality || '-'}"},
+            {"label": "源IP / 目的IP", "content": "${result.src_ip || '-'} → ${result.dst_ip || '-'}"},
+            {"label": "用户 / 主机", "content": "${result.user_name || '-'} / ${result.host_name || '-'}"},
+            {"label": "成员总数", "content": "${result.member_count || 0}"},
+            {"label": "首次事件时间", "content": {"type": "datetime", "value": "${result.first_event_time}", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai"}},
+            {"label": "最后事件时间", "content": {"type": "datetime", "value": "${result.last_event_time}", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai"}},
+            {"label": "优先级", "content": "${result.priority || '-'}"},
+            {"label": "风险分", "content": "${result.risk_score || 0}"},
+            {"label": "含迟到事件", "content": "${result.late_event ? '是' : '否'}"}
+          ]
+        },
+        {
+          "type": "panel",
+          "title": "优先级判定",
+          "body": [
+            {
+              "type": "tpl",
+              "tpl": "<div style=\"font-size:15px;line-height:1.7\">${result.priority_reason || '-'}</div>"
+            }
+          ]
+        },
+        {
+          "type": "tabs",
+          "tabs": [
+            {
+              "title": "六维研判",
+              "body": [
+                {
+                  "type": "alert",
+                  "level": "info",
+                  "showIcon": true,
+                  "visibleOn": "${score_view.has_score}",
+                  "body": "先看总分和主要贡献，再看各维得分。雷达图看整体轮廓，进度条看每一维的实际得分。"
+                },
+                {
+                  "type": "alert",
+                  "level": "warning",
+                  "showIcon": true,
+                  "visibleOn": "${!score_view.has_score}",
+                  "body": "${score_view.empty_text}"
+                },
+                {
+                  "type": "tpl",
+                  "visibleOn": "${score_view.has_score}",
+                  "tpl": "<div style=\"display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:16px 18px;margin-bottom:12px;background:linear-gradient(135deg,#f8fafc,#ffffff);border:1px solid #e2e8f0;border-radius:10px\"><div><div style=\"font-size:12px;color:#64748b\">风险总分</div><div style=\"font-size:34px;font-weight:800;line-height:1.15;color:${score_view.priority_color}\">${score_view.total}</div></div><div style=\"width:1px;height:46px;background:#e2e8f0\"></div><div style=\"min-width:220px\"><span style=\"display:inline-block;padding:2px 9px;border-radius:999px;background:${score_view.priority_bg};color:${score_view.priority_color};font-weight:700\">${score_view.priority}</span><div style=\"margin-top:6px;font-size:13px;line-height:1.6;color:#475569\">${score_view.priority_reason}</div></div><div style=\"margin-left:auto;text-align:right\"><div style=\"font-size:12px;color:#64748b\">主要贡献</div><div style=\"margin-top:4px;font-size:13px;font-weight:600;color:#0f172a\">${score_view.top_text}</div></div></div>"
+                },
+                {
+                  "type": "grid",
+                  "gap": "md",
+                  "visibleOn": "${score_view.has_score}",
+                  "columns": [
+                    {
+                      "md": 5,
+                      "body": {
+                        "type": "panel",
+                        "title": "六维轮廓",
+                        "body": [
+                          {
+                            "type": "chart",
+                            "height": 330,
+                            "source": "${score_view.chart_option}",
+                            "trackExpression": "${score_view.chart_option}",
+                            "replaceChartOption": true
+                          },
+                          {
+                            "type": "tpl",
+                            "tpl": "<div style=\"font-size:12px;line-height:1.6;color:#94a3b8;text-align:center\">面积越大，整体风险越高；每个轴的最大值取当前评分 Profile 权重。</div>"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "md": 7,
+                      "body": {
+                        "type": "panel",
+                        "title": "逐维得分",
+                        "body": [
+                          {
+                            "type": "each",
+                            "source": "${score_view.dimensions}",
+                            "placeholder": "暂无评分维度",
+                            "items": {
+                              "type": "tpl",
+                              "tpl": "<div style=\"margin-bottom:12px\"><div style=\"display:grid;grid-template-columns:78px minmax(120px,1fr) 72px;gap:10px;align-items:center\"><div><div style=\"font-size:13px;font-weight:600;color:#334155\">${item.label}</div><div style=\"margin-top:2px;font-size:12px;color:#64748b\">${item.display_value}</div></div><div style=\"height:10px;background:#eef2f7;border-radius:999px;overflow:hidden\"><div style=\"width:${item.pct}%;height:100%;background:${item.color};border-radius:999px\"></div></div><div style=\"text-align:right;font-size:13px\"><b style=\"color:${item.color}\">${item.score}</b><span style=\"color:#94a3b8\">/${item.max}</span></div></div><div style=\"margin:5px 0 0 88px;font-size:12px;line-height:1.5;color:#94a3b8\">${item.description}</div></div>"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "tpl",
+                  "visibleOn": "${score_view.has_score}",
+                  "tpl": "<div style=\"margin-top:4px;padding:10px 12px;background:#f8fafc;border-radius:8px;font-size:12px;line-height:1.7;color:#64748b\">总分由六维得分相加，按 P0 ≥85 / P1 70–84 / P2 50–69 / P3 &lt;50 映射优先级。${score_view.weight_text}；自定义评分 Profile 时以明细中的 weights 为准。</div>"
+                }
+              ]
+            },
+            {
+              "title": "聚合明细",
+              "body": [
+                {
+                  "type": "alert",
+                  "level": "warning",
+                  "showIcon": true,
+                  "visibleOn": "${!aggregate_view.has_detail}",
+                  "body": "${aggregate_view.empty_text}"
+                },
+                {
+                  "type": "grid",
+                  "gap": "md",
+                  "visibleOn": "${aggregate_view.has_detail}",
+                  "columns": [
+                    {
+                      "md": 4,
+                      "body": {
+                        "type": "tpl",
+                        "tpl": "<div style=\"height:100%;padding:14px 16px;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px\"><div style=\"font-size:12px;color:#64748b\">成员事件</div><div style=\"margin-top:6px;font-size:30px;font-weight:700;line-height:1.1;color:#0f172a\">${aggregate_view.member_count}</div><div style=\"margin-top:6px;font-size:12px;color:#94a3b8\">精确总数</div></div>"
+                      }
+                    },
+                    {
+                      "md": 4,
+                      "body": {
+                        "type": "tpl",
+                        "tpl": "<div style=\"height:100%;padding:14px 16px;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px\"><div style=\"font-size:12px;color:#64748b\">资产</div><div style=\"margin-top:6px;font-size:30px;font-weight:700;line-height:1.1;color:#0f172a\">${aggregate_view.assets}</div><div style=\"margin-top:6px;font-size:12px;color:#94a3b8\">去重数量</div></div>"
+                      }
+                    },
+                    {
+                      "md": 4,
+                      "body": {
+                        "type": "tpl",
+                        "tpl": "<div style=\"height:100%;padding:14px 16px;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px\"><div style=\"font-size:12px;color:#64748b\">用户</div><div style=\"margin-top:6px;font-size:30px;font-weight:700;line-height:1.1;color:#0f172a\">${aggregate_view.users}</div><div style=\"margin-top:6px;font-size:12px;color:#94a3b8\">去重数量</div></div>"
+                      }
+                    },
+                    {
+                      "md": 4,
+                      "body": {
+                        "type": "tpl",
+                        "tpl": "<div style=\"height:100%;padding:14px 16px;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px\"><div style=\"font-size:12px;color:#64748b\">源IP</div><div style=\"margin-top:6px;font-size:30px;font-weight:700;line-height:1.1;color:#0f172a\">${aggregate_view.src_ips}</div><div style=\"margin-top:6px;font-size:12px;color:#94a3b8\">去重数量</div></div>"
+                      }
+                    },
+                    {
+                      "md": 4,
+                      "body": {
+                        "type": "tpl",
+                        "tpl": "<div style=\"height:100%;padding:14px 16px;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px\"><div style=\"font-size:12px;color:#64748b\">目的IP</div><div style=\"margin-top:6px;font-size:30px;font-weight:700;line-height:1.1;color:#0f172a\">${aggregate_view.dst_ips}</div><div style=\"margin-top:6px;font-size:12px;color:#94a3b8\">去重数量</div></div>"
+                      }
+                    },
+                    {
+                      "md": 4,
+                      "body": {
+                        "type": "tpl",
+                        "tpl": "<div style=\"height:100%;padding:14px 16px;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px\"><div style=\"font-size:12px;color:#64748b\">影响广度</div><div style=\"margin-top:6px;font-size:30px;font-weight:700;line-height:1.1;color:#7c3aed\">${aggregate_view.breadth}</div><div style=\"margin-top:6px;font-size:12px;color:#94a3b8\">${aggregate_view.breadth_hint}</div></div>"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "grid",
+                  "gap": "md",
+                  "visibleOn": "${aggregate_view.has_detail}",
+                  "columns": [
+                    {
+                      "md": 6,
+                      "body": {
+                        "type": "panel",
+                        "title": "实体覆盖对比",
+                        "body": [
+                          {
+                            "type": "chart",
+                            "height": 230,
+                            "source": "${aggregate_view.breadth_option}",
+                            "trackExpression": "${aggregate_view.breadth_option}",
+                            "replaceChartOption": true
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "md": 6,
+                      "body": {
+                        "type": "panel",
+                        "title": "影响广度说明",
+                        "body": [
+                          {
+                            "type": "tpl",
+                            "tpl": "<div style=\"padding:4px 2px;font-size:13px;line-height:1.8;color:#475569\"><div>影响广度为 <b style=\"font-size:20px;color:#7c3aed\">${aggregate_view.breadth}</b></div><div>广度取资产、用户、源IP、目的IP去重数量的<b>最大值</b>；当前由 <b>${aggregate_view.breadth_label}</b> 决定。</div><div style=\"margin-top:8px;color:#94a3b8\">该值对应六维中的 breadth 维度，不会把四类数量相加。</div></div>"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "tpl",
+                  "visibleOn": "${aggregate_view.has_detail}",
+                  "tpl": "<div style=\"margin-top:4px;padding:10px 12px;background:#f8fafc;border-radius:8px;font-size:12px;line-height:1.7;color:#64748b\">资产、用户和 IP 为簇内去重样本，每类最多 ${aggregate_view.sample_limit} 个。</div>"
+                },
+                {
+                  "type": "grid",
+                  "gap": "md",
+                  "visibleOn": "${aggregate_view.has_detail}",
+                  "columns": [
+                    {
+                      "md": 6,
+                      "body": {
+                        "type": "panel",
+                        "title": "资产样本（${aggregate_view.asset_count}）",
+                        "body": [
+                          {
+                            "type": "container",
+                            "style": {"maxHeight": "170px", "overflowY": "auto", "paddingRight": "6px"},
+                            "body": [
+                              {
+                                "type": "each",
+                                "source": "${aggregate_view.asset_items}",
+                                "placeholder": "暂无资产样本",
+                                "items": {"type": "tpl", "tpl": "${item.html|raw}"}
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "md": 6,
+                      "body": {
+                        "type": "panel",
+                        "title": "用户样本（${aggregate_view.user_count}）",
+                        "body": [
+                          {
+                            "type": "container",
+                            "style": {"maxHeight": "170px", "overflowY": "auto", "paddingRight": "6px"},
+                            "body": [
+                              {
+                                "type": "each",
+                                "source": "${aggregate_view.user_items}",
+                                "placeholder": "暂无用户样本",
+                                "items": {"type": "tpl", "tpl": "${item.html|raw}"}
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "md": 6,
+                      "body": {
+                        "type": "panel",
+                        "title": "源IP样本（${aggregate_view.src_ip_count}）",
+                        "body": [
+                          {
+                            "type": "container",
+                            "style": {"maxHeight": "170px", "overflowY": "auto", "paddingRight": "6px"},
+                            "body": [
+                              {
+                                "type": "each",
+                                "source": "${aggregate_view.src_ip_items}",
+                                "placeholder": "暂无源IP样本",
+                                "items": {"type": "tpl", "tpl": "${item.html|raw}"}
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "md": 6,
+                      "body": {
+                        "type": "panel",
+                        "title": "目的IP样本（${aggregate_view.dst_ip_count}）",
+                        "body": [
+                          {
+                            "type": "container",
+                            "style": {"maxHeight": "170px", "overflowY": "auto", "paddingRight": "6px"},
+                            "body": [
+                              {
+                                "type": "each",
+                                "source": "${aggregate_view.dst_ip_items}",
+                                "placeholder": "暂无目的IP样本",
+                                "items": {"type": "tpl", "tpl": "${item.html|raw}"}
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "成员事件（最多 200 条）",
+              "body": {
+                "type": "table",
+                "source": "${events}",
+                "placeholder": "成员事件原文已超过 90 天保留期",
+                "columns": [
+                  {
+                    "name": "event_uid",
+                    "label": "事件UID",
+                    "type": "tpl",
+                    "tpl": "<span class=\"text-truncate d-inline-block\" style=\"max-width:150px\">${event_uid|truncate:16}</span>",
+                    "copyable": true,
+                    "width": 180,
+                    "popOver": {
+                      "trigger": "hover",
+                      "body": {
+                        "type": "tpl",
+                        "tpl": "<div style=\"font-family:monospace;max-width:520px;word-break:break-all\">${event_uid}</div>"
+                      }
+                    }
+                  },
+                  {"name": "event_time", "label": "事件时间", "type": "datetime", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai", "width": 190},
+                  {"name": "severity", "label": "严重度", "width": 100},
+                  {"name": "attack_stage", "label": "攻击阶段", "width": 160},
+                  {"name": "src_ip", "label": "源IP", "width": 130},
+                  {"name": "dst_ip", "label": "目的IP", "width": 130},
+                  {"name": "user_name", "label": "用户", "width": 110},
+                  {"name": "message", "label": "消息"},
+                  {
+                    "type": "operation",
+                    "label": "操作",
+                    "width": 90,
+                    "buttons": [
+                      {
+                        "type": "button",
+                        "label": "详情",
+                        "level": "link",
+                        "actionType": "url",
+                        "url": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail-event?record_id=${event_uid}",
+                        "blank": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "title": "逐事件决策",
+              "body": {
+                "type": "table",
+                "source": "${decisions}",
+                "placeholder": "决策明细已超过 90 天保留期",
+                "columns": [
+                  {
+                    "name": "event_uid",
+                    "label": "事件UID",
+                    "type": "tpl",
+                    "tpl": "<span class=\"text-truncate d-inline-block\" style=\"max-width:150px\">${event_uid|truncate:16}</span>",
+                    "copyable": true,
+                    "width": 180,
+                    "popOver": {
+                      "trigger": "hover",
+                      "body": {
+                        "type": "tpl",
+                        "tpl": "<div style=\"font-family:monospace;max-width:520px;word-break:break-all\">${event_uid}</div>"
+                      }
+                    }
+                  },
+                  {"name": "decision", "label": "决策", "width": 140},
+                  {"name": "static_rule_id", "label": "静态规则", "width": 100},
+                  {"name": "dynamic_rule_id", "label": "动态规则", "width": 100},
+                  {"name": "late_event", "label": "迟到", "width": 80},
+                  {"name": "updated_at", "label": "决策时间", "type": "datetime", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai", "width": 190}
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

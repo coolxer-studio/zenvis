@@ -1,0 +1,59 @@
+{
+  "status": 0,
+  "msg": "",
+  "data": {
+    "pages": [
+      {
+        "label": "Home",
+        "url": "/",
+        "redirect": "/overview"
+      },
+      {
+        "children": [
+          {
+            "label": "降噪总览",
+            "url": "/overview",
+            "icon": "fa-solid fa-chart-line",
+            "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.denoise.app/get?file_name=overview.json"
+          },
+          {
+            "label": "原始事件",
+            "url": "/events",
+            "icon": "fa-solid fa-database",
+            "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.denoise.app/get?file_name=event-list.json"
+          },
+          {
+            "label": "降噪结果",
+            "url": "/results",
+            "icon": "fa-solid fa-layer-group",
+            "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.denoise.app/get?file_name=result-list.json"
+          },
+          {
+            "label": "静态白名单",
+            "url": "/static-rules",
+            "icon": "fa-solid fa-shield-halved",
+            "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.denoise.app/get?file_name=static-rule-list.json"
+          },
+          {
+            "label": "动态规则",
+            "url": "/dynamic-rules",
+            "icon": "fa-solid fa-object-group",
+            "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.denoise.app/get?file_name=dynamic-rule-list.json"
+          },
+          {
+            "label": "评分 Profile",
+            "url": "/score-profiles",
+            "icon": "fa-solid fa-sliders",
+            "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.denoise.app/get?file_name=score-profile-list.json"
+          },
+          {
+            "label": "降噪任务",
+            "url": "/runs",
+            "icon": "fa-solid fa-calendar-check",
+            "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.denoise.app/get?file_name=run-list.json"
+          }
+        ]
+      }
+    ]
+  }
+}

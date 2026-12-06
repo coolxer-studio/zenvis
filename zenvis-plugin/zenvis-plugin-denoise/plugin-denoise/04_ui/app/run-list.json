@@ -1,0 +1,413 @@
+{
+  "type": "page",
+  "title": "降噪任务",
+  "subTitle": "Cron 定时窗口、手动触发与任务运行记录",
+  "body": [
+    {
+      "type": "service",
+      "name": "denoise-run-auth",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/auth",
+        "adaptor": "var d=payload&&payload.data?payload.data:{};return {status:0,msg:'',data:{can_write:!!d.can_write,auth_mode:d.auth_mode||'PAGE'}};"
+      },
+      "messages": {
+        "fetchFailed": "登录状态不可用，写操作保持隐藏"
+      },
+      "body": [
+        {
+          "type": "alert",
+          "level": "info",
+          "showIcon": true,
+          "visibleOn": "${can_write !== false}",
+          "body": "定时任务按 event_time 时间窗执行，默认每天 00:10 处理计划时刻向前 24 小时的数据；Cron、启用状态和开始/结束偏移在“任务配置”弹窗中维护。手动触发可选择任意历史范围，结束时间不得晚于当前时间。范围采用左闭右开，运行中再次手动触发返回 409。"
+        },
+        {
+          "type": "alert",
+          "level": "warning",
+          "showIcon": true,
+          "visibleOn": "${can_write === false}",
+          "body": "当前页面为只读模式：请先登录 ZenVis。API Bearer 调用仍可修改定时配置或手动触发。"
+        },
+        {
+          "type": "service",
+          "name": "denoise-schedule-summary",
+          "api": {
+            "method": "get",
+            "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/schedule",
+            "adaptor": "var d=payload&&payload.data?payload.data:{};return {status:0,msg:'',data:d};"
+          },
+          "messages": {
+            "fetchFailed": "定时任务配置不可用"
+          },
+          "body": [
+            {
+              "type": "panel",
+              "title": "任务状态",
+              "actions": [
+                {
+                  "type": "button",
+                  "label": "任务配置",
+                  "icon": "fa-solid fa-sliders",
+                  "level": "primary",
+                  "actionType": "dialog",
+                  "dialog": {
+                    "title": "定时任务配置",
+                    "size": "lg",
+                    "body": {
+                      "type": "form",
+                      "name": "denoise-schedule-form",
+                      "mode": "horizontal",
+                      "initApi": {
+                        "method": "get",
+                        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/schedule",
+                        "adaptor": "var d=payload&&payload.data?payload.data:{};return {status:0,msg:'',data:d};"
+                      },
+                      "api": "put:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/schedule",
+                      "reload": "denoise-schedule-summary",
+                      "body": [
+                        {
+                          "type": "switch",
+                          "name": "enabled",
+                          "label": "启用定时任务",
+                          "disabledOn": "${!can_write}",
+                          "description": "关闭后不自动执行，手动触发仍可使用"
+                        },
+                        {
+                          "type": "input-text",
+                          "name": "cron_expression",
+                          "label": "Cron 表达式",
+                          "required": true,
+                          "maxLength": 128,
+                          "disabledOn": "${!can_write}",
+                          "placeholder": "10 0 * * *",
+                          "description": "5 段 Cron：分 时 日 月 周；固定时区 Asia/Shanghai"
+                        },
+                        {
+                          "type": "input-number",
+                          "name": "start_offset_days",
+                          "label": "开始偏移（天）",
+                          "min": 0,
+                          "step": 1,
+                          "precision": 0,
+                          "required": true,
+                          "disabledOn": "${!can_write}"
+                        },
+                        {
+                          "type": "input-number",
+                          "name": "start_offset_hours",
+                          "label": "开始偏移（小时）",
+                          "min": 0,
+                          "max": 23,
+                          "step": 1,
+                          "precision": 0,
+                          "required": true,
+                          "disabledOn": "${!can_write}"
+                        },
+                        {
+                          "type": "input-number",
+                          "name": "end_offset_days",
+                          "label": "结束偏移（天）",
+                          "min": 0,
+                          "step": 1,
+                          "precision": 0,
+                          "required": true,
+                          "disabledOn": "${!can_write}"
+                        },
+                        {
+                          "type": "input-number",
+                          "name": "end_offset_hours",
+                          "label": "结束偏移（小时）",
+                          "min": 0,
+                          "max": 23,
+                          "step": 1,
+                          "precision": 0,
+                          "required": true,
+                          "disabledOn": "${!can_write}"
+                        },
+                        {
+                          "type": "static",
+                          "label": "窗口规则",
+                          "tpl": "开始 = 计划执行时刻 − 开始偏移；结束 = 计划执行时刻 − 结束偏移。开始偏移必须严格大于结束偏移。"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": "submit",
+                          "label": "保存配置",
+                          "level": "primary",
+                          "visibleOn": "${can_write}"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "body": [
+                {
+                  "type": "property",
+                  "column": 3,
+                  "items": [
+                    {
+                      "label": "下次执行",
+                      "content": {
+                        "type": "datetime",
+                        "value": "${next_run_at}",
+                        "format": "YYYY-MM-DD HH:mm:ss",
+                        "displayTimeZone": "Asia/Shanghai"
+                      }
+                    },
+                    {
+                      "label": "下次数据范围",
+                      "content": "<span>${next_range_from || '-'} ~ ${next_range_to || '-'}</span>"
+                    },
+                    {"label": "时区", "content": "${timezone || 'Asia/Shanghai'}"},
+                    {
+                      "label": "最近定时时点",
+                      "content": {
+                        "type": "datetime",
+                        "value": "${latest_scheduled_at}",
+                        "format": "YYYY-MM-DD HH:mm:ss",
+                        "displayTimeZone": "Asia/Shanghai"
+                      }
+                    },
+                    {"label": "最近定时运行", "content": "${latest_run_id || '-'}"},
+                    {"label": "最近运行状态", "content": "${latest_run_status || '-'}"},
+                    {
+                      "label": "建议手动范围",
+                      "content": "<span>${suggested_manual_from || '-'} ~ ${suggested_manual_to || '-'}</span>"
+                    },
+                    {"label": "配置更新时间", "content": "${update_time || '-'}"}
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "crud",
+          "name": "denoise-run-crud",
+          "title": "任务运行记录",
+          "api": {
+            "method": "get",
+            "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/runs",
+            "adaptor": "var d=payload&&payload.data?payload.data:{},items=Array.isArray(d.items)?d.items:[];return {status:0,msg:'',data:{rows:items,total:Number(d.total||0)}};"
+          },
+          "defaultParams": {
+            "page": 1,
+            "perPage": 20
+          },
+          "filter": {
+            "title": "运行检索",
+            "body": [
+              {
+                "type": "select",
+                "name": "mode",
+                "label": "触发方式",
+                "clearable": true,
+                "options": [
+                  {"label": "定时", "value": "AUTO"},
+                  {"label": "手动", "value": "MANUAL"}
+                ]
+              },
+              {
+                "type": "select",
+                "name": "status",
+                "label": "状态",
+                "clearable": true,
+                "options": [
+                  {"label": "RUNNING", "value": "RUNNING"},
+                  {"label": "SUCCEEDED", "value": "SUCCEEDED"},
+                  {"label": "FAILED", "value": "FAILED"},
+                  {"label": "SKIPPED", "value": "SKIPPED"},
+                  {"label": "INTERRUPTED", "value": "INTERRUPTED"}
+                ]
+              },
+              {
+                "type": "input-datetime",
+                "name": "from",
+                "label": "开始时间",
+                "clearable": true,
+                "format": "YYYY-MM-DD HH:mm:ss",
+                "inputFormat": "YYYY-MM-DD HH:mm:ss",
+                "valueFormat": "YYYY-MM-DDTHH:mm:ssZ",
+                "timeZone": "Asia/Shanghai",
+                "displayTimeZone": "Asia/Shanghai",
+                "placeholder": "默认最近 24 小时"
+              },
+              {
+                "type": "input-datetime",
+                "name": "to",
+                "label": "结束时间",
+                "clearable": true,
+                "format": "YYYY-MM-DD HH:mm:ss",
+                "inputFormat": "YYYY-MM-DD HH:mm:ss",
+                "valueFormat": "YYYY-MM-DDTHH:mm:ssZ",
+                "timeZone": "Asia/Shanghai",
+                "displayTimeZone": "Asia/Shanghai",
+                "placeholder": "默认当前时间"
+              }
+            ],
+            "actions": [
+              {"type": "reset", "label": "重置"},
+              {"type": "submit", "label": "查询", "level": "primary"}
+            ]
+          },
+          "headerToolbar": [
+            {
+              "type": "button",
+              "label": "手动触发",
+              "icon": "fa-solid fa-play",
+              "level": "primary",
+              "visibleOn": "${can_write}",
+              "actionType": "dialog",
+              "dialog": {
+                "title": "手动触发降噪",
+                "size": "lg",
+                "body": {
+                  "type": "form",
+                  "name": "denoise-run-create",
+                  "mode": "horizontal",
+                  "initApi": {
+                    "method": "get",
+                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/schedule",
+                    "adaptor": "var d=payload&&payload.data?payload.data:{};return {status:0,msg:'',data:{from_time:d.suggested_manual_from||'',to_time:d.suggested_manual_to||''}};"
+                  },
+                  "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/runs",
+                  "reload": "denoise-run-crud",
+                  "body": [
+                    {"type": "hidden", "name": "mode", "value": "MANUAL"},
+                    {
+                      "type": "alert",
+                      "level": "info",
+                      "showIcon": true,
+                      "body": "默认带入最近一次定时窗口，可按 event_time 修改为任意历史范围；不限制跨度，结束时间不得晚于当前时间。"
+                    },
+                    {
+                      "type": "input-datetime",
+                      "name": "from_time",
+                      "label": "开始时间",
+                      "required": true,
+                      "format": "YYYY-MM-DD HH:mm:ss",
+                      "inputFormat": "YYYY-MM-DD HH:mm:ss",
+                      "valueFormat": "YYYY-MM-DDTHH:mm:ssZ",
+                      "timeZone": "Asia/Shanghai",
+                      "displayTimeZone": "Asia/Shanghai"
+                    },
+                    {
+                      "type": "input-datetime",
+                      "name": "to_time",
+                      "label": "结束时间",
+                      "required": true,
+                      "format": "YYYY-MM-DD HH:mm:ss",
+                      "inputFormat": "YYYY-MM-DD HH:mm:ss",
+                      "valueFormat": "YYYY-MM-DDTHH:mm:ssZ",
+                      "timeZone": "Asia/Shanghai",
+                      "displayTimeZone": "Asia/Shanghai"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "columnsTogglable": "auto",
+          "placeholder": "暂无任务运行记录",
+          "columns": [
+            {"name": "run_id", "label": "运行ID", "width": 250, "copyable": true},
+            {
+              "name": "mode",
+              "label": "触发方式",
+              "width": 100,
+              "type": "mapping",
+              "map": {
+                "AUTO": "定时",
+                "MANUAL": "手动"
+              }
+            },
+            {
+              "name": "status",
+              "label": "状态",
+              "width": 120,
+              "type": "mapping",
+              "map": {
+                "RUNNING": "<span class='label label-info'>RUNNING</span>",
+                "SUCCEEDED": "<span class='label label-success'>SUCCEEDED</span>",
+                "FAILED": "<span class='label label-danger'>FAILED</span>",
+                "SKIPPED": "<span class='label label-default'>SKIPPED</span>",
+                "INTERRUPTED": "<span class='label label-warning'>INTERRUPTED</span>"
+              }
+            },
+            {
+              "name": "scheduled_for",
+              "label": "计划时点",
+              "type": "datetime",
+              "format": "YYYY-MM-DD HH:mm:ss",
+              "displayTimeZone": "Asia/Shanghai",
+              "width": 190
+            },
+            {
+              "name": "range_from",
+              "label": "数据开始",
+              "type": "datetime",
+              "format": "YYYY-MM-DD HH:mm:ss",
+              "displayTimeZone": "Asia/Shanghai",
+              "width": 190
+            },
+            {
+              "name": "range_to",
+              "label": "数据结束",
+              "type": "datetime",
+              "format": "YYYY-MM-DD HH:mm:ss",
+              "displayTimeZone": "Asia/Shanghai",
+              "width": 190
+            },
+            {
+              "name": "started_at",
+              "label": "执行开始",
+              "type": "datetime",
+              "format": "YYYY-MM-DD HH:mm:ss",
+              "displayTimeZone": "Asia/Shanghai",
+              "width": 190
+            },
+            {
+              "name": "finished_at",
+              "label": "执行结束",
+              "type": "datetime",
+              "format": "YYYY-MM-DD HH:mm:ss",
+              "displayTimeZone": "Asia/Shanghai",
+              "width": 190
+            },
+            {"name": "scanned_events", "label": "扫描", "width": 90},
+            {"name": "suppressed_events", "label": "抑制", "width": 90},
+            {"name": "kept_events", "label": "保留", "width": 90},
+            {"name": "merged_clusters", "label": "合并簇", "width": 90},
+            {"name": "merged_events", "label": "合并成员", "width": 100},
+            {"name": "operator", "label": "操作人", "width": 180},
+            {
+              "name": "error_message",
+              "label": "错误",
+              "type": "tpl",
+              "tpl": "<span class=\"text-truncate d-inline-block\" style=\"max-width:260px\">${error_message}</span>"
+            },
+            {
+              "type": "operation",
+              "label": "操作",
+              "width": 90,
+              "fixed": "right",
+              "buttons": [
+                {
+                  "type": "button",
+                  "label": "详情",
+                  "level": "link",
+                  "actionType": "url",
+                  "url": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail-run?run_id=${run_id}",
+                  "blank": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

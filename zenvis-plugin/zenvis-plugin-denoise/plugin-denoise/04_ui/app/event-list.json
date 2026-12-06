@@ -1,0 +1,169 @@
+{
+  "type": "page",
+  "title": "原始安全事件",
+  "subTitle": "按接入时间查询标准化原始事件，默认最近 7 天，单次查询最长 7 天",
+  "body": [
+    {
+      "type": "alert",
+      "level": "info",
+      "showIcon": true,
+      "body": "原始事件默认保留 90 天。列表支持 event_uid、event_id、rule_id、src_ip、dst_ip、user_name、host_name 和消息关键字检索。"
+    },
+    {
+      "type": "crud",
+      "name": "denoise-event-crud",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/events",
+        "adaptor": "var d=payload&&payload.data?payload.data:{},items=Array.isArray(d.items)?d.items:[];return {status:0,msg:'',data:{rows:items,total:Number(d.total||0)}};"
+      },
+      "defaultParams": {
+        "page": 1,
+        "perPage": 20
+      },
+      "filter": {
+        "title": "事件检索",
+        "body": [
+          {
+            "type": "input-datetime",
+            "name": "from",
+            "label": "开始时间",
+            "clearable": true,
+            "format": "YYYY-MM-DD HH:mm:ss",
+            "inputFormat": "YYYY-MM-DD HH:mm:ss",
+            "valueFormat": "YYYY-MM-DDTHH:mm:ssZ",
+            "timeZone": "Asia/Shanghai",
+            "displayTimeZone": "Asia/Shanghai",
+            "placeholder": "默认最近 7 天"
+          },
+          {
+            "type": "input-datetime",
+            "name": "to",
+            "label": "结束时间",
+            "clearable": true,
+            "format": "YYYY-MM-DD HH:mm:ss",
+            "inputFormat": "YYYY-MM-DD HH:mm:ss",
+            "valueFormat": "YYYY-MM-DDTHH:mm:ssZ",
+            "timeZone": "Asia/Shanghai",
+            "displayTimeZone": "Asia/Shanghai",
+            "placeholder": "默认当前时间"
+          },
+          {
+            "type": "input-text",
+            "name": "source_id",
+            "label": "数据源ID",
+            "clearable": true
+          },
+          {
+            "type": "select",
+            "name": "severity",
+            "label": "严重度",
+            "clearable": true,
+            "options": [
+              {"label": "CRITICAL", "value": "CRITICAL"},
+              {"label": "HIGH", "value": "HIGH"},
+              {"label": "MEDIUM", "value": "MEDIUM"},
+              {"label": "LOW", "value": "LOW"},
+              {"label": "INFO", "value": "INFO"},
+              {"label": "UNKNOWN", "value": "UNKNOWN"}
+            ]
+          },
+          {
+            "type": "select",
+            "name": "handling_status",
+            "label": "处置状态",
+            "clearable": true,
+            "options": [
+              {"label": "OPEN", "value": "OPEN"},
+              {"label": "HANDLED", "value": "HANDLED"},
+              {"label": "CLOSED", "value": "CLOSED"},
+              {"label": "FALSE_POSITIVE", "value": "FALSE_POSITIVE"},
+              {"label": "IGNORED", "value": "IGNORED"},
+              {"label": "UNKNOWN", "value": "UNKNOWN"}
+            ]
+          },
+          {
+            "type": "input-text",
+            "name": "keyword",
+            "label": "关键字",
+            "placeholder": "最多 100 个字符",
+            "clearable": true
+          }
+        ],
+        "actions": [
+          {"type": "reset", "label": "重置"},
+          {"type": "submit", "label": "查询", "level": "primary"}
+        ]
+      },
+      "columnsTogglable": "auto",
+      "placeholder": "暂无原始事件；请确认接入任务已写入 denoise_raw_event",
+      "columns": [
+        {
+          "name": "event_uid",
+          "label": "事件UID",
+          "type": "tpl",
+          "tpl": "<span class=\"text-truncate d-inline-block\" style=\"max-width:150px\">${event_uid|truncate:16}</span>",
+          "copyable": true,
+          "width": 180,
+          "popOver": {
+            "trigger": "hover",
+            "body": {
+              "type": "tpl",
+              "tpl": "<div style=\"font-family:monospace;max-width:520px;word-break:break-all\">${event_uid}</div>"
+            }
+          }
+        },
+        {"name": "event_time", "label": "事件时间", "type": "datetime", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai", "width": 190},
+        {"name": "source_name", "label": "数据源", "width": 150},
+        {
+          "name": "severity",
+          "label": "严重度",
+          "width": 100,
+          "type": "mapping",
+          "map": {
+            "CRITICAL": "<span class='label label-danger'>CRITICAL</span>",
+            "HIGH": "<span class='label label-warning'>HIGH</span>",
+            "MEDIUM": "<span class='label label-info'>MEDIUM</span>",
+            "LOW": "<span class='label label-default'>LOW</span>",
+            "INFO": "<span class='label label-default'>INFO</span>",
+            "UNKNOWN": "<span class='label label-default'>UNKNOWN</span>"
+          }
+        },
+        {"name": "attack_stage", "label": "攻击阶段", "width": 160},
+        {"name": "src_ip", "label": "源IP", "width": 130},
+        {"name": "dst_ip", "label": "目的IP", "width": 130},
+        {"name": "user_name", "label": "用户", "width": 110},
+        {"name": "host_name", "label": "主机", "width": 130},
+        {"name": "handling_status", "label": "处置状态", "width": 120},
+        {
+          "name": "message",
+          "label": "消息",
+          "type": "tpl",
+          "tpl": "<span class=\"text-truncate d-inline-block\" style=\"max-width:360px\">${message}</span>",
+          "popOver": {
+            "trigger": "hover",
+            "body": {
+              "type": "tpl",
+              "tpl": "<div style=\"white-space:pre-wrap;max-width:520px\">${message}</div>"
+            }
+          }
+        },
+        {
+          "type": "operation",
+          "label": "操作",
+          "width": 90,
+          "buttons": [
+            {
+              "type": "button",
+              "label": "详情",
+              "level": "link",
+              "actionType": "url",
+              "url": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail-event?record_id=${event_uid}",
+              "blank": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

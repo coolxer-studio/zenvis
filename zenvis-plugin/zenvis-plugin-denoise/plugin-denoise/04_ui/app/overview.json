@@ -1,0 +1,342 @@
+{
+  "type": "page",
+  "title": "日志降噪总览",
+  "subTitle": "原始事件入库、静态白名单过滤、动态去重合并与六维风险定级",
+  "body": [
+    {
+      "type": "alert",
+      "level": "info",
+      "showIcon": true,
+      "body": "默认按事件时间展示最近 7 天，可切换最近 24 小时、最近 30 天或自定义范围，单次统计最长 31 天；原始事件卡片同时显示入库量。原始事件先做静态白名单过滤，保留事件再进入动态合并与评分；静态命中、合并和评分均可在事件详情与结果详情中复核。降噪结果按 P0/P1/P2/P3 排序，优先级完全由六维评分阈值决定；定时任务配置、手动触发和最近运行状态可在“降噪任务”中查看。"
+    },
+    {
+      "type": "form",
+      "name": "denoise-overview-filter",
+      "wrapWithPanel": false,
+      "data": {
+        "range_preset": "7d",
+        "time_range": ""
+      },
+      "target": "denoise-overview-kpis,denoise-overview-trend,denoise-overview-priority,denoise-overview-sources,denoise-overview-latest",
+      "resetAfterSubmit": false,
+      "body": [
+        {
+          "type": "panel",
+          "title": "统计时间范围",
+          "actions": [
+            {
+              "type": "button",
+              "label": "重置",
+              "icon": "fa-solid fa-rotate-left",
+              "actionType": "reset"
+            },
+            {
+              "type": "button",
+              "label": "查询",
+              "level": "primary",
+              "icon": "fa-solid fa-magnifying-glass",
+              "actionType": "submit"
+            }
+          ],
+          "body": [
+            {
+              "type": "grid",
+              "gap": "md",
+              "columns": [
+                {
+                  "md": 4,
+                  "body": {
+                    "type": "select",
+                    "name": "range_preset",
+                    "label": "统计范围",
+                    "value": "7d",
+                    "options": [
+                      {"label": "最近 24 小时", "value": "24h"},
+                      {"label": "最近 7 天", "value": "7d"},
+                      {"label": "最近 30 天", "value": "30d"},
+                      {"label": "自定义范围", "value": "custom"}
+                    ]
+                  }
+                },
+                {
+                  "md": 8,
+                  "body": {
+                    "type": "input-datetime-range",
+                    "name": "time_range",
+                    "label": "自定义时间",
+                    "visibleOn": "${range_preset === 'custom'}",
+                    "requiredOn": "${range_preset === 'custom'}",
+                    "clearable": false,
+                    "joinValues": true,
+                    "delimiter": ",",
+                    "format": "YYYY-MM-DD HH:mm:ss",
+                    "inputFormat": "YYYY-MM-DD HH:mm:ss",
+                    "displayFormat": "YYYY-MM-DD HH:mm:ss",
+                    "valueFormat": "YYYY-MM-DD HH:mm:ss",
+                    "timeFormat": "HH:mm:ss",
+                    "placeholder": "开始时间,结束时间",
+                    "description": "按 Asia/Shanghai 时间选择，单次最长 31 天"
+                  }
+                },
+                {
+                  "md": 8,
+                  "body": {
+                    "type": "tpl",
+                    "visibleOn": "${range_preset !== 'custom'}",
+                    "tpl": "<div style=\"color:#64748b;line-height:32px\">当前按预设范围统计；选择“自定义范围”后可指定开始与结束时间。</div>"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "tpl",
+              "tpl": "<div style=\"color:#94a3b8;font-size:12px;margin-top:4px\">未选择自定义范围时默认最近 7 天；统计口径为事件时间，单次查询最长 31 天。</div>"
+            }
+          ]
+        },
+        {
+          "type": "service",
+          "name": "denoise-overview-kpis",
+          "api": {
+            "method": "get",
+            "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/stats/overview",
+            "data": {
+              "range_preset": "${range_preset || '7d'}",
+              "time_range": "${time_range || ''}"
+            },
+            "requestAdaptor": "var p=api.data||{},preset=String(p.range_preset||'7d'),now=new Date(),from=null,to=null,days=preset==='24h'?1:(preset==='30d'?30:7);if(preset==='custom'&&p.time_range){var r=Array.isArray(p.time_range)?p.time_range:String(p.time_range).split(','),s=String(r[0]||'').trim(),e=String(r[1]||'').trim();if(s&&e){from=new Date(s.replace(' ','T')+'+08:00');to=new Date(e.replace(' ','T')+'+08:00');}}if(!from||isNaN(from.getTime())||!to||isNaN(to.getTime())){to=now;from=new Date(now.getTime()-days*86400000);}if(from.getTime()>to.getTime())throw new Error('开始时间不得晚于结束时间');if(to.getTime()-from.getTime()>31*86400000)throw new Error('统计时间范围不能超过 31 天');p.from=from.toISOString();p.to=to.toISOString();delete p.range_preset;delete p.time_range;api.data=p;return api;",
+            "adaptor": "var p=payload||{},d=p.data||{};if(p.status!==undefined&&p.status!==0){return {status:p.status,msg:p.msg||'统计接口不可用'};}return {status:0,msg:'',data:{raw_events:Number(d.raw_events||0),received_events:Number(d.received_events||0),suppressed_events:Number(d.suppressed_events||0),kept_events:Number(d.kept_events||0),merged_events:Number(d.merged_events||0),cluster_results:Number(d.cluster_results||0),p0_results:Number(d.p0_results||0),p1_results:Number(d.p1_results||0),suppress_rate:Number(d.suppress_rate||0),suppress_rate_pct:Math.round(Number(d.suppress_rate||0)*10000)/100,last_run_status:d.last_run_status||'-',last_run_at:d.last_run_at||'-'}};"
+          },
+          "messages": {
+            "fetchFailed": "统计接口不可用，请检查动态 API 与 ClickHouse 连接"
+          },
+          "body": {
+            "type": "grid",
+            "gap": "md",
+            "columns": [
+              {
+                "md": 3,
+                "body": {
+                  "type": "panel",
+                  "title": "原始事件",
+                  "body": "<div style=\"font-size:30px;font-weight:800\">${raw_events || 0}</div><div style=\"color:#64748b\">事件时间口径 · 入库 ${received_events || 0}</div>"
+                }
+              },
+              {
+                "md": 3,
+                "body": {
+                  "type": "panel",
+                  "title": "静态抑制",
+                  "body": "<div style=\"font-size:30px;font-weight:800;color:#d97706\">${suppressed_events || 0}</div><div style=\"color:#64748b\">白名单、上游已处理</div>"
+                }
+              },
+              {
+                "md": 3,
+                "body": {
+                  "type": "panel",
+                  "title": "保留 / 合并",
+                  "body": "<div style=\"font-size:30px;font-weight:800;color:#2563eb\">${kept_events || 0}</div><div style=\"color:#64748b\">涉及 ${merged_events || 0} 个合并成员</div>"
+                }
+              },
+              {
+                "md": 3,
+                "body": {
+                  "type": "panel",
+                  "title": "降噪率",
+                  "body": "<div style=\"font-size:30px;font-weight:800;color:#059669\">${suppress_rate_pct || 0}%</div><div style=\"color:#64748b\">抑制数 / (抑制 + 保留)</div>"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "grid",
+          "gap": "md",
+          "columns": [
+            {
+              "md": 8,
+              "body": {
+                "type": "panel",
+                "title": "事件趋势",
+                "body": {
+                  "type": "service",
+                  "name": "denoise-overview-trend",
+                  "api": {
+                    "method": "get",
+                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/stats/trend",
+                    "data": {
+                      "range_preset": "${range_preset || '7d'}",
+                      "time_range": "${time_range || ''}"
+                    },
+                    "requestAdaptor": "var p=api.data||{},preset=String(p.range_preset||'7d'),now=new Date(),from=null,to=null,days=preset==='24h'?1:(preset==='30d'?30:7);if(preset==='custom'&&p.time_range){var r=Array.isArray(p.time_range)?p.time_range:String(p.time_range).split(','),s=String(r[0]||'').trim(),e=String(r[1]||'').trim();if(s&&e){from=new Date(s.replace(' ','T')+'+08:00');to=new Date(e.replace(' ','T')+'+08:00');}}if(!from||isNaN(from.getTime())||!to||isNaN(to.getTime())){to=now;from=new Date(now.getTime()-days*86400000);}if(from.getTime()>to.getTime())throw new Error('开始时间不得晚于结束时间');if(to.getTime()-from.getTime()>31*86400000)throw new Error('统计时间范围不能超过 31 天');p.from=from.toISOString();p.to=to.toISOString();delete p.range_preset;delete p.time_range;api.data=p;return api;",
+                    "adaptor": "var p=payload||{};if(p.status!==undefined&&p.status!==0){return {status:p.status,msg:p.msg||'趋势数据不可用'};}var d=p.data||[],rows=Array.isArray(d)?d:[];function two(n){return (n<10?'0':'')+n}rows=rows.map(function(r){var t=new Date(r.bucket),label=r.bucket;if(!isNaN(t.getTime())){var l=new Date(t.getTime()+28800000);label=two(l.getUTCMonth()+1)+'-'+two(l.getUTCDate())+' '+two(l.getUTCHours())+':00';}return Object.assign({},r,{bucket_label:label});});return {status:0,msg:'',data:{chart_dataset:{source:rows}}};"
+                  },
+                  "messages": {
+                    "fetchFailed": "趋势数据不可用"
+                  },
+                  "body": {
+                    "type": "chart",
+                    "height": 320,
+                    "trackExpression": "${chart_dataset}",
+                    "config": {
+                      "backgroundColor": "transparent",
+                      "tooltip": {"trigger": "axis"},
+                      "legend": {"data": ["原始事件", "已抑制", "保留"]},
+                      "dataset": "${chart_dataset}",
+                      "xAxis": {"type": "category"},
+                      "yAxis": {"type": "value"},
+                      "series": [
+                        {"name": "原始事件", "type": "line", "smooth": true, "encode": {"x": "bucket_label", "y": "raw_events"}},
+                        {"name": "已抑制", "type": "line", "smooth": true, "encode": {"x": "bucket_label", "y": "suppressed_events"}},
+                        {"name": "保留", "type": "line", "smooth": true, "encode": {"x": "bucket_label", "y": "kept_events"}}
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "md": 4,
+              "body": {
+                "type": "panel",
+                "title": "优先级分布",
+                "body": {
+                  "type": "service",
+                  "name": "denoise-overview-priority",
+                  "api": {
+                    "method": "get",
+                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/stats/priority-distribution",
+                    "data": {
+                      "range_preset": "${range_preset || '7d'}",
+                      "time_range": "${time_range || ''}"
+                    },
+                    "requestAdaptor": "var p=api.data||{},preset=String(p.range_preset||'7d'),now=new Date(),from=null,to=null,days=preset==='24h'?1:(preset==='30d'?30:7);if(preset==='custom'&&p.time_range){var r=Array.isArray(p.time_range)?p.time_range:String(p.time_range).split(','),s=String(r[0]||'').trim(),e=String(r[1]||'').trim();if(s&&e){from=new Date(s.replace(' ','T')+'+08:00');to=new Date(e.replace(' ','T')+'+08:00');}}if(!from||isNaN(from.getTime())||!to||isNaN(to.getTime())){to=now;from=new Date(now.getTime()-days*86400000);}if(from.getTime()>to.getTime())throw new Error('开始时间不得晚于结束时间');if(to.getTime()-from.getTime()>31*86400000)throw new Error('统计时间范围不能超过 31 天');p.from=from.toISOString();p.to=to.toISOString();delete p.range_preset;delete p.time_range;api.data=p;return api;",
+                    "adaptor": "var p=payload||{};if(p.status!==undefined&&p.status!==0){return {status:p.status,msg:p.msg||'优先级分布不可用'};}var d=p.data||[],rows=Array.isArray(d)?d:[];return {status:0,msg:'',data:{chart_dataset:{source:rows}}};"
+                  },
+                  "messages": {
+                    "fetchFailed": "优先级分布不可用"
+                  },
+                  "body": {
+                    "type": "chart",
+                    "height": 320,
+                    "trackExpression": "${chart_dataset}",
+                    "config": {
+                      "backgroundColor": "transparent",
+                      "tooltip": {"trigger": "axis"},
+                      "dataset": "${chart_dataset}",
+                      "xAxis": {"type": "category"},
+                      "yAxis": {"type": "value"},
+                      "series": [
+                        {"name": "结果数", "type": "bar", "encode": {"x": "priority", "y": "amount"}}
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "gap": "md",
+          "columns": [
+            {
+              "md": 5,
+              "body": {
+                "type": "panel",
+                "title": "数据源事件量",
+                "body": {
+                  "type": "service",
+                  "name": "denoise-overview-sources",
+                  "api": {
+                    "method": "get",
+                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/stats/sources",
+                    "data": {
+                      "limit": 10,
+                      "range_preset": "${range_preset || '7d'}",
+                      "time_range": "${time_range || ''}"
+                    },
+                    "requestAdaptor": "var p=api.data||{},preset=String(p.range_preset||'7d'),now=new Date(),from=null,to=null,days=preset==='24h'?1:(preset==='30d'?30:7);if(preset==='custom'&&p.time_range){var r=Array.isArray(p.time_range)?p.time_range:String(p.time_range).split(','),s=String(r[0]||'').trim(),e=String(r[1]||'').trim();if(s&&e){from=new Date(s.replace(' ','T')+'+08:00');to=new Date(e.replace(' ','T')+'+08:00');}}if(!from||isNaN(from.getTime())||!to||isNaN(to.getTime())){to=now;from=new Date(now.getTime()-days*86400000);}if(from.getTime()>to.getTime())throw new Error('开始时间不得晚于结束时间');if(to.getTime()-from.getTime()>31*86400000)throw new Error('统计时间范围不能超过 31 天');p.from=from.toISOString();p.to=to.toISOString();delete p.range_preset;delete p.time_range;api.data=p;return api;",
+                    "adaptor": "var p=payload||{};if(p.status!==undefined&&p.status!==0){return {status:p.status,msg:p.msg||'数据源统计不可用'};}var d=p.data||[],rows=Array.isArray(d)?d:[];return {status:0,msg:'',data:{rows:rows}};"
+                  },
+                  "body": {
+                    "type": "table",
+                    "source": "${rows}",
+                    "placeholder": "暂无数据源事件",
+                    "columns": [
+                      {"name": "source_id", "label": "数据源ID", "width": 160},
+                      {"name": "source_name", "label": "名称"},
+                      {"name": "amount", "label": "事件数", "width": 110}
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "md": 7,
+              "body": {
+                "type": "panel",
+                "title": "最新 P0 / P1 结果",
+                "body": {
+                  "type": "service",
+                  "name": "denoise-overview-latest",
+                  "api": {
+                    "method": "get",
+                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.denoise/results",
+                    "data": {
+                      "priority": "P0,P1",
+                      "perPage": 8,
+                      "range_preset": "${range_preset || '7d'}",
+                      "time_range": "${time_range || ''}"
+                    },
+                    "requestAdaptor": "var p=api.data||{},preset=String(p.range_preset||'7d'),now=new Date(),from=null,to=null,days=preset==='24h'?1:(preset==='30d'?30:7);if(preset==='custom'&&p.time_range){var r=Array.isArray(p.time_range)?p.time_range:String(p.time_range).split(','),s=String(r[0]||'').trim(),e=String(r[1]||'').trim();if(s&&e){from=new Date(s.replace(' ','T')+'+08:00');to=new Date(e.replace(' ','T')+'+08:00');}}if(!from||isNaN(from.getTime())||!to||isNaN(to.getTime())){to=now;from=new Date(now.getTime()-days*86400000);}if(from.getTime()>to.getTime())throw new Error('开始时间不得晚于结束时间');if(to.getTime()-from.getTime()>31*86400000)throw new Error('统计时间范围不能超过 31 天');p.from=from.toISOString();p.to=to.toISOString();delete p.range_preset;delete p.time_range;api.data=p;return api;",
+                    "adaptor": "var p=payload||{};if(p.status!==undefined&&p.status!==0){return {status:p.status,msg:p.msg||'P0/P1 结果不可用'};}var d=p.data||{},items=Array.isArray(d.items)?d.items:[];return {status:0,msg:'',data:{rows:items}};"
+                  },
+                  "body": {
+                    "type": "table",
+                    "source": "${rows}",
+                    "placeholder": "暂无 P0/P1 结果",
+                    "columns": [
+                      {
+                        "name": "priority",
+                        "label": "优先级",
+                        "width": 90,
+                        "type": "mapping",
+                        "map": {
+                          "P0": "<span class='label label-danger'>P0</span>",
+                          "P1": "<span class='label label-warning'>P1</span>",
+                          "P2": "<span class='label label-info'>P2</span>",
+                          "P3": "<span class='label label-default'>P3</span>"
+                        }
+                      },
+                      {"name": "risk_score", "label": "风险分", "width": 90},
+                      {"name": "result_type", "label": "类型", "width": 150},
+                      {"name": "severity", "label": "严重度", "width": 100},
+                      {"name": "member_count", "label": "成员数", "width": 90},
+                      {"name": "last_event_time", "label": "最后事件时间", "type": "datetime", "format": "YYYY-MM-DD HH:mm:ss", "displayTimeZone": "Asia/Shanghai", "width": 190},
+                      {
+                        "type": "operation",
+                        "label": "操作",
+                        "width": 90,
+                        "buttons": [
+                          {
+                            "type": "button",
+                            "label": "详情",
+                            "level": "link",
+                            "actionType": "url",
+                            "url": "/#/service/low-code-page/com.coolxer.plugin.denoise.detail-result?record_id=${result_id}",
+                            "blank": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

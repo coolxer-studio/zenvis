@@ -1,0 +1,27 @@
+[
+  {
+    "name": "通用安全日志标准事件接入与死信",
+    "description": "从 denoise-event-raw 消费标准 JSON 安全事件，校验契约、时间、枚举、IP、端口和大小后写入 denoise_raw_event；非法记录进入 denoise-event-dead-letter。",
+    "config": "denoise-event-ingest.yaml"
+  },
+  {
+    "name": "BTW 0001–0004 文件日志接入与标准事件转换",
+    "description": "消费 denoise 自产的 denoise-btw-raw-0001–0004 原始 Topic，按 74/74/79/54 字段把 |++| 分隔的定长文本映射为 denoise 标准事件并写入 denoise-event-raw；适配器级解析失败进入 denoise-file-dead-letter。",
+    "config": "denoise-btw-file-ingest.yaml"
+  },
+  {
+    "name": "BTW 0001–0004 原始 Topic 入库 ClickHouse",
+    "description": "消费 denoise 自产的 denoise-btw-raw-0001–0004 原始 Topic，按 btw 数据字典转换后写入 denoise_btw_0001–0004 四张元数据表；转换失败进入 denoise-btw-raw-dead-letter。",
+    "config": "denoise-btw-raw-kafka-to-clickhouse.yaml"
+  },
+  {
+    "name": "BTW 1002 样本附件归档 MinIO",
+    "description": "监听 /data/jmr/1002/**/*.tar.gz（样本分析文件），每轮归档最老且已稳定的一个压缩包到 denoise-attachments 桶的 denoise/1002/ 前缀；成功后移入同目录 .uploaded/，失败保留原文件。",
+    "config": "denoise-btw-1002-to-minio.yaml"
+  },
+  {
+    "name": "BTW 0001–0004 日志文件转发 Kafka",
+    "description": "监听 /data/jmr/0001–0004/**/*.csv 与 *.txt，按行原样写入 denoise-btw-raw-0001–0004 独立 Topic；首次启动读取全部历史文件，后续由 Vector checkpoint 续读。",
+    "config": "denoise-btw-file-to-kafka.yaml"
+  }
+]

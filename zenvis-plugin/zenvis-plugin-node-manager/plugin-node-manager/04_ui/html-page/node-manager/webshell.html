@@ -55,6 +55,8 @@
     #modal input, #modal select { width: 100%; }
     #modal .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
     #modal-targets { margin: 4px 0 0; font-size: 12px; color: #8ea3c0; min-height: 18px; }
+    #file-progress { width: 100%; height: 10px; margin-top: 6px; }
+    #file-upload-status { margin-top: 6px; font-size: 11px; color: #8ea3c0; white-space: pre-wrap; }
     .hint { font-size: 11px; color: #5b7290; }
   </style>
 </head>
@@ -85,8 +87,10 @@
   <div id="modal">
     <h2>批量文件下发</h2>
     <div id="modal-targets"></div>
-    <label>upload_id（暂存文件 ID）</label>
-    <input id="file-upload-id" type="number" placeholder="先在文件暂存页上传分块得到 upload_id">
+    <label>任务文件</label>
+    <input id="file-input" type="file">
+    <div id="file-upload-status">选择文件后自动分块上传，上传完成即开始下发。</div>
+    <progress id="file-progress" value="0" max="100" hidden></progress>
     <label>目标绝对路径</label>
     <input id="file-target-path" type="text" placeholder="必须位于 Agent security.allowed_file_roots 内，例如 /data/znm-files/a.tar.gz">
     <label>权限</label>
@@ -99,7 +103,7 @@
     <label style="display:flex;align-items:center;gap:8px"><input id="file-overwrite" type="checkbox" style="width:auto">覆盖已存在文件</label>
     <div class="actions">
       <button id="file-cancel">取消</button>
-      <button id="file-submit" class="primary">开始下发</button>
+      <button id="file-submit" class="primary">上传并下发</button>
     </div>
   </div>
 </div>
@@ -166,12 +170,12 @@
   }
 
   async function loadNodes() {
-    const [tree, page] = await Promise.all([
-      api('/groups/tree'),
+    const [groups, page] = await Promise.all([
+      api('/groups'),
       api('/nodes?per_page=500&enabled=true')
     ]);
     nodes = page.items || [];
-    renderSidebar(tree);
+    renderSidebar(groups);
     if (params.get('node_id')) {
       const requested = Number(params.get('node_id'));
       if (nodes.some((node) => node.id === requested)) {
@@ -192,38 +196,27 @@
     ids.forEach((id) => openTerminal(id));
   }
 
-  function buildGroupTree(groups, parentId) {
-    return (groups || [])
-      .filter((group) => group.parent_id === parentId)
-      .sort((a, b) => a.sort_order - b.sort_order)
-      .map((group) => {
-        const children = buildGroupTree(groups, group.id);
-        const groupNodes = nodes
-          .filter((node) => node.group_id === group.id)
-          .sort((a, b) => a.name.localeCompare(b.name, 'zh'));
-        return { ...group, children, groupNodes };
-      });
-  }
-
-  function renderSidebar(tree) {
+  function renderSidebar(groups) {
     sidebar.innerHTML = '<h3>未分组</h3>';
     const ungrouped = nodes.filter((node) => !node.group_id || node.group_id === 0);
     const rootFragment = document.createDocumentFragment();
     ungrouped.forEach((node) => rootFragment.appendChild(nodeRow(node)));
     sidebar.appendChild(rootFragment);
 
-    const roots = buildGroupTree(tree, 0);
-    roots.forEach((group) => renderGroup(sidebar, group));
+    (groups || []).forEach((group) => renderGroup(sidebar, group));
   }
 
   function renderGroup(container, group) {
+    const groupNodes = nodes
+      .filter((node) => node.group_id === group.id)
+      .sort((a, b) => a.name.localeCompare(b.name, 'zh'));
     const label = document.createElement('div');
     label.className = 'group-label';
     const arrow = document.createElement('span');
     arrow.textContent = '▾';
     label.appendChild(arrow);
     const name = document.createElement('span');
-    name.textContent = group.name + '（' + group.groupNodes.length + '）';
+    name.textContent = group.name + '（' + groupNodes.length + '）';
     label.appendChild(name);
     const childrenWrap = document.createElement('div');
     label.addEventListener('click', () => {
@@ -232,8 +225,7 @@
     });
     container.appendChild(label);
     container.appendChild(childrenWrap);
-    group.groupNodes.forEach((node) => childrenWrap.appendChild(nodeRow(node)));
-    group.children.forEach((child) => renderGroup(childrenWrap, child));
+    groupNodes.forEach((node) => childrenWrap.appendChild(nodeRow(node)));
   }
 
   function nodeRow(node) {
@@ -490,6 +482,67 @@
 
   // ---- 批量文件下发 ----
   let fileMode = '0644';
+  const fileInput = document.getElementById('file-input');
+  const fileProgress = document.getElementById('file-progress');
+  const fileUploadStatus = document.getElementById('file-upload-status');
+
+  async function uploadTaskFile(file) {
+    const settings = await api('/settings').catch(() => ({}));
+    const chunkSize = Number(settings.chunk_bytes) || 8 * 1024 * 1024;
+    const maxBytes = Number(settings.max_file_bytes) || 0;
+    if (!file.size) throw new Error('不能上传空文件');
+    if (maxBytes > 0 && file.size > maxBytes) {
+      throw new Error(`文件超过平台上限 ${maxBytes} 字节`);
+    }
+    fileProgress.hidden = false;
+    fileProgress.value = 0;
+    fileUploadStatus.textContent = '正在创建上传会话…';
+    const started = await api('/files/chunk/start', {
+      method: 'POST',
+      body: JSON.stringify({ filename: file.name })
+    });
+    const uploadId = started.upload_id || started.uploadId;
+    const key = started.key;
+    const totalParts = Math.ceil(file.size / chunkSize);
+    const parts = [];
+    for (let index = 0; index < totalParts; index += 1) {
+      const offset = index * chunkSize;
+      const blob = file.slice(offset, Math.min(offset + chunkSize, file.size));
+      const form = new FormData();
+      form.append('key', key);
+      form.append('uploadId', String(uploadId));
+      form.append('partNumber', String(index + 1));
+      form.append('partSize', String(blob.size));
+      form.append('file', blob, file.name);
+      const response = await fetch(`${API}/files/chunk/part`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        body: form
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body.status !== 0) {
+        throw new Error(body.msg || `分块上传失败（HTTP ${response.status}）`);
+      }
+      parts.push({ partNumber: index + 1, eTag: body.data && body.data.eTag });
+      const percent = Math.round((index + 1) * 100 / totalParts);
+      fileProgress.value = percent;
+      fileUploadStatus.textContent = `上传中：${index + 1}/${totalParts} 块（${percent}%）`;
+    }
+    fileUploadStatus.textContent = '正在完成任务文件…';
+    const completed = await api('/files/chunk/complete', {
+      method: 'POST',
+      body: JSON.stringify({
+        uploadId: Number(uploadId),
+        key,
+        filename: file.name,
+        partList: parts
+      })
+    });
+    fileProgress.value = 100;
+    fileUploadStatus.textContent = `上传完成：${completed.filename}（${completed.size} 字节）`;
+    return completed.value;
+  }
+
   document.getElementById('file-btn').addEventListener('click', () => {
     const ids = nodes.filter((node) => checked.has(node.id)).map((node) => node.id);
     const connected = [...sessions.keys()].filter((id) => sessions.get(id) && !sessions.get(id).closed);
@@ -498,45 +551,58 @@
     document.getElementById('modal-targets').textContent = targets.length
       ? `目标（${targets.length}）：${names.join('、')}`
       : '请先在左侧勾选目标节点';
+    fileInput.value = '';
+    fileProgress.value = 0;
+    fileProgress.hidden = true;
+    fileUploadStatus.textContent = '选择文件后自动分块上传，上传完成即开始下发。';
     modalMask.style.display = 'flex';
   });
   document.getElementById('file-cancel').addEventListener('click', () => { modalMask.style.display = 'none'; });
   modalMask.addEventListener('click', (event) => { if (event.target === modalMask) modalMask.style.display = 'none'; });
   document.getElementById('file-mode').addEventListener('change', (event) => { fileMode = event.target.value; });
   document.getElementById('file-submit').addEventListener('click', async () => {
-    const uploadId = Number(document.getElementById('file-upload-id').value);
+    const file = fileInput.files[0];
     const targetPath = document.getElementById('file-target-path').value.trim();
     const overwrite = document.getElementById('file-overwrite').checked;
     const ids = nodes.filter((node) => checked.has(node.id)).map((node) => node.id);
     const connected = [...sessions.keys()].filter((id) => sessions.get(id) && !sessions.get(id).closed);
     const targets = ids.length ? ids : connected;
     if (!targets.length) { showError('没有目标节点'); return; }
-    if (!uploadId) { showError('请填写 upload_id'); return; }
+    if (!file) { showError('请选择任务文件'); return; }
     if (!targetPath) { showError('请填写目标绝对路径'); return; }
-    document.getElementById('file-submit').disabled = true;
+    const submitButton = document.getElementById('file-submit');
+    submitButton.disabled = true;
+    fileInput.disabled = true;
     try {
+      const fileId = await uploadTaskFile(file);
+      fileUploadStatus.textContent = '文件已上传，正在下发到目标节点…';
       const results = await api('/console/file-run', {
         method: 'POST',
-        body: JSON.stringify({ node_ids: targets, file_upload_id: uploadId, target_path: targetPath, file_mode: fileMode, overwrite })
+        body: JSON.stringify({ node_ids: targets, file_id: fileId, target_path: targetPath, file_mode: fileMode, overwrite })
       });
+      let runId = null;
       results.forEach((item) => {
+        runId = item.run_id || runId;
         const info = sessions.get(item.node_id);
         const name = nodeById(item.node_id)?.name || ('节点 #' + item.node_id);
         if (info && info.term && !info.closed) {
           if (item.status === 'SUCCESS') {
-            info.term.write(`\r\n\x1b[32m[文件下发成功] ${name}：${JSON.stringify(item.result)}\x1b[0m\r\n`);
+            info.term.write(`\r\n\x1b[32m[文件下发成功] ${name}：${JSON.stringify(item.result)}（执行记录 #${item.run_id}）\x1b[0m\r\n`);
           } else {
-            info.term.write(`\r\n\x1b[31m[文件下发失败] ${name}：${item.error || '未知错误'}\x1b[0m\r\n`);
+            info.term.write(`\r\n\x1b[31m[文件下发失败] ${name}：${item.error || '未知错误'}（执行记录 #${item.run_id}）\x1b[0m\r\n`);
           }
         } else {
           showError(`[文件下发${item.status === 'SUCCESS' ? '成功' : '失败'}] ${name}：${item.error || JSON.stringify(item.result)}`);
         }
       });
+      if (runId) setStatus(`文件下发完成，执行记录 #${runId}`);
+      modalMask.style.display = 'none';
     } catch (error) {
       showError(`文件下发失败：${error.message}`);
+      fileUploadStatus.textContent = `失败：${error.message}`;
     } finally {
-      document.getElementById('file-submit').disabled = false;
-      modalMask.style.display = 'none';
+      submitButton.disabled = false;
+      fileInput.disabled = false;
     }
   });
 

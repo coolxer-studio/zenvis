@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 
 public final class TimeSupport {
 
@@ -31,6 +32,10 @@ public final class TimeSupport {
         if (value == null || value.isBlank()) {
             return null;
         }
-        return Instant.parse(value);
+        try {
+            return Instant.parse(value);
+        } catch (java.time.format.DateTimeParseException exception) {
+            return OffsetDateTime.parse(value).toInstant();
+        }
     }
 }

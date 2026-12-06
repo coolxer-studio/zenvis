@@ -60,6 +60,10 @@ func TestHealthRequiresWhitelistThenSignature(t *testing.T) {
 	if !strings.Contains(recorder.Body.String(), `"protocol_version"`) {
 		t.Fatalf("unexpected body: %s", recorder.Body.String())
 	}
+	if !strings.Contains(recorder.Body.String(), `"ip_address"`) ||
+		!strings.Contains(recorder.Body.String(), `"ip_addresses"`) {
+		t.Fatalf("health response is missing address fields: %s", recorder.Body.String())
+	}
 }
 
 func signedHealthRequest(t *testing.T, priv ed25519.PrivateKey, nodeID, remote string) *http.Request {

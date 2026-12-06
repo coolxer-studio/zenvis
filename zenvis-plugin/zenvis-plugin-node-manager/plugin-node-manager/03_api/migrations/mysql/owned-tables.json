@@ -6,8 +6,9 @@
     "t_nm_node_tag",
     "t_nm_task",
     "t_nm_task_target",
-    "t_nm_upload",
-    "t_nm_upload_part",
+    "t_nm_file",
+    "t_nm_file_part",
+    "t_nm_task_event",
     "t_nm_shell_session",
     "t_nm_setting",
     "t_nm_node_credential"

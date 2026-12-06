@@ -1,282 +1,270 @@
 {
-  "type": "page",
-  "title": "配置定义",
-  "subTitle": "运行参数、分组管理与标签管理集中于此；节点级签名密钥在节点详情中生成与查看。",
-  "body": [
+  "type": "tabs",
+  "tabs": [
     {
-      "type": "tabs",
-      "tabs": [
+      "title": "运行参数",
+      "body": [
         {
-          "title": "运行参数",
-          "body": [
-            {
-              "type": "panel",
-              "className": "mt-2",
-              "body": {
-                "type": "form",
-                "mode": "horizontal",
-                "initApi": "get:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/settings",
-                "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/settings/save",
-                "submitText": "保存",
-                "body": [
-                  {
-                    "type": "input-number",
-                    "name": "poll_interval_seconds",
-                    "label": "轮询间隔（秒）",
-                    "min": 10,
-                    "max": 3600,
-                    "description": "修改后需重启后端调度器生效"
-                  },
-                  {
-                    "type": "input-number",
-                    "name": "offline_threshold",
-                    "label": "离线阈值（连续失败次数）",
-                    "min": 1,
-                    "max": 60
-                  },
-                  {
-                    "type": "input-number",
-                    "name": "poll_concurrency",
-                    "label": "轮询并发",
-                    "min": 1,
-                    "max": 128
-                  },
-                  {
-                    "type": "input-number",
-                    "name": "task_concurrency",
-                    "label": "任务并发",
-                    "min": 1,
-                    "max": 32
-                  },
-                  {
-                    "type": "input-number",
-                    "name": "max_file_bytes",
-                    "label": "单文件上限（字节）",
-                    "min": 1048576,
-                    "max": 5368709120
-                  },
-                  {
-                    "type": "input-number",
-                    "name": "chunk_bytes",
-                    "label": "分块大小（字节）",
-                    "min": 1048576,
-                    "max": 67108864
-                  }
-                ]
-              }
-            },
-            {
-              "type": "service",
-              "name": "nm-settings-view",
-              "className": "mt-3",
-              "api": {
-                "method": "get",
-                "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/settings",
-                "adaptor": "var d=payload&&payload.data?payload.data:{};return {status:0,msg:'',data:d};"
-              },
-              "body": {
-                "type": "property",
-                "column": 2,
-                "items": [
-                  {
-                    "label": "MinIO 桶",
-                    "content": "${bucket}"
-                  },
-                  {
-                    "label": "指标/心跳保留",
-                    "content": "${metric_retention_days} 天（ClickHouse TTL）"
-                  },
-                  {
-                    "label": "任务保留",
-                    "content": "${task_retention_days} 天"
-                  },
-                  {
-                    "label": "MinIO 暂存保留",
-                    "content": "${staging_retention_days} 天"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "title": "分组管理",
+          "type": "panel",
+          "className": "mt-2",
           "body": {
-            "type": "service",
-            "name": "nm-group-service",
-            "api": {
-              "method": "get",
-              "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/groups/tree",
-              "adaptor": "var out=[];function f(list,p){list=list||[];for(var i=0;i<list.length;i++){var g=list[i];out.push({id:g.id,name:g.name,path:p+g.name,description:g.description||'',sort_order:g.sortOrder,node_count:g.nodeCount});if(g.children&&g.children.length){f(g.children,p+g.name+' / ');}}}f((payload&&payload.data)||[],'');return {status:0,msg:'',data:out};"
-            },
+            "type": "form",
+            "mode": "horizontal",
+            "initApi": "get:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/settings",
+            "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/settings/save",
+            "reload": "nm-settings-view",
+            "submitText": "保存",
             "body": [
               {
-                "type": "grid",
-                "columns": [
-                  {
-                    "md": 6,
-                    "body": {
-                      "type": "panel",
-                      "title": "分组树",
-                      "body": {
-                        "type": "table",
-                        "source": "${data}",
-                        "columns": [
-                          {
-                            "name": "path",
-                            "label": "分组路径"
-                          },
-                          {
-                            "name": "id",
-                            "label": "分组 ID"
-                          },
-                          {
-                            "name": "node_count",
-                            "label": "节点数"
-                          },
-                          {
-                            "name": "description",
-                            "label": "说明"
-                          },
-                          {
-                            "name": "sort_order",
-                            "label": "排序"
-                          }
-                        ]
-                      }
-                    }
-                  },
-                  {
-                    "md": 6,
-                    "body": {
-                      "type": "panel",
-                      "title": "分组操作",
-                      "body": {
-                        "type": "tabs",
-                        "tabs": [
-                          {
-                            "title": "新建",
-                            "body": {
-                              "type": "form",
-                              "mode": "horizontal",
-                              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/groups/create",
-                              "reload": "nm-group-service",
-                              "body": [
-                                {
-                                  "type": "input-text",
-                                  "name": "name",
-                                  "label": "名称",
-                                  "required": true
-                                },
-                                {
-                                  "type": "input-number",
-                                  "name": "parent_id",
-                                  "label": "父分组 ID",
-                                  "description": "顶级分组填 0"
-                                },
-                                {
-                                  "type": "textarea",
-                                  "name": "description",
-                                  "label": "说明"
-                                },
-                                {
-                                  "type": "input-number",
-                                  "name": "sort_order",
-                                  "label": "排序"
-                                }
-                              ]
-                            }
-                          },
-                          {
-                            "title": "编辑",
-                            "body": {
-                              "type": "form",
-                              "mode": "horizontal",
-                              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/groups/update",
-                              "reload": "nm-group-service",
-                              "body": [
-                                {
-                                  "type": "input-number",
-                                  "name": "id",
-                                  "label": "分组 ID",
-                                  "required": true
-                                },
-                                {
-                                  "type": "input-text",
-                                  "name": "name",
-                                  "label": "名称",
-                                  "required": true
-                                },
-                                {
-                                  "type": "input-number",
-                                  "name": "parent_id",
-                                  "label": "父分组 ID"
-                                },
-                                {
-                                  "type": "textarea",
-                                  "name": "description",
-                                  "label": "说明"
-                                }
-                              ]
-                            }
-                          },
-                          {
-                            "title": "删除",
-                            "body": {
-                              "type": "form",
-                              "mode": "horizontal",
-                              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/groups/delete",
-                              "reload": "nm-group-service",
-                              "body": [
-                                {
-                                  "type": "input-number",
-                                  "name": "id",
-                                  "label": "分组 ID",
-                                  "required": true
-                                },
-                                {
-                                  "type": "input-number",
-                                  "name": "move_to_group_id",
-                                  "label": "迁移到分组 ID",
-                                  "description": "存在子分组或节点时必填；否则可留空"
-                                }
-                              ]
-                            }
-                          }
-                        ]
-                      }
-                    }
-                  }
-                ]
+                "type": "input-number",
+                "name": "poll_interval_seconds",
+                "label": "轮询间隔（秒）",
+                "min": 10,
+                "max": 3600,
+                "description": "修改后需重启后端调度器生效"
+              },
+              {
+                "type": "input-number",
+                "name": "offline_threshold",
+                "label": "离线阈值（连续失败次数）",
+                "min": 1,
+                "max": 60
+              },
+              {
+                "type": "input-number",
+                "name": "poll_concurrency",
+                "label": "轮询并发",
+                "min": 1,
+                "max": 128
+              },
+              {
+                "type": "input-number",
+                "name": "task_concurrency",
+                "label": "任务并发",
+                "min": 1,
+                "max": 32
+              },
+              {
+                "type": "input-number",
+                "name": "max_file_bytes",
+                "label": "单文件上限（字节）",
+                "min": 1048576,
+                "max": 5368709120
+              },
+              {
+                "type": "input-number",
+                "name": "chunk_bytes",
+                "label": "分块大小（字节）",
+                "min": 1048576,
+                "max": 67108864
+              },
+              {
+                "type": "input-text",
+                "name": "public_base_url",
+                "label": "平台访问地址",
+                "placeholder": "http://192.168.1.10:8080",
+                "description": "用于生成 Agent 下载链接；只填写协议、IP/域名和端口，不要带 /zenvis 路径。留空时按当前请求地址自动识别。"
               }
             ]
           }
         },
         {
-          "title": "标签管理",
+          "type": "service",
+          "name": "nm-settings-view",
+          "className": "mt-3",
+          "api": {
+            "method": "get",
+            "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/settings",
+            "adaptor": "var d=payload&&payload.data?payload.data:{};return {status:0,msg:'',data:d};"
+          },
           "body": {
-            "type": "crud",
-            "name": "nm-tag-crud",
-            "api": {
-              "method": "get",
-              "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tags",
-              "adaptor": "var rows=payload&&payload.data?payload.data:[];return {status:0,msg:'',data:{rows:rows,total:rows.length}};"
-            },
-            "headerToolbar": [
+            "type": "property",
+            "column": 2,
+            "items": [
+              {
+                "label": "平台访问地址",
+                "content": "${public_base_url|default:'按请求地址自动识别'}"
+              },
+              {
+                "label": "任务文件桶",
+                "content": "${bucket}"
+              },
+              {
+                "label": "指标/心跳保留",
+                "content": "${metric_retention_days} 天（ClickHouse TTL）"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "组别",
+      "body": {
+        "type": "crud",
+        "name": "nm-group-crud",
+        "syncLocation": false,
+        "api": {
+          "method": "get",
+          "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/groups",
+          "adaptor": "var rows=payload&&payload.data?payload.data:[];return {status:0,msg:'',data:{rows:rows,total:rows.length}};"
+        },
+        "headerToolbar": [
+          {
+            "type": "button",
+            "label": "新增组别",
+            "icon": "fa-solid fa-plus",
+            "level": "primary",
+            "actionType": "dialog",
+            "dialog": {
+              "title": "新增组别",
+              "size": "md",
+              "body": {
+                "type": "form",
+                "mode": "horizontal",
+                "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/groups/create",
+                "reload": "nm-group-crud",
+                "body": [
+                  {
+                    "type": "input-text",
+                    "name": "name",
+                    "label": "名称",
+                    "required": true,
+                    "description": "组别名称为平铺枚举，不能重复"
+                  },
+                  {
+                    "type": "textarea",
+                    "name": "description",
+                    "label": "说明"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "button",
+            "label": "刷新",
+            "icon": "fa-solid fa-refresh",
+            "actionType": "reload",
+            "target": "nm-group-crud"
+          }
+        ],
+        "columns": [
+          {
+            "name": "name",
+            "label": "名称",
+            "minWidth": 180
+          },
+          {
+            "name": "description",
+            "label": "说明",
+            "placeholder": "-",
+            "minWidth": 260
+          },
+          {
+            "name": "node_count",
+            "label": "节点数",
+            "width": 100
+          }
+        ]
+      }
+    },
+    {
+      "title": "标签",
+      "body": {
+        "type": "crud",
+        "name": "nm-tag-crud",
+        "api": {
+          "method": "get",
+          "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tags",
+          "adaptor": "var rows=payload&&payload.data?payload.data:[];return {status:0,msg:'',data:{rows:rows,total:rows.length}};"
+        },
+        "headerToolbar": [
+          {
+            "type": "button",
+            "label": "新增标签",
+            "icon": "fa-solid fa-plus",
+            "level": "primary",
+            "actionType": "dialog",
+            "dialog": {
+              "title": "新增标签",
+              "body": {
+                "type": "form",
+                "mode": "horizontal",
+                "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tags/create",
+                "reload": "nm-tag-crud",
+                "body": [
+                  {
+                    "type": "input-text",
+                    "name": "name",
+                    "label": "名称",
+                    "required": true
+                  },
+                  {
+                    "type": "input-color",
+                    "name": "color",
+                    "label": "颜色",
+                    "value": "#4B7BEC"
+                  },
+                  {
+                    "type": "textarea",
+                    "name": "description",
+                    "label": "说明"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "button",
+            "label": "刷新",
+            "icon": "fa-solid fa-refresh",
+            "actionType": "reload",
+            "target": "nm-tag-crud"
+          }
+        ],
+        "columns": [
+          {
+            "name": "name",
+            "label": "标签"
+          },
+          {
+            "name": "color",
+            "label": "颜色",
+            "type": "tpl",
+            "tpl": "<span style='display:inline-block;width:18px;height:18px;border-radius:4px;background:${color};margin-right:8px'></span>${color}"
+          },
+          {
+            "name": "description",
+            "label": "说明"
+          },
+          {
+            "type": "operation",
+            "label": "操作",
+            "buttons": [
               {
                 "type": "button",
-                "label": "新增标签",
-                "icon": "fa-solid fa-plus",
-                "level": "primary",
+                "label": "编辑",
+                "level": "link",
                 "actionType": "dialog",
                 "dialog": {
-                  "title": "新增标签",
+                  "title": "编辑标签",
                   "body": {
                     "type": "form",
                     "mode": "horizontal",
-                    "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tags/create",
+                    "data": {
+                      "id": "${id}",
+                      "name": "${name}",
+                      "color": "${color}",
+                      "description": "${description}"
+                    },
+                    "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tags/update",
                     "reload": "nm-tag-crud",
                     "body": [
+                      {
+                        "type": "hidden",
+                        "name": "id"
+                      },
                       {
                         "type": "input-text",
                         "name": "name",
@@ -286,8 +274,7 @@
                       {
                         "type": "input-color",
                         "name": "color",
-                        "label": "颜色",
-                        "value": "#4B7BEC"
+                        "label": "颜色"
                       },
                       {
                         "type": "textarea",
@@ -300,93 +287,21 @@
               },
               {
                 "type": "button",
-                "label": "刷新",
-                "icon": "fa-solid fa-refresh",
-                "actionType": "reload",
-                "target": "nm-tag-crud"
-              }
-            ],
-            "columns": [
-              {
-                "name": "name",
-                "label": "标签"
-              },
-              {
-                "name": "color",
-                "label": "颜色",
-                "type": "tpl",
-                "tpl": "<span style='display:inline-block;width:18px;height:18px;border-radius:4px;background:${color};margin-right:8px'></span>${color}"
-              },
-              {
-                "name": "description",
-                "label": "说明"
-              },
-              {
-                "type": "operation",
-                "label": "操作",
-                "buttons": [
-                  {
-                    "type": "button",
-                    "label": "编辑",
-                    "level": "link",
-                    "actionType": "dialog",
-                    "dialog": {
-                      "title": "编辑标签",
-                      "body": {
-                        "type": "form",
-                        "mode": "horizontal",
-                        "data": {
-                          "id": "${id}",
-                          "name": "${name}",
-                          "color": "${color}",
-                          "description": "${description}"
-                        },
-                        "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tags/update",
-                        "reload": "nm-tag-crud",
-                        "body": [
-                          {
-                            "type": "hidden",
-                            "name": "id"
-                          },
-                          {
-                            "type": "input-text",
-                            "name": "name",
-                            "label": "名称",
-                            "required": true
-                          },
-                          {
-                            "type": "input-color",
-                            "name": "color",
-                            "label": "颜色"
-                          },
-                          {
-                            "type": "textarea",
-                            "name": "description",
-                            "label": "说明"
-                          }
-                        ]
-                      }
-                    }
-                  },
-                  {
-                    "type": "button",
-                    "label": "删除",
-                    "level": "link",
-                    "className": "text-danger",
-                    "actionType": "ajax",
-                    "confirmText": "确认删除标签 ${name}？",
-                    "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tags/delete",
-                    "data": {
-                      "id": "${id}"
-                    },
-                    "reload": "nm-tag-crud"
-                  }
-                ]
+                "label": "删除",
+                "level": "link",
+                "className": "text-danger",
+                "actionType": "ajax",
+                "confirmText": "确认删除标签 ${name}？",
+                "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tags/delete",
+                "data": {
+                  "id": "${id}"
+                },
+                "reload": "nm-tag-crud"
               }
             ]
           }
-        }
-      ]
+        ]
+      }
     }
   ]
 }

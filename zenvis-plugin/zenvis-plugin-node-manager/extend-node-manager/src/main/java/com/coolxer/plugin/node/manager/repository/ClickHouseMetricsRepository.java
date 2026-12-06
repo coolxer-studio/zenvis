@@ -7,6 +7,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
@@ -24,11 +26,13 @@ public class ClickHouseMetricsRepository {
     private static final String HEARTBEAT_TABLE = "zenvis.node_manager_heartbeat_event";
 
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate namedJdbc;
     private final List<Object[]> sampleBuffer = new ArrayList<>();
     private final Object lock = new Object();
 
     public ClickHouseMetricsRepository(@Qualifier("clickHouseDataSource") DataSource dataSource) {
         this.jdbc = new JdbcTemplate(dataSource);
+        this.namedJdbc = new NamedParameterJdbcTemplate(dataSource);
     }
 
     public void insertSample(String nodeUid, Map<String, Object> metrics, Instant collectedAt) {
@@ -101,16 +105,18 @@ public class ClickHouseMetricsRepository {
         }
     }
 
-    public List<MetricPoint> query(String nodeUid, Instant from, Instant to, int limit) {
+    public List<MetricPoint> queryAggregated(List<String> nodeUids, Instant from, Instant to, int bucketMinutes) {
+        if (nodeUids == null || nodeUids.isEmpty()) {
+            return List.of();
+        }
+        String sql = aggregateSql(bucketMinutes);
         try {
-            return jdbc.query("SELECT collect_time, cpu_percent, memory_used_bytes, memory_total_bytes, "
-                            + "memory_percent, disk_used_bytes, disk_total_bytes, disk_percent, load1, load5, "
-                            + "load15, net_rx_rate, net_tx_rate, process_count, uptime_seconds, agent_version "
-                            + "FROM " + SAMPLE_TABLE + " WHERE node_uid = ? AND collect_time >= ? "
-                            + "AND collect_time <= ? ORDER BY collect_time ASC LIMIT "
-                            + Math.max(1, Math.min(10000, limit)),
+            MapSqlParameterSource params = new MapSqlParameterSource("nodeUids", nodeUids)
+                    .addValue("fromMillis", from.toEpochMilli())
+                    .addValue("toMillis", to.toEpochMilli());
+            return namedJdbc.query(sql, params,
                     (rs, rowNum) -> new MetricPoint(
-                            TimeSupport.iso(rs, "collect_time"),
+                            TimeSupport.iso(rs, "bucket"),
                             rs.getDouble("cpu_percent"),
                             rs.getLong("memory_used_bytes"),
                             rs.getLong("memory_total_bytes"),
@@ -125,12 +131,47 @@ public class ClickHouseMetricsRepository {
                             rs.getLong("net_tx_rate"),
                             rs.getLong("process_count"),
                             rs.getLong("uptime_seconds"),
-                            rs.getString("agent_version")),
-                    Timestamp.from(from), Timestamp.from(to));
+                            rs.getString("agent_version")));
         } catch (Exception exception) {
             LOG.warn("ClickHouse 指标查询失败: {}", exception.getMessage());
             throw ApiException.unavailable("指标存储当前不可用");
         }
+    }
+
+    static String aggregateSql(int bucketMinutes) {
+        int safeBucket = Math.max(1, Math.min(1440, bucketMinutes));
+        return "SELECT bucket, cpu_percent, "
+                + "memory_used_bytes, memory_total_bytes, "
+                + "CASE WHEN memory_total_bytes > 0 "
+                + "THEN memory_used_bytes * 100.0 / memory_total_bytes ELSE 0 END AS memory_percent, "
+                + "disk_used_bytes, disk_total_bytes, "
+                + "CASE WHEN disk_total_bytes > 0 "
+                + "THEN disk_used_bytes * 100.0 / disk_total_bytes ELSE 0 END AS disk_percent, "
+                + "load1, load5, load15, net_rx_rate, net_tx_rate, process_count, uptime_seconds, agent_version "
+                + "FROM ("
+                + "SELECT bucket, avg(cpu_percent) AS cpu_percent, "
+                + "sum(memory_used_bytes) AS memory_used_bytes, "
+                + "sum(memory_total_bytes) AS memory_total_bytes, "
+                + "sum(disk_used_bytes) AS disk_used_bytes, "
+                + "sum(disk_total_bytes) AS disk_total_bytes, "
+                + "avg(load1) AS load1, avg(load5) AS load5, avg(load15) AS load15, "
+                + "sum(net_rx_rate) AS net_rx_rate, sum(net_tx_rate) AS net_tx_rate, "
+                + "sum(process_count) AS process_count, max(uptime_seconds) AS uptime_seconds, "
+                + "any(agent_version) AS agent_version FROM ("
+                + "SELECT toStartOfInterval(collect_time, INTERVAL " + safeBucket + " MINUTE) AS bucket, "
+                + "node_uid, avg(cpu_percent) AS cpu_percent, "
+                + "avg(memory_used_bytes) AS memory_used_bytes, avg(memory_total_bytes) AS memory_total_bytes, "
+                + "avg(disk_used_bytes) AS disk_used_bytes, avg(disk_total_bytes) AS disk_total_bytes, "
+                + "avg(load1) AS load1, avg(load5) AS load5, avg(load15) AS load15, "
+                + "avg(net_rx_rate) AS net_rx_rate, avg(net_tx_rate) AS net_tx_rate, "
+                + "avg(process_count) AS process_count, max(uptime_seconds) AS uptime_seconds, "
+                + "any(agent_version) AS agent_version "
+                + "FROM " + SAMPLE_TABLE + " WHERE node_uid IN (:nodeUids) "
+                + "AND collect_time >= fromUnixTimestamp64Milli(:fromMillis) "
+                + "AND collect_time <= fromUnixTimestamp64Milli(:toMillis) "
+                + "GROUP BY bucket, node_uid"
+                + ") GROUP BY bucket"
+                + ") ORDER BY bucket ASC LIMIT 2000";
     }
 
     private static String string(Object value) {

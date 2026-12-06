@@ -1,6 +1,8 @@
 package com.coolxer.plugin.node.manager.repository;
 
 import com.coolxer.plugin.node.manager.api.ApiException;
+import com.coolxer.plugin.node.manager.model.ApiModels.TaskEventView;
+import com.coolxer.plugin.node.manager.model.ApiModels.TaskFileView;
 import com.coolxer.plugin.node.manager.model.ApiModels.TaskTargetView;
 import com.coolxer.plugin.node.manager.model.ApiModels.TaskView;
 import com.coolxer.plugin.node.manager.util.JsonSupport;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Component;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,10 +28,16 @@ import java.util.UUID;
 @Component
 public class TaskRepository {
 
-    private static final String TASK_COLUMNS = "id, task_uid, name, task_type, status, payload_json, "
-            + "total_targets, success_targets, failed_targets, create_by, retry_of_task_id, "
-            + "cron_expr, schedule_enabled, next_run_time, last_run_time, last_run_status, "
-            + "schedule_run_of_task_id, create_time, start_time, finish_time";
+    private static final String TASK_COLUMNS = "t.id, t.task_uid, t.name, t.task_type, t.status, "
+            + "t.record_type, t.schedule_mode, t.scheduled_time, t.trigger_type, t.payload_json, "
+            + "t.total_targets, t.success_targets, t.failed_targets, t.create_by, t.retry_of_task_id, "
+            + "t.cron_expr, t.schedule_enabled, t.next_run_time, t.last_run_time, t.last_run_status, "
+            + "t.schedule_run_of_task_id, t.file_id, t.create_time, t.start_time, t.finish_time, "
+            + "f.file_uid AS f_file_uid, f.file_name AS f_file_name, f.size AS f_file_size, "
+            + "f.status AS f_file_status, f.create_time AS f_file_create_time";
+
+    private static final String TASK_FROM = " FROM t_nm_task t "
+            + "LEFT JOIN t_nm_file f ON f.id = t.file_id ";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -36,24 +45,34 @@ public class TaskRepository {
         this.jdbc = jdbc;
     }
 
-    public long createSchedule(String name, String taskType, Map<String, Object> payload,
-                               String cronExpr, boolean enabled, String createBy, int totalTargets) {
+    public long createDefinition(String name, String taskType, Map<String, Object> payload,
+                                 String scheduleMode, Instant scheduledTime, String cronExpr,
+                                 boolean enabled, String createBy, int totalTargets, Long fileId) {
         KeyHolder holder = new GeneratedKeyHolder();
+        boolean once = "ONCE".equals(scheduleMode);
+        String status = once ? "SCHEDULED" : (enabled ? "ENABLED" : "DISABLED");
+        Timestamp due = once ? Timestamp.from(scheduledTime) : null;
         try {
-            jdbc.update("INSERT INTO t_nm_task (task_uid, name, task_type, status, payload_json, "
-                            + "total_targets, success_targets, failed_targets, create_by, cron_expr, "
-                            + "schedule_enabled, create_time) VALUES (:uid, :name, :type, :status, :payload, "
-                            + ":total, 0, 0, :createBy, :cron, :enabled, UTC_TIMESTAMP(3))",
+            jdbc.update("INSERT INTO t_nm_task (task_uid, name, task_type, status, record_type, "
+                            + "schedule_mode, scheduled_time, payload_json, total_targets, success_targets, "
+                            + "failed_targets, create_by, cron_expr, schedule_enabled, next_run_time, file_id, "
+                            + "create_time) VALUES (:uid, :name, :type, :status, 'DEFINITION', :scheduleMode, "
+                            + ":scheduledTime, :payload, :total, 0, 0, :createBy, :cron, :enabled, :next, :fileId, "
+                            + "UTC_TIMESTAMP(3))",
                     new MapSqlParameterSource()
                             .addValue("uid", UUID.randomUUID().toString())
                             .addValue("name", name)
                             .addValue("type", taskType)
-                            .addValue("status", enabled ? "ENABLED" : "DISABLED")
+                            .addValue("status", status)
+                            .addValue("scheduleMode", scheduleMode)
+                            .addValue("scheduledTime", due)
                             .addValue("payload", JsonSupport.write(payload))
                             .addValue("total", totalTargets)
                             .addValue("createBy", createBy)
                             .addValue("cron", cronExpr)
-                            .addValue("enabled", enabled),
+                            .addValue("enabled", enabled || once)
+                            .addValue("next", due)
+                            .addValue("fileId", fileId),
                     holder, new String[]{"id"});
         } catch (DataAccessException exception) {
             throw ApiException.unavailable("任务数据库当前不可用");
@@ -62,22 +81,26 @@ public class TaskRepository {
     }
 
     public long createRun(String name, String taskType, Map<String, Object> payload,
-                          String createBy, Long retryOfTaskId, Long scheduleRunOf, int totalTargets) {
+                          String createBy, Long retryOfTaskId, Long definitionId, int totalTargets,
+                          String triggerType, Long fileId) {
         KeyHolder holder = new GeneratedKeyHolder();
         try {
-            jdbc.update("INSERT INTO t_nm_task (task_uid, name, task_type, status, payload_json, "
-                            + "total_targets, success_targets, failed_targets, create_by, retry_of_task_id, "
-                            + "schedule_run_of_task_id, create_time) VALUES (:uid, :name, :type, 'PENDING', "
-                            + ":payload, :total, 0, 0, :createBy, :retryOf, :scheduleRunOf, UTC_TIMESTAMP(3))",
+            jdbc.update("INSERT INTO t_nm_task (task_uid, name, task_type, status, record_type, trigger_type, "
+                            + "payload_json, total_targets, success_targets, failed_targets, create_by, "
+                            + "retry_of_task_id, schedule_run_of_task_id, file_id, create_time) VALUES "
+                            + "(:uid, :name, :type, 'PENDING', 'RUN', :triggerType, :payload, :total, 0, 0, "
+                            + ":createBy, :retryOf, :definitionId, :fileId, UTC_TIMESTAMP(3))",
                     new MapSqlParameterSource()
                             .addValue("uid", UUID.randomUUID().toString())
                             .addValue("name", name)
                             .addValue("type", taskType)
+                            .addValue("triggerType", triggerType)
                             .addValue("payload", JsonSupport.write(payload))
                             .addValue("total", totalTargets)
                             .addValue("createBy", createBy)
                             .addValue("retryOf", retryOfTaskId)
-                            .addValue("scheduleRunOf", scheduleRunOf),
+                            .addValue("definitionId", definitionId)
+                            .addValue("fileId", fileId),
                     holder, new String[]{"id"});
         } catch (DataAccessException exception) {
             throw ApiException.unavailable("任务数据库当前不可用");
@@ -101,39 +124,34 @@ public class TaskRepository {
         }
     }
 
-    public List<TaskView> list(String status, String taskType, String keyword, int page, int perPage) {
+    public List<TaskView> list(String recordType, String status, String taskType, String keyword,
+                               int page, int perPage) {
         int safePage = Math.max(1, page);
         int safePerPage = Math.max(1, Math.min(200, perPage));
-        String where = " WHERE (:status IS NULL OR status = :status) "
-                + "AND (:taskType IS NULL OR task_type = :taskType) "
-                + "AND (:keyword IS NULL OR name LIKE :keyword OR task_uid LIKE :keyword)";
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("status", blankToNull(status))
-                .addValue("taskType", blankToNull(taskType))
-                .addValue("keyword", keyword == null || keyword.isBlank() ? null : "%" + keyword.trim() + "%")
+        String where = " WHERE t.record_type = :recordType "
+                + "AND (:status IS NULL OR t.status = :status) "
+                + "AND (:taskType IS NULL OR t.task_type = :taskType) "
+                + "AND (:keyword IS NULL OR t.name LIKE :keyword OR t.task_uid LIKE :keyword)";
+        MapSqlParameterSource params = filterParams(recordType, status, taskType, keyword)
                 .addValue("limit", safePerPage)
                 .addValue("offset", (safePage - 1) * safePerPage);
         try {
-            return jdbc.query("SELECT " + TASK_COLUMNS + " FROM t_nm_task" + where
-                            + " ORDER BY create_time DESC, id DESC LIMIT :limit OFFSET :offset",
-                    params, (rs, rowNum) -> mapTask(rs, List.of()));
+            return jdbc.query("SELECT " + TASK_COLUMNS + TASK_FROM + where
+                            + " ORDER BY t.create_time DESC, t.id DESC LIMIT :limit OFFSET :offset",
+                    params, (rs, rowNum) -> mapTask(rs, List.of(), List.of()));
         } catch (DataAccessException exception) {
             throw ApiException.unavailable("任务数据库当前不可用");
         }
     }
 
-    public long count(String status, String taskType, String keyword) {
-        String where = " WHERE (:status IS NULL OR status = :status) "
-                + "AND (:taskType IS NULL OR task_type = :taskType) "
-                + "AND (:keyword IS NULL OR name LIKE :keyword OR task_uid LIKE :keyword)";
+    public long count(String recordType, String status, String taskType, String keyword) {
+        String where = " WHERE t.record_type = :recordType "
+                + "AND (:status IS NULL OR t.status = :status) "
+                + "AND (:taskType IS NULL OR t.task_type = :taskType) "
+                + "AND (:keyword IS NULL OR t.name LIKE :keyword OR t.task_uid LIKE :keyword)";
         try {
-            Long value = jdbc.queryForObject("SELECT COUNT(*) FROM t_nm_task" + where,
-                    new MapSqlParameterSource()
-                            .addValue("status", blankToNull(status))
-                            .addValue("taskType", blankToNull(taskType))
-                            .addValue("keyword", keyword == null || keyword.isBlank()
-                                    ? null : "%" + keyword.trim() + "%"),
-                    Long.class);
+            Long value = jdbc.queryForObject("SELECT COUNT(*) FROM t_nm_task t" + where,
+                    filterParams(recordType, status, taskType, keyword), Long.class);
             return value == null ? 0 : value;
         } catch (DataAccessException exception) {
             throw ApiException.unavailable("任务数据库当前不可用");
@@ -142,9 +160,9 @@ public class TaskRepository {
 
     public TaskView find(long id) {
         try {
-            List<TaskView> rows = jdbc.query("SELECT " + TASK_COLUMNS + " FROM t_nm_task WHERE id = :id",
+            List<TaskView> rows = jdbc.query("SELECT " + TASK_COLUMNS + TASK_FROM + " WHERE t.id = :id",
                     new MapSqlParameterSource("id", id),
-                    (rs, rowNum) -> mapTask(rs, targets(id)));
+                    (rs, rowNum) -> mapTask(rs, targets(id), events(id)));
             return rows.isEmpty() ? null : rows.get(0);
         } catch (DataAccessException exception) {
             throw ApiException.unavailable("任务数据库当前不可用");
@@ -153,21 +171,28 @@ public class TaskRepository {
 
     public List<ScheduleTask> dueSchedules(Instant before) {
         try {
-            return jdbc.query("SELECT id, name, task_type, payload_json, cron_expr "
-                            + "FROM t_nm_task WHERE schedule_enabled = 1 AND status = 'ENABLED' "
-                            + "AND next_run_time IS NOT NULL AND next_run_time <= :before ORDER BY next_run_time",
+            return jdbc.query("SELECT id, name, task_type, payload_json, schedule_mode, cron_expr, file_id "
+                            + "FROM t_nm_task WHERE record_type = 'DEFINITION' "
+                            + "AND status IN ('ENABLED','SCHEDULED') AND next_run_time IS NOT NULL "
+                            + "AND next_run_time <= :before ORDER BY next_run_time",
                     new MapSqlParameterSource("before", Timestamp.from(before)),
                     (rs, rowNum) -> new ScheduleTask(rs.getLong("id"), rs.getString("name"),
-                            rs.getString("task_type"),
-                            JsonSupport.readMap(rs.getString("payload_json")), rs.getString("cron_expr")));
+                            rs.getString("task_type"), JsonSupport.readMap(rs.getString("payload_json")),
+                            rs.getString("schedule_mode"), rs.getString("cron_expr"),
+                            (Long) rs.getObject("file_id")));
         } catch (DataAccessException exception) {
             throw ApiException.unavailable("任务数据库当前不可用");
         }
     }
 
     public void setNextRun(long taskId, Instant nextRun) {
-        update("UPDATE t_nm_task SET next_run_time = :next, update_time = UTC_TIMESTAMP(3) WHERE id = :id",
-                Map.of("id", taskId, "next", nextRun == null ? null : Timestamp.from(nextRun)));
+        try {
+            jdbc.update("UPDATE t_nm_task SET next_run_time = :next, update_time = UTC_TIMESTAMP(3) WHERE id = :id",
+                    new MapSqlParameterSource("id", taskId)
+                            .addValue("next", nextRun == null ? null : Timestamp.from(nextRun)));
+        } catch (DataAccessException exception) {
+            throw ApiException.unavailable("任务数据库当前不可用");
+        }
     }
 
     public void toggleSchedule(long taskId, boolean enabled) {
@@ -177,9 +202,21 @@ public class TaskRepository {
     }
 
     public void markScheduleRan(long taskId, Instant nextRun) {
-        update("UPDATE t_nm_task SET last_run_time = UTC_TIMESTAMP(3), "
-                        + "next_run_time = :next, update_time = UTC_TIMESTAMP(3) WHERE id = :id",
-                Map.of("id", taskId, "next", nextRun == null ? null : Timestamp.from(nextRun)));
+        try {
+            jdbc.update("UPDATE t_nm_task SET last_run_time = UTC_TIMESTAMP(3), "
+                            + "next_run_time = :next, update_time = UTC_TIMESTAMP(3) WHERE id = :id",
+                    new MapSqlParameterSource("id", taskId)
+                            .addValue("next", nextRun == null ? null : Timestamp.from(nextRun)));
+        } catch (DataAccessException exception) {
+            throw ApiException.unavailable("任务数据库当前不可用");
+        }
+    }
+
+    public void markOnceScheduleRan(long taskId) {
+        update("UPDATE t_nm_task SET last_run_time = UTC_TIMESTAMP(3), next_run_time = NULL, "
+                        + "schedule_enabled = 0, status = 'COMPLETED', update_time = UTC_TIMESTAMP(3) "
+                        + "WHERE id = :id",
+                Map.of("id", taskId));
     }
 
     public void markLastRunStatus(long taskId, String lastRunStatus) {
@@ -190,20 +227,66 @@ public class TaskRepository {
     public List<TaskTargetView> targets(long taskId) {
         try {
             return jdbc.query("SELECT id, node_id, node_uid, node_name, status, agent_job_id, error_summary, "
-                            + "result_json, started_at, finished_at FROM t_nm_task_target WHERE task_id = :taskId "
-                            + "ORDER BY id",
+                            + "result_json, progress_percent, started_at, finished_at "
+                            + "FROM t_nm_task_target WHERE task_id = :taskId ORDER BY id",
                     new MapSqlParameterSource("taskId", taskId),
-                    (rs, rowNum) -> new TaskTargetView(
+                    (rs, rowNum) -> {
+                        Timestamp started = rs.getTimestamp("started_at");
+                        Timestamp finished = rs.getTimestamp("finished_at");
+                        Long duration = started == null || finished == null
+                                ? null : Math.max(0, Duration.between(started.toInstant(),
+                                finished.toInstant()).toMillis());
+                        return new TaskTargetView(
+                                rs.getLong("id"),
+                                rs.getLong("node_id"),
+                                rs.getString("node_uid"),
+                                rs.getString("node_name"),
+                                rs.getString("status"),
+                                rs.getString("agent_job_id"),
+                                rs.getString("error_summary"),
+                                JsonSupport.readMap(rs.getString("result_json")),
+                                TimeSupport.iso(rs, "started_at"),
+                                TimeSupport.iso(rs, "finished_at"),
+                                rs.getInt("progress_percent"),
+                                duration);
+                    });
+        } catch (DataAccessException exception) {
+            throw ApiException.unavailable("任务数据库当前不可用");
+        }
+    }
+
+    public List<TaskEventView> events(long taskId) {
+        try {
+            return jdbc.query("SELECT e.id, e.target_id, tt.node_name, e.event_type, e.message, "
+                            + "e.detail_json, e.create_time FROM t_nm_task_event e "
+                            + "LEFT JOIN t_nm_task_target tt ON tt.id = e.target_id "
+                            + "WHERE e.task_id = :taskId ORDER BY e.id",
+                    new MapSqlParameterSource("taskId", taskId),
+                    (rs, rowNum) -> new TaskEventView(
                             rs.getLong("id"),
-                            rs.getLong("node_id"),
-                            rs.getString("node_uid"),
+                            (Long) rs.getObject("target_id"),
                             rs.getString("node_name"),
-                            rs.getString("status"),
-                            rs.getString("agent_job_id"),
-                            rs.getString("error_summary"),
-                            rs.getString("result_json"),
-                            TimeSupport.iso(rs, "started_at"),
-                            TimeSupport.iso(rs, "finished_at")));
+                            rs.getString("event_type"),
+                            rs.getString("message"),
+                            JsonSupport.readMap(rs.getString("detail_json")),
+                            TimeSupport.iso(rs, "create_time")));
+        } catch (DataAccessException exception) {
+            throw ApiException.unavailable("任务数据库当前不可用");
+        }
+    }
+
+    public void createEvent(long taskId, Long targetId, String eventType, String message,
+                            Map<String, Object> detail) {
+        try {
+            jdbc.update("INSERT INTO t_nm_task_event (task_id, target_id, event_type, message, detail_json, "
+                            + "create_time) VALUES (:taskId, :targetId, :eventType, :message, :detail, "
+                            + "UTC_TIMESTAMP(3))",
+                    new MapSqlParameterSource()
+                            .addValue("taskId", taskId)
+                            .addValue("targetId", targetId)
+                            .addValue("eventType", eventType)
+                            .addValue("message", trim(message, 1000))
+                            .addValue("detail", detail == null ? null : JsonSupport.write(detail)));
         } catch (DataAccessException exception) {
             throw ApiException.unavailable("任务数据库当前不可用");
         }
@@ -228,7 +311,8 @@ public class TaskRepository {
     }
 
     public void updateTargetRunning(long targetId) {
-        update("UPDATE t_nm_task_target SET status = 'RUNNING', started_at = UTC_TIMESTAMP(3) WHERE id = :id",
+        update("UPDATE t_nm_task_target SET status = 'RUNNING', progress_percent = 0, "
+                        + "started_at = COALESCE(started_at, UTC_TIMESTAMP(3)) WHERE id = :id",
                 Map.of("id", targetId));
     }
 
@@ -237,14 +321,25 @@ public class TaskRepository {
                 Map.of("id", targetId, "jobId", agentJobId));
     }
 
+    public void updateTargetProgress(long targetId, int progressPercent) {
+        update("UPDATE t_nm_task_target SET progress_percent = :progress WHERE id = :id",
+                Map.of("id", targetId, "progress", Math.max(0, Math.min(100, progressPercent))));
+    }
+
     public void updateTarget(long targetId, String status, String error, String resultJson) {
-        jdbc.update("UPDATE t_nm_task_target SET status = :status, error_summary = :error, "
-                        + "result_json = :result, finished_at = UTC_TIMESTAMP(3) WHERE id = :id",
-                new MapSqlParameterSource()
-                        .addValue("id", targetId)
-                        .addValue("status", status)
-                        .addValue("error", trim(error, 1000))
-                        .addValue("result", trim(resultJson, 16000)));
+        try {
+            jdbc.update("UPDATE t_nm_task_target SET status = :status, error_summary = :error, "
+                            + "result_json = :result, progress_percent = CASE WHEN :status = 'SUCCESS' "
+                            + "THEN 100 ELSE progress_percent END, finished_at = UTC_TIMESTAMP(3) "
+                            + "WHERE id = :id",
+                    new MapSqlParameterSource()
+                            .addValue("id", targetId)
+                            .addValue("status", status)
+                            .addValue("error", trim(error, 1000))
+                            .addValue("result", resultJson));
+        } catch (DataAccessException exception) {
+            throw ApiException.unavailable("任务数据库当前不可用");
+        }
     }
 
     public void finalizeTask(long taskId) {
@@ -289,32 +384,64 @@ public class TaskRepository {
         }
     }
 
+    public long activeRunCount(long definitionId) {
+        Long value = jdbc.queryForObject("SELECT COUNT(*) FROM t_nm_task WHERE record_type = 'RUN' "
+                        + "AND schedule_run_of_task_id = :definitionId AND status IN ('PENDING','RUNNING')",
+                new MapSqlParameterSource("definitionId", definitionId), Long.class);
+        return value == null ? 0 : value;
+    }
+
+    public void deleteRun(long runId) {
+        try {
+            jdbc.update("DELETE FROM t_nm_task_event WHERE task_id = :id", new MapSqlParameterSource("id", runId));
+            jdbc.update("DELETE FROM t_nm_task_target WHERE task_id = :id", new MapSqlParameterSource("id", runId));
+            jdbc.update("DELETE FROM t_nm_task WHERE id = :id AND record_type = 'RUN'",
+                    new MapSqlParameterSource("id", runId));
+        } catch (DataAccessException exception) {
+            throw ApiException.unavailable("任务数据库当前不可用");
+        }
+    }
+
+    public void deleteDefinitionCascade(long definitionId) {
+        try {
+            jdbc.update("DELETE FROM t_nm_task_event WHERE task_id IN "
+                            + "(SELECT id FROM t_nm_task WHERE id = :id OR schedule_run_of_task_id = :id)",
+                    new MapSqlParameterSource("id", definitionId));
+            jdbc.update("DELETE FROM t_nm_task_target WHERE task_id IN "
+                            + "(SELECT id FROM t_nm_task WHERE id = :id OR schedule_run_of_task_id = :id)",
+                    new MapSqlParameterSource("id", definitionId));
+            jdbc.update("DELETE FROM t_nm_task WHERE record_type = 'RUN' AND schedule_run_of_task_id = :id",
+                    new MapSqlParameterSource("id", definitionId));
+            jdbc.update("DELETE FROM t_nm_task WHERE id = :id AND record_type = 'DEFINITION'",
+                    new MapSqlParameterSource("id", definitionId));
+        } catch (DataAccessException exception) {
+            throw ApiException.unavailable("任务数据库当前不可用");
+        }
+    }
+
     public long runningCount() {
-        Long value = jdbc.queryForObject("SELECT COUNT(*) FROM t_nm_task WHERE status IN ('PENDING','RUNNING')",
+        Long value = jdbc.queryForObject("SELECT COUNT(*) FROM t_nm_task "
+                        + "WHERE record_type = 'RUN' AND status IN ('PENDING','RUNNING')",
                 new MapSqlParameterSource(), Long.class);
         return value == null ? 0 : value;
     }
 
     public long failedCount() {
         Long value = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM t_nm_task WHERE status IN ('FAILED','PARTIAL_SUCCESS')",
+                "SELECT COUNT(*) FROM t_nm_task WHERE record_type = 'RUN' "
+                        + "AND status IN ('FAILED','PARTIAL_SUCCESS')",
                 new MapSqlParameterSource(), Long.class);
         return value == null ? 0 : value;
     }
 
-    public int cleanup(int retentionDays) {
-        try {
-            Instant cutoff = Instant.now().minusSeconds(retentionDays * 86400L);
-            jdbc.update("DELETE FROM t_nm_task_target WHERE task_id IN "
-                            + "(SELECT id FROM t_nm_task WHERE create_time < :cutoff AND status NOT IN "
-                            + "('PENDING','RUNNING'))",
-                    new MapSqlParameterSource("cutoff", Timestamp.from(cutoff)));
-            return jdbc.update("DELETE FROM t_nm_task WHERE create_time < :cutoff AND status NOT IN "
-                            + "('PENDING','RUNNING')",
-                    new MapSqlParameterSource("cutoff", Timestamp.from(cutoff)));
-        } catch (DataAccessException exception) {
-            throw ApiException.unavailable("任务数据库当前不可用");
-        }
+    private MapSqlParameterSource filterParams(String recordType, String status, String taskType,
+                                              String keyword) {
+        return new MapSqlParameterSource()
+                .addValue("recordType", recordType)
+                .addValue("status", blankToNull(status))
+                .addValue("taskType", blankToNull(taskType))
+                .addValue("keyword", keyword == null || keyword.isBlank()
+                        ? null : "%" + keyword.trim() + "%");
     }
 
     private void update(String sql, Map<String, Object> params) {
@@ -325,14 +452,30 @@ public class TaskRepository {
         }
     }
 
-    private TaskView mapTask(ResultSet rs, List<TaskTargetView> targets) throws SQLException {
-        List<TaskTargetView> safeTargets = new ArrayList<>(targets);
+    private TaskView mapTask(ResultSet rs, List<TaskTargetView> targets,
+                             List<TaskEventView> events) throws SQLException {
+        TaskFileView file = null;
+        Long fileId = (Long) rs.getObject("file_id");
+        if (fileId != null) {
+            file = new TaskFileView(fileId, rs.getString("f_file_uid"), rs.getString("f_file_name"),
+                    rs.getLong("f_file_size"), rs.getString("f_file_status"),
+                    TimeSupport.iso(rs, "f_file_create_time"));
+        }
+        Timestamp start = rs.getTimestamp("start_time");
+        Timestamp finish = rs.getTimestamp("finish_time");
+        Long duration = start == null || finish == null ? null
+                : Math.max(0, Duration.between(start.toInstant(), finish.toInstant()).toMillis());
+        Long definitionId = (Long) rs.getObject("schedule_run_of_task_id");
         return new TaskView(
                 rs.getLong("id"),
                 rs.getString("task_uid"),
                 rs.getString("name"),
                 rs.getString("task_type"),
                 rs.getString("status"),
+                rs.getString("record_type"),
+                rs.getString("schedule_mode"),
+                TimeSupport.iso(rs, "scheduled_time"),
+                rs.getString("trigger_type"),
                 JsonSupport.readMap(rs.getString("payload_json")),
                 rs.getInt("total_targets"),
                 rs.getInt("success_targets"),
@@ -344,11 +487,16 @@ public class TaskRepository {
                 TimeSupport.iso(rs, "next_run_time"),
                 TimeSupport.iso(rs, "last_run_time"),
                 rs.getString("last_run_status"),
-                (Long) rs.getObject("schedule_run_of_task_id"),
+                definitionId,
+                definitionId,
+                fileId,
+                file,
                 TimeSupport.iso(rs, "create_time"),
                 TimeSupport.iso(rs, "start_time"),
                 TimeSupport.iso(rs, "finish_time"),
-                safeTargets);
+                duration,
+                new ArrayList<>(targets),
+                new ArrayList<>(events));
     }
 
     private String blankToNull(String value) {
@@ -369,6 +517,6 @@ public class TaskRepository {
     }
 
     public record ScheduleTask(long id, String name, String taskType, Map<String, Object> payload,
-                               String cronExpr) {
+                               String scheduleMode, String cronExpr, Long fileId) {
     }
 }

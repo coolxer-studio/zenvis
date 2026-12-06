@@ -24,6 +24,7 @@ public class SettingsService {
     public static final String KEY_TASK_CONCURRENCY = "task_concurrency";
     public static final String KEY_MAX_FILE_BYTES = "max_file_bytes";
     public static final String KEY_CHUNK_BYTES = "chunk_bytes";
+    public static final String KEY_PUBLIC_BASE_URL = "public_base_url";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -40,9 +41,8 @@ public class SettingsService {
                 longValue(KEY_MAX_FILE_BYTES, 5L * 1024 * 1024 * 1024),
                 intValue(KEY_CHUNK_BYTES, 8 * 1024 * 1024),
                 bucket(),
-                30,
-                180,
-                7);
+                publicBaseUrl(),
+                30);
     }
 
     public void save(SettingsSaveRequest request) {
@@ -57,6 +57,14 @@ public class SettingsService {
                 .put(KEY_MAX_FILE_BYTES, request.maxFileBytes(), 1024L * 1024, 5L * 1024 * 1024 * 1024)
                 .put(KEY_CHUNK_BYTES, request.chunkBytes(), 1024 * 1024, 64 * 1024 * 1024)
                 .build();
+        if (request.publicBaseUrl() != null) {
+            try {
+                String normalized = ExternalBaseUrlResolver.normalizeConfiguredBase(request.publicBaseUrl());
+                values.put(KEY_PUBLIC_BASE_URL, normalized == null ? "" : normalized);
+            } catch (IllegalArgumentException exception) {
+                throw ApiException.badRequest(exception.getMessage());
+            }
+        }
         try {
             for (Map.Entry<String, String> entry : values.entrySet()) {
                 jdbc.update("INSERT INTO t_nm_setting (setting_key, setting_value, update_time) "
@@ -74,6 +82,10 @@ public class SettingsService {
     public String bucket() {
         String value = System.getenv(ENV_BUCKET);
         return value == null || value.isBlank() ? "zenvis-node-manager" : value.trim();
+    }
+
+    public String publicBaseUrl() {
+        return stringValue(KEY_PUBLIC_BASE_URL, "");
     }
 
     public int pollInterval() {
@@ -115,6 +127,22 @@ public class SettingsService {
                 return fallback;
             }
             return Long.parseLong(values.get(0));
+        } catch (Exception exception) {
+            return fallback;
+        }
+    }
+
+    public String stringValue(String key, String fallback) {
+        try {
+            List<String> values = jdbc.query(
+                    "SELECT setting_value FROM t_nm_setting WHERE setting_key = :key",
+                    new MapSqlParameterSource("key", key),
+                    (rs, rowNum) -> rs.getString(1));
+            if (values.isEmpty()) {
+                return fallback;
+            }
+            String value = values.get(0);
+            return value == null ? fallback : value;
         } catch (Exception exception) {
             return fallback;
         }

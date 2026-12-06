@@ -16,13 +16,11 @@ public class RetentionScheduler {
 
     private static final Logger LOG = LoggerFactory.getLogger(RetentionScheduler.class);
 
-    private final TaskService tasks;
     private final UploadService uploads;
     private final ShellService shells;
     private final ScheduledExecutorService scheduler;
 
-    public RetentionScheduler(TaskService tasks, UploadService uploads, ShellService shells) {
-        this.tasks = tasks;
+    public RetentionScheduler(UploadService uploads, ShellService shells) {
         this.uploads = uploads;
         this.shells = shells;
         AtomicInteger counter = new AtomicInteger();
@@ -45,10 +43,9 @@ public class RetentionScheduler {
 
     private void runOnce() {
         try {
-            int taskRows = tasks.cleanup(180);
-            int uploadRows = uploads.cleanup(7);
+            int uploadRows = uploads.cleanupUnattached(24);
             shells.cleanup();
-            LOG.info("节点管理器清理完成 tasks={} uploads={}", taskRows, uploadRows);
+            LOG.info("节点管理器清理完成 unattached_files={}", uploadRows);
         } catch (Exception exception) {
             LOG.warn("节点管理器保留策略清理失败: {}", exception.getMessage());
         }

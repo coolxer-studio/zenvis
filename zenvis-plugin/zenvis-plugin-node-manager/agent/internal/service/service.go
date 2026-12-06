@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,7 +16,8 @@ const (
 	serviceName   = "znm-agent"
 	displayName   = "ZenVis Node Manager Agent"
 	linuxUnitPath = "/etc/systemd/system/znm-agent.service"
-	macPlistPath  = "/Library/LaunchDaemons/com.coolxer.znm-agent.plist"
+	macServiceID  = "com.coolxer.znm-agent"
+	macPlistPath  = "/Library/LaunchDaemons/" + macServiceID + ".plist"
 )
 
 func DefaultConfigPath() string {
@@ -33,10 +35,24 @@ func DefaultConfigPath() string {
 	}
 }
 
+func DefaultInstallDir() string {
+	switch runtime.GOOS {
+	case "windows":
+		programFiles := os.Getenv("ProgramFiles")
+		if programFiles == "" {
+			programFiles = `C:\Program Files`
+		}
+		return filepath.Join(programFiles, "Zenvis", "znm-agent")
+	default:
+		return "/usr/local/bin"
+	}
+}
+
 func Install(args []string) error {
 	flags := flag.NewFlagSet("install", flag.ContinueOnError)
 	configPath := flags.String("config", DefaultConfigPath(), "config file")
-	binaryPath := flags.String("binary", "", "agent binary path")
+	binaryPath := flags.String("binary", "", "source agent binary path")
+	installDir := flags.String("install-dir", DefaultInstallDir(), "binary install directory")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -44,13 +60,17 @@ func Install(args []string) error {
 	if err != nil {
 		return err
 	}
+	installed, err := installBinary(binary, *installDir)
+	if err != nil {
+		return err
+	}
 	switch runtime.GOOS {
 	case "linux":
-		return installSystemd(binary, *configPath)
+		return installSystemd(installed, *configPath)
 	case "darwin":
-		return installLaunchd(binary, *configPath)
+		return installLaunchd(installed, *configPath)
 	case "windows":
-		return installWindowsService(binary, *configPath)
+		return installWindowsService(installed, *configPath)
 	default:
 		return fmt.Errorf("service installation is not supported on %s", runtime.GOOS)
 	}
@@ -90,10 +110,10 @@ func Start(args []string) error {
 	case "linux":
 		return run("systemctl", "start", serviceName)
 	case "darwin":
-		if err := run("launchctl", "kickstart", "-k", "system/com.coolxer.znm-agent"); err != nil {
-			return run("launchctl", "load", "-w", macPlistPath)
+		if err := runQuiet("launchctl", "print", "system/"+macServiceID); err != nil {
+			return runQuiet("launchctl", "bootstrap", "system", macPlistPath)
 		}
-		return nil
+		return run("launchctl", "kickstart", "-k", "system/"+macServiceID)
 	case "windows":
 		return run("sc.exe", "start", serviceName)
 	default:
@@ -125,7 +145,7 @@ func Status(args []string) error {
 	case "linux":
 		return run("systemctl", "status", "--no-pager", serviceName)
 	case "darwin":
-		return run("launchctl", "print", "system/com.coolxer.znm-agent")
+		return run("launchctl", "print", "system/"+macServiceID)
 	case "windows":
 		return run("sc.exe", "query", serviceName)
 	default:
@@ -160,7 +180,7 @@ WantedBy=multi-user.target
 		return err
 	}
 	fmt.Printf("installed %s\n", linuxUnitPath)
-	fmt.Printf("configure %s, then run: znm-agent start\n", configPath)
+	fmt.Printf("configure %s, then run: sudo systemctl start %s\n", configPath, serviceName)
 	return nil
 }
 
@@ -169,7 +189,7 @@ func installLaunchd(binary, configPath string) error {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>com.coolxer.znm-agent</string>
+  <key>Label</key><string>%s</string>
   <key>ProgramArguments</key>
   <array>
     <string>%s</string>
@@ -183,12 +203,23 @@ func installLaunchd(binary, configPath string) error {
   <key>StandardErrorPath</key><string>/var/log/znm-agent.log</string>
 </dict>
 </plist>
-`, xmlEscape(binary), xmlEscape(configPath))
+`, macServiceID, xmlEscape(binary), xmlEscape(configPath))
 	if err := os.WriteFile(macPlistPath, []byte(content), 0o644); err != nil {
 		return fmt.Errorf("write %s (run with sudo): %w", macPlistPath, err)
 	}
+	if _, err := os.Stat(configPath); err == nil {
+		if err := runQuiet("launchctl", "print", "system/"+macServiceID); err != nil {
+			if err := runQuiet("launchctl", "bootstrap", "system", macPlistPath); err != nil {
+				return fmt.Errorf("bootstrap %s: %w", macPlistPath, err)
+			}
+		}
+		fmt.Printf("installed %s\n", macPlistPath)
+		fmt.Printf("service %s is loaded; restart with: sudo launchctl kickstart -k system/%s\n",
+			macServiceID, macServiceID)
+		return nil
+	}
 	fmt.Printf("installed %s\n", macPlistPath)
-	fmt.Printf("configure %s, then run: sudo znm-agent start\n", configPath)
+	fmt.Printf("configure %s, then run: sudo %s start\n", configPath, binary)
 	return nil
 }
 
@@ -199,7 +230,7 @@ func installWindowsService(binary, configPath string) error {
 		return fmt.Errorf("create service (run from an elevated prompt): %w", err)
 	}
 	fmt.Printf("installed Windows service %s\n", serviceName)
-	fmt.Printf("configure %s, then run: znm-agent start\n", configPath)
+	fmt.Printf("configure %s, then run: sc.exe start %s\n", configPath, serviceName)
 	return nil
 }
 
@@ -214,6 +245,88 @@ func resolveBinary(explicit string) (string, error) {
 	return filepath.Abs(executable)
 }
 
+func installBinary(source, installDir string) (string, error) {
+	sourcePath, err := filepath.Abs(source)
+	if err != nil {
+		return "", err
+	}
+	dir, err := filepath.Abs(installDir)
+	if err != nil {
+		return "", err
+	}
+	target := filepath.Join(dir, binaryName())
+	if sameFile(sourcePath, target) {
+		return target, nil
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", fmt.Errorf("create install directory %s (run with sudo/administrator): %w", dir, err)
+	}
+	input, err := os.Open(sourcePath)
+	if err != nil {
+		return "", fmt.Errorf("open source binary: %w", err)
+	}
+	defer input.Close()
+	temp, err := os.CreateTemp(dir, "."+binaryName()+".*")
+	if err != nil {
+		return "", fmt.Errorf("create temporary binary in %s (run with sudo/administrator): %w", dir, err)
+	}
+	tempPath := temp.Name()
+	cleanup := func() {
+		_ = os.Remove(tempPath)
+	}
+	if _, err := io.Copy(temp, input); err != nil {
+		_ = temp.Close()
+		cleanup()
+		return "", fmt.Errorf("copy binary: %w", err)
+	}
+	if err := temp.Chmod(0o755); err != nil {
+		_ = temp.Close()
+		cleanup()
+		return "", fmt.Errorf("set binary permissions: %w", err)
+	}
+	if err := temp.Sync(); err != nil {
+		_ = temp.Close()
+		cleanup()
+		return "", fmt.Errorf("sync binary: %w", err)
+	}
+	if err := temp.Close(); err != nil {
+		cleanup()
+		return "", fmt.Errorf("close binary: %w", err)
+	}
+	if err := os.Rename(tempPath, target); err != nil {
+		if runtime.GOOS == "windows" {
+			if removeErr := os.Remove(target); removeErr == nil || errors.Is(removeErr, os.ErrNotExist) {
+				err = os.Rename(tempPath, target)
+			}
+		}
+		if err != nil {
+			cleanup()
+			return "", fmt.Errorf("install binary to %s: %w", target, err)
+		}
+	}
+	fmt.Printf("installed binary %s\n", target)
+	return target, nil
+}
+
+func sameFile(source, target string) bool {
+	if filepath.Clean(source) == filepath.Clean(target) {
+		return true
+	}
+	sourceInfo, err := os.Stat(source)
+	if err != nil {
+		return false
+	}
+	targetInfo, err := os.Stat(target)
+	return err == nil && os.SameFile(sourceInfo, targetInfo)
+}
+
+func binaryName() string {
+	if runtime.GOOS == "windows" {
+		return "znm-agent.exe"
+	}
+	return "znm-agent"
+}
+
 func expectNoArgs(command string, args []string) error {
 	if len(args) > 0 {
 		return fmt.Errorf("%s does not accept arguments", command)
@@ -226,6 +339,19 @@ func run(name string, args ...string) error {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
+	}
+	return nil
+}
+
+func runQuiet(name string, args ...string) error {
+	cmd := exec.Command(name, args...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		message := strings.TrimSpace(string(output))
+		if message != "" {
+			return fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, message)
+		}
 		return fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
 	}
 	return nil

@@ -1,8 +1,8 @@
 {
   "name": "节点管理器",
   "package_name": "com.coolxer.plugin.node.manager",
-  "version": "1.2.0",
-  "description": "统一纳管主机节点的分组、标签、状态与资源监控、交互式节点终端操作台（多节点分栏 + 广播输入 + 批量文件下发）和 Cron 周期任务；配套跨平台 Go Agent，强制源 IP 白名单与 Ed25519 请求签名。",
+  "version": "1.0.1",
+  "description": "统一纳管主机节点的组别、标签、状态与资源监控、交互式节点终端操作台（多节点分栏 + 广播输入 + 批量文件下发）和任务中心（周期/定时任务、命令/脚本/文件下发、执行记录与过程详情）；配套跨平台 Go Agent，强制源 IP 白名单与 Ed25519 请求签名。",
   "author": "CoolXer",
   "icon": "icon.png",
   "ui_contract": {

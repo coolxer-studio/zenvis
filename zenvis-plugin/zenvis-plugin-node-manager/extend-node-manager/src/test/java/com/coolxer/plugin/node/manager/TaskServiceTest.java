@@ -3,6 +3,7 @@ package com.coolxer.plugin.node.manager;
 import com.coolxer.plugin.node.manager.api.ApiException;
 import com.coolxer.plugin.node.manager.model.ApiModels.NodeView;
 import com.coolxer.plugin.node.manager.model.ApiModels.TaskCreateRequest;
+import com.coolxer.plugin.node.manager.model.ApiModels.TaskFileView;
 import com.coolxer.plugin.node.manager.model.ApiModels.TaskTargetView;
 import com.coolxer.plugin.node.manager.model.ApiModels.TaskView;
 import com.coolxer.plugin.node.manager.repository.NodeRepository;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,9 +44,7 @@ class TaskServiceTest {
     private FakeUploadRepository uploads;
     private FakeUploadService uploadService;
     private FakeAgentClient agent;
-    private FakeSettingsService settings;
     private FakeNodeCredentialService credentials;
-
     private TaskService tasks;
     private final AuthService.Operator operator = new AuthService.Operator("u-1", "tester", "PAGE", true);
 
@@ -55,22 +55,14 @@ class TaskServiceTest {
         uploads = new FakeUploadRepository();
         uploadService = new FakeUploadService();
         agent = new FakeAgentClient();
-        settings = new FakeSettingsService();
         credentials = new FakeNodeCredentialService();
-        tasks = new TaskService(repository, nodes, uploads, uploadService, agent, settings, credentials);
+        tasks = new TaskService(repository, nodes, uploads, uploadService, agent,
+                new FakeSettingsService(), credentials);
     }
 
     @AfterEach
     void tearDown() {
         tasks.shutdown();
-    }
-
-    private static NodeView node(long id) {
-        return new NodeView(id, "uid-" + id, "agent-" + id, "node-" + id, "HOST",
-                "http://10.0.0." + id + ":18471", 0L, null, "ONLINE", true, false,
-                null, null, "linux", "amd64", "1.2.0", null, null, 100,
-                10.0, 50.0, 30.0, List.of(), null, null, null,
-                null, true);
     }
 
     @Test
@@ -86,34 +78,79 @@ class TaskServiceTest {
 
     @Test
     void createRequiresCronExpr() {
+        nodes.store(node(1L));
         TaskCreateRequest request = new TaskCreateRequest("巡检", "COMMAND", "NODES",
                 List.of(1L), "uptime", null, null, null, null, Map.of(), 60,
-                null, null, null, null, null, null);
+                null, null, null, null, null, true, "CRON", null, null, null, null);
         ApiException exception = assertThrows(ApiException.class, () -> tasks.create(request, operator));
         assertTrue(exception.getMessage().contains("cron_expr 不能为空"));
     }
 
     @Test
-    void createRejectsInvalidCronExpr() {
+    void createOnceRequiresFutureTime() {
+        nodes.store(node(1L));
         TaskCreateRequest request = new TaskCreateRequest("巡检", "COMMAND", "NODES",
                 List.of(1L), "uptime", null, null, null, null, Map.of(), 60,
-                null, null, null, null, "not-a-cron", true);
+                null, null, null, null, null, true, "ONCE",
+                Instant.now().minus(1, ChronoUnit.HOURS).toString(), null, null, null);
         ApiException exception = assertThrows(ApiException.class, () -> tasks.create(request, operator));
-        assertTrue(exception.getMessage().contains("cron_expr 不合法"));
+        assertTrue(exception.getMessage().contains("将来时间"));
     }
 
     @Test
     void createResolvesTargetsAndSchedulesNext() {
         nodes.store(node(1L));
-        repository.store(taskDefinition(10L));
+        repository.nextId = 10L;
         TaskCreateRequest request = new TaskCreateRequest("巡检", "COMMAND", "NODES",
                 List.of(1L), "uptime", null, null, null, null, Map.of(), 60,
-                null, null, null, null, "0 */5 * * * ?", true);
+                null, null, null, null, "0 */5 * * * ?", true, "CRON", null, null, null, null);
         TaskView created = tasks.create(request, operator);
         assertEquals(10L, created.id());
         assertTrue(repository.hasTargetCall(10L, 1L));
         assertEquals(10L, repository.lastNextRunTask);
         assertNotNull(repository.lastNextRun);
+        assertEquals("DEFINITION", created.recordType());
+        assertEquals("CRON", created.scheduleMode());
+    }
+
+    @Test
+    void createOnceStoresScheduledTime() {
+        nodes.store(node(1L));
+        repository.nextId = 11L;
+        String scheduled = Instant.now().plus(1, ChronoUnit.HOURS).toString();
+        TaskCreateRequest request = new TaskCreateRequest("一次性巡检", "COMMAND", "NODES",
+                List.of(1L), "uptime", null, null, null, null, Map.of(), 60,
+                null, null, null, null, null, true, "ONCE", scheduled, null, null, null);
+        TaskView created = tasks.create(request, operator);
+        assertEquals("ONCE", created.scheduleMode());
+        assertEquals(scheduled, created.scheduledTime());
+        assertEquals("SCHEDULED", created.status());
+        assertNull(repository.lastNextRunTask);
+    }
+
+    @Test
+    void fileDistributionRequiresReadyFile() {
+        nodes.store(node(1L));
+        TaskCreateRequest request = new TaskCreateRequest("下发", "FILE_DISTRIBUTION", "NODES",
+                List.of(1L), null, null, null, null, null, null, null,
+                5L, "/data/a.txt", "0644", false, "0 */5 * * * ?", true, "CRON", null,
+                null, null, null);
+        ApiException exception = assertThrows(ApiException.class, () -> tasks.create(request, operator));
+        assertTrue(exception.getMessage().contains("任务文件不存在"));
+    }
+
+    @Test
+    void fileDistributionAttachesUploadedFile() {
+        nodes.store(node(1L));
+        repository.nextId = 12L;
+        uploadService.store(file(5L));
+        TaskCreateRequest request = new TaskCreateRequest("下发", "FILE_DISTRIBUTION", "NODES",
+                List.of(1L), null, null, null, null, null, null, null,
+                5L, "/data/a.txt", "0644", false, "0 */5 * * * ?", true, "CRON", null,
+                null, null, null);
+        TaskView created = tasks.create(request, operator);
+        assertEquals(5L, created.fileId());
+        assertEquals("uid-12", uploadService.ownerByFile.get(5L));
     }
 
     @Test
@@ -124,7 +161,14 @@ class TaskServiceTest {
     }
 
     @Test
-    void toggleSwitchesDefinition() {
+    void toggleRejectsOnceDefinition() {
+        repository.store(onceDefinition(21L));
+        ApiException exception = assertThrows(ApiException.class, () -> tasks.toggle(21L, operator));
+        assertTrue(exception.getMessage().contains("一次性"));
+    }
+
+    @Test
+    void toggleSwitchesCronDefinition() {
         repository.store(taskDefinition(10L));
         TaskView result = tasks.toggle(10L, operator);
         assertEquals(10L, repository.lastToggledId);
@@ -146,77 +190,106 @@ class TaskServiceTest {
     void runNowCreatesRunInstanceFromSnapshot() {
         nodes.store(node(1L));
         repository.store(taskDefinition(10L));
-        repository.store(runView(30L));
+        repository.nextId = 30L;
         TaskView run = tasks.runNow(10L, operator);
         assertEquals(30L, run.id());
+        assertEquals("RUN", run.recordType());
+        assertEquals("MANUAL", run.triggerType());
         assertTrue(repository.hasTargetCall(30L, 1L));
-        assertTrue(repository.runs.contains(30L));
     }
 
     @Test
-    void fileRunRejectsMissingUpload() {
-        ApiException exception = assertThrows(ApiException.class,
-                () -> tasks.fileRun(node(1L), 99L, "/data/znm-files/a.tar.gz", "0644", false));
-        assertTrue(exception.getMessage().contains("文件暂存记录不存在"));
+    void terminalFileRunCreatesPersistedRun() {
+        nodes.store(node(1L));
+        uploadService.store(file(5L));
+        repository.nextId = 40L;
+        TaskView run = tasks.terminalFileRun(List.of(1L), 5L, "/data/a.txt", "0644", false, operator);
+        assertEquals(40L, run.id());
+        assertEquals("TERMINAL", run.triggerType());
+        assertEquals("FILE_DISTRIBUTION", run.taskType());
+        assertEquals("uid-40", uploadService.ownerByFile.get(5L));
+        assertTrue(repository.hasTargetCall(40L, 1L));
     }
 
     @Test
-    void fileRunPushesPartsInOrder() {
-        UploadRecord record = new UploadRecord(5L, "up-5", "a.tar.gz", 20L, "0644", false,
-                8 * 1024 * 1024, "COMPLETED", "prefix", "u-1", null, null);
-        UploadPart part = new UploadPart(1L, 1, 0L, 20L,
-                "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "obj-1", null);
-        byte[] content = new byte[20];
-        uploads.store(record);
-        uploads.storeParts(5L, List.of(part));
-        uploadService.storePart(part, content);
-
-        Map<String, Object> result = tasks.fileRun(node(1L), 5L, "/data/znm-files/a.tar.gz", "0644", false);
-        assertEquals(20L, result.get("bytes"));
-        assertEquals("/data/znm-files/a.tar.gz", result.get("destination"));
-        assertEquals(1, agent.initUploadCount);
-        assertEquals(1, agent.uploadChunkCount);
-        assertEquals(1, agent.completeUploadCount);
-        assertEquals("agent-up-1", agent.completeUploads.get(0));
-        assertTrue(agent.uploadChunks.get(0).startsWith("agent-up-1|0|20|"));
+    void deleteDefinitionRemovesOwnedFile() {
+        repository.store(taskDefinition(10L, 5L));
+        uploadService.store(file(5L));
+        uploadService.ownerByFile.put(5L, "uid-10");
+        tasks.delete(10L, operator);
+        assertTrue(repository.deleted.contains(10L));
+        assertTrue(uploadService.deleted.contains(5L));
     }
 
     @Test
-    void fileRunRejectsBlankTargetPath() {
-        ApiException exception = assertThrows(ApiException.class,
-                () -> tasks.fileRun(node(1L), 5L, "  ", "0644", false));
-        assertTrue(exception.getMessage().contains("target_path 不能为空"));
-        assertEquals(0, agent.initUploadCount);
+    void deleteDefinitionRunKeepsDefinitionFile() {
+        repository.store(runView(20L));
+        uploadService.store(file(5L));
+        uploadService.ownerByFile.put(5L, "uid-10");
+        tasks.delete(20L, operator);
+        assertTrue(repository.deleted.contains(20L));
+        assertFalse(uploadService.deleted.contains(5L));
     }
 
-    private static TaskTargetView target(long nodeId) {
-        return new TaskTargetView(1L, nodeId, "uid-" + nodeId, "node-" + nodeId, "PENDING",
-                null, null, null, null, null);
+    private static NodeView node(long id) {
+        return new NodeView(id, "uid-" + id, "agent-" + id, "node-" + id, "HOST",
+                "http://10.0.0." + id + ":18471", 0L, null, "ONLINE", true, false,
+                null, null, "linux", "amd64", "1.0.0", null, null,
+                "10.0.0." + id, List.of("10.0.0." + id), 8, 100,
+                10.0, 34359738368L, 17179869184L, 50.0,
+                536870912000L, 161061273600L, 30.0, List.of(), null, null, null,
+                null, true);
+    }
+
+    private static UploadRecord file(long id) {
+        return new UploadRecord(id, "file-" + id, "a.txt", 20L, "0644", false,
+                8 * 1024 * 1024, "READY", "task-files/test/", null, "u-1", null, null);
+    }
+
+    private static TaskTargetView target(long id, long nodeId) {
+        return new TaskTargetView(id, nodeId, "uid-" + nodeId, "node-" + nodeId, "PENDING",
+                null, null, Map.of(), null, null, 0, null);
     }
 
     private static TaskView taskDefinition(long id) {
+        return taskDefinition(id, null);
+    }
+
+    private static TaskView taskDefinition(long id, Long fileId) {
         return new TaskView(id, "uid-" + id, "巡检", "COMMAND", "ENABLED",
+                "DEFINITION", "CRON", null, null,
                 Map.of("command", "uptime", "target_type", "NODES", "target_ids", List.of(1L)),
                 1, 0, 0, "u-1", null, "0 */5 * * * ?", true,
-                "2026-12-05 20:00:00", null, null, null, null, null, null,
-                List.of(target(1L)));
+                "2026-12-05 20:00:00", null, null, null, null, fileId,
+                fileId == null ? null : new TaskFileView(fileId, "file-" + fileId, "a.txt", 20L,
+                        "READY", null),
+                null, null, null, null, List.of(target(1L, 1L)), List.of());
+    }
+
+    private static TaskView onceDefinition(long id) {
+        return new TaskView(id, "uid-" + id, "一次性", "COMMAND", "SCHEDULED",
+                "DEFINITION", "ONCE", Instant.now().plus(1, ChronoUnit.HOURS).toString(), null,
+                Map.of("command", "uptime", "target_type", "NODES", "target_ids", List.of(1L)),
+                1, 0, 0, "u-1", null, null, true,
+                null, null, null, null, null, null, null,
+                null, null, null, null, List.of(target(1L, 1L)), List.of());
     }
 
     private static TaskView runView(long id) {
-        return new TaskView(id, "uid-" + id, "巡检（执行）", "COMMAND", "PENDING",
+        return new TaskView(id, "uid-" + id, "巡检（执行）", "COMMAND", "SUCCESS",
+                "RUN", null, null, "CRON",
                 Map.of("command", "uptime"), 1, 0, 0, "u-1", null, null, false,
-                null, null, null, 10L, null, null, null,
-                List.of(target(1L)));
+                null, null, null, 10L, 10L, 5L,
+                new TaskFileView(5L, "file-5", "a.txt", 20L, "READY", null),
+                null, null, null, null, List.of(target(1L, 1L)), List.of());
     }
 
     private static class FakeTaskRepository extends TaskRepository {
 
         private final Map<Long, TaskView> views = new LinkedHashMap<>();
-        private final List<Long> schedules = new ArrayList<>();
-        private final List<Long> runs = new ArrayList<>();
         private final List<long[]> targetCalls = new ArrayList<>();
-        private long scheduleId = 10;
-        private long runId = 30;
+        private final List<Long> deleted = new ArrayList<>();
+        private long nextId = 10;
         private Long lastNextRunTask;
         private Instant lastNextRun;
         private Long lastToggledId;
@@ -235,18 +308,34 @@ class TaskServiceTest {
         }
 
         @Override
-        public long createSchedule(String name, String taskType, Map<String, Object> payload,
-                                   String cronExpr, boolean enabled, String createBy, int totalTargets) {
-            long id = scheduleId++;
-            schedules.add(id);
+        public long createDefinition(String name, String taskType, Map<String, Object> payload,
+                                     String scheduleMode, Instant scheduledTime, String cronExpr,
+                                     boolean enabled, String createBy, int totalTargets, Long fileId) {
+            long id = nextId++;
+            TaskView view = new TaskView(id, "uid-" + id, name, taskType,
+                    "ONCE".equals(scheduleMode) ? "SCHEDULED" : (enabled ? "ENABLED" : "DISABLED"),
+                    "DEFINITION", scheduleMode,
+                    scheduledTime == null ? null : scheduledTime.toString(), null, payload,
+                    totalTargets, 0, 0, createBy, null, cronExpr, enabled,
+                    null, null, null, null, null, fileId,
+                    fileId == null ? null : new TaskFileView(fileId, "file-" + fileId, "a.txt", 20L,
+                            "READY", null),
+                    null, null, null, null, List.of(), List.of());
+            views.put(id, view);
             return id;
         }
 
         @Override
         public long createRun(String name, String taskType, Map<String, Object> payload,
-                              String createBy, Long retryOfTaskId, Long scheduleRunOf, int totalTargets) {
-            long id = runId++;
-            runs.add(id);
+                              String createBy, Long retryOfTaskId, Long definitionId, int totalTargets,
+                              String triggerType, Long fileId) {
+            long id = nextId++;
+            TaskFileView file = fileId == null ? null : new TaskFileView(fileId, "file-" + fileId,
+                    "a.txt", 20L, "READY", null);
+            views.put(id, new TaskView(id, "uid-" + id, name, taskType, "PENDING", "RUN",
+                    null, null, triggerType, payload, totalTargets, 0, 0, createBy,
+                    retryOfTaskId, null, false, null, null, null, definitionId, definitionId,
+                    fileId, file, null, null, null, null, List.of(), List.of()));
             return id;
         }
 
@@ -274,17 +363,17 @@ class TaskServiceTest {
             lastToggleEnabled = enabled;
             TaskView view = views.get(taskId);
             if (view != null) {
-                views.put(taskId, new TaskView(view.id(), view.taskUid(), view.name(), view.taskType(),
-                        enabled ? "ENABLED" : "DISABLED", view.payload(), view.totalTargets(),
-                        view.successTargets(), view.failedTargets(), view.createBy(), view.retryOfTaskId(),
-                        view.cronExpr(), enabled, enabled ? view.nextRunTime() : null, view.lastRunTime(),
-                        view.lastRunStatus(), view.scheduleRunOfTaskId(), view.createTime(), view.startTime(),
-                        view.finishTime(), view.targets()));
+                views.put(taskId, copy(view, enabled ? "ENABLED" : "DISABLED",
+                        enabled ? view.nextRunTime() : null, enabled));
             }
         }
 
         @Override
         public void markRunning(long taskId) {
+            TaskView view = views.get(taskId);
+            if (view != null) {
+                views.put(taskId, copy(view, "RUNNING", view.nextRunTime(), view.scheduleEnabled()));
+            }
         }
 
         @Override
@@ -296,11 +385,19 @@ class TaskServiceTest {
         }
 
         @Override
+        public void updateTargetProgress(long targetId, int progressPercent) {
+        }
+
+        @Override
         public void updateTarget(long targetId, String status, String error, String resultJson) {
         }
 
         @Override
         public void finalizeTask(long taskId) {
+            TaskView view = views.get(taskId);
+            if (view != null) {
+                views.put(taskId, copy(view, "SUCCESS", view.nextRunTime(), view.scheduleEnabled()));
+            }
         }
 
         @Override
@@ -308,8 +405,40 @@ class TaskServiceTest {
         }
 
         @Override
+        public void createEvent(long taskId, Long targetId, String eventType, String message,
+                                Map<String, Object> detail) {
+        }
+
+        @Override
         public List<RetryTarget> retryTargets(long taskId) {
             return List.of();
+        }
+
+        @Override
+        public long activeRunCount(long definitionId) {
+            return 0;
+        }
+
+        @Override
+        public void deleteRun(long runId) {
+            deleted.add(runId);
+            views.remove(runId);
+        }
+
+        @Override
+        public void deleteDefinitionCascade(long definitionId) {
+            deleted.add(definitionId);
+            views.remove(definitionId);
+        }
+
+        private TaskView copy(TaskView view, String status, String nextRunTime, boolean scheduleEnabled) {
+            return new TaskView(view.id(), view.taskUid(), view.name(), view.taskType(), status,
+                    view.recordType(), view.scheduleMode(), view.scheduledTime(), view.triggerType(),
+                    view.payload(), view.totalTargets(), view.successTargets(), view.failedTargets(),
+                    view.createBy(), view.retryOfTaskId(), view.cronExpr(), scheduleEnabled,
+                    nextRunTime, view.lastRunTime(), view.lastRunStatus(), view.scheduleRunOfTaskId(),
+                    view.definitionId(), view.fileId(), view.file(), view.createTime(), view.startTime(),
+                    view.finishTime(), view.durationMs(), view.targets(), view.events());
         }
     }
 
@@ -355,18 +484,9 @@ class TaskServiceTest {
     private static class FakeUploadRepository extends UploadRepository {
 
         private final Map<Long, UploadRecord> records = new LinkedHashMap<>();
-        private final Map<Long, List<UploadPart>> partLists = new LinkedHashMap<>();
 
         FakeUploadRepository() {
             super(null);
-        }
-
-        void store(UploadRecord record) {
-            records.put(record.id(), record);
-        }
-
-        void storeParts(long uploadId, List<UploadPart> parts) {
-            partLists.put(uploadId, parts);
         }
 
         @Override
@@ -375,63 +495,69 @@ class TaskServiceTest {
         }
 
         @Override
-        public List<UploadPart> parts(long uploadId) {
-            return partLists.getOrDefault(uploadId, List.of());
+        public List<UploadPart> parts(long fileId) {
+            return List.of();
         }
     }
 
     private static class FakeUploadService extends UploadService {
 
-        private final Map<Long, byte[]> partContent = new LinkedHashMap<>();
+        private final Map<Long, UploadRecord> files = new LinkedHashMap<>();
+        private final Map<Long, String> ownerByFile = new LinkedHashMap<>();
+        private final List<Long> deleted = new ArrayList<>();
 
         FakeUploadService() {
             super(null, null, null);
         }
 
-        void storePart(UploadPart part, byte[] content) {
-            partContent.put(part.id(), content);
+        void store(UploadRecord file) {
+            files.put(file.id(), file);
+        }
+
+        @Override
+        public UploadRecord require(long fileId) {
+            UploadRecord file = files.get(fileId);
+            if (file == null) {
+                throw ApiException.notFound("任务文件不存在");
+            }
+            String owner = ownerByFile.get(fileId);
+            return new UploadRecord(file.id(), file.fileUid(), file.fileName(), file.size(), file.mode(),
+                    file.overwrite(), file.chunkSize(), file.status(), file.objectPrefix(),
+                    owner == null ? file.ownerTaskUid() : owner, file.createBy(), file.createTime(),
+                    file.completeTime());
+        }
+
+        @Override
+        public UploadRecord requireReady(long fileId) {
+            return require(fileId);
+        }
+
+        @Override
+        public void attach(long fileId, String ownerTaskUid) {
+            require(fileId);
+            ownerByFile.put(fileId, ownerTaskUid);
+        }
+
+        @Override
+        public String validateMode(String value) {
+            return value == null || value.isBlank() ? "0644" : value;
         }
 
         @Override
         public byte[] readPart(UploadPart part) {
-            return partContent.get(part.id());
+            return new byte[0];
+        }
+
+        @Override
+        public void delete(long fileId) {
+            deleted.add(fileId);
         }
     }
 
     private static class FakeAgentClient extends AgentClient {
 
-        private final List<String> initUploads = new ArrayList<>();
-        private final List<String> uploadChunks = new ArrayList<>();
-        private final List<String> completeUploads = new ArrayList<>();
-        private int initUploadCount;
-        private int uploadChunkCount;
-        private int completeUploadCount;
-
         FakeAgentClient() {
             super(null);
-        }
-
-        @Override
-        public Map<String, Object> initUpload(NodeView node, String path, long size, String mode,
-                                              boolean overwrite) {
-            initUploadCount++;
-            initUploads.add(path + "|" + size + "|" + mode + "|" + overwrite);
-            return Map.of("upload_id", "agent-up-1");
-        }
-
-        @Override
-        public Map<String, Object> uploadChunk(NodeView node, String uploadId, long offset, byte[] chunk,
-                                               String sha256) {
-            uploadChunkCount++;
-            uploadChunks.add(uploadId + "|" + offset + "|" + chunk.length + "|" + sha256);
-            return Map.of();
-        }
-
-        @Override
-        public Map<String, Object> completeUpload(NodeView node, String uploadId) {
-            completeUploadCount++;
-            completeUploads.add(uploadId);
-            return Map.of();
         }
     }
 

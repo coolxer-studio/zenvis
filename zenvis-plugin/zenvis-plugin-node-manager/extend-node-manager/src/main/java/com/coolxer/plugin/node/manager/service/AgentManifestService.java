@@ -10,46 +10,83 @@ import java.util.List;
 @Service
 public class AgentManifestService {
 
-    private static final String VERSION = "1.2.0";
+    private static final String VERSION = "1.0.1";
     private static final String DOWNLOAD_PATH =
             "/zenvis/html-page/com.coolxer.plugin.node.manager/node-manager/downloads/";
 
     private static final String CN_PLACEHOLDER_CIDR = "<平台出口CIDR>";
     private static final String CN_PLACEHOLDER_KEY = "<公钥>";
+    private static final String CN_PLACEHOLDER_AGENT_ID = "<节点ID>";
+
+    private final SettingsService settings;
+
+    public AgentManifestService(SettingsService settings) {
+        this.settings = settings;
+    }
 
     public AgentManifest manifest(HttpServletRequest request) {
-        String absoluteDownloads = externalBase(request) + DOWNLOAD_PATH;
-        String download = "curl -fsSL -o znm-agent "
-                + "\"" + absoluteDownloads + "%s\"";
-        List<AgentBinary> binaries = List.of(
-                new AgentBinary("linux", "amd64", "znm-agent-linux-amd64", absoluteDownloads + "znm-agent-linux-amd64",
-                        String.format(download + " && chmod +x znm-agent"
-                                + " && sudo ./znm-agent init --allow %s --platform-public-key '%s'"
-                                + " && sudo ./znm-agent install && sudo znm-agent start",
-                        "znm-agent-linux-amd64", CN_PLACEHOLDER_CIDR, CN_PLACEHOLDER_KEY)),
-                new AgentBinary("linux", "arm64", "znm-agent-linux-arm64", absoluteDownloads + "znm-agent-linux-arm64",
-                        String.format(download + " && chmod +x znm-agent"
-                                + " && sudo ./znm-agent init --allow %s --platform-public-key '%s'"
-                                + " && sudo ./znm-agent install && sudo znm-agent start",
-                        "znm-agent-linux-arm64", CN_PLACEHOLDER_CIDR, CN_PLACEHOLDER_KEY)),
-                new AgentBinary("windows", "amd64", "znm-agent-windows-amd64.exe",
-                        absoluteDownloads + "znm-agent-windows-amd64.exe",
-                        String.format("curl -fsSL -o znm-agent.exe \"%s\""
-                                        + " && .\\znm-agent.exe init --allow %s --platform-public-key '%s'"
-                                        + " && .\\znm-agent.exe install",
-                                absoluteDownloads + "znm-agent-windows-amd64.exe", CN_PLACEHOLDER_CIDR, CN_PLACEHOLDER_KEY)),
-                new AgentBinary("darwin", "amd64", "znm-agent-darwin-amd64", absoluteDownloads + "znm-agent-darwin-amd64",
-                        String.format(download + " && chmod +x znm-agent"
-                                + " && sudo ./znm-agent init --allow %s --platform-public-key '%s'"
-                                + " && sudo ./znm-agent install && sudo znm-agent start",
-                        "znm-agent-darwin-amd64", CN_PLACEHOLDER_CIDR, CN_PLACEHOLDER_KEY)),
-                new AgentBinary("darwin", "arm64", "znm-agent-darwin-arm64", absoluteDownloads + "znm-agent-darwin-arm64",
-                        String.format(download + " && chmod +x znm-agent"
-                                + " && sudo ./znm-agent init --allow %s --platform-public-key '%s'"
-                                + " && sudo ./znm-agent install && sudo znm-agent start",
-                        "znm-agent-darwin-arm64", CN_PLACEHOLDER_CIDR, CN_PLACEHOLDER_KEY)));
+        String absoluteDownloads = downloadBase(request);
+        List<AgentBinary> binaries = binaries(absoluteDownloads, CN_PLACEHOLDER_AGENT_ID,
+                CN_PLACEHOLDER_CIDR, CN_PLACEHOLDER_KEY, false);
         return new AgentManifest(VERSION, "1", binaries, absoluteDownloads + "SHA256SUMS",
                 configTemplate());
+    }
+
+    public List<AgentBinary> binaries(HttpServletRequest request, String agentId, String allowedCidrs,
+                                      String publicKey, boolean force) {
+        return binaries(downloadBase(request), agentId, allowedCidrs, publicKey, force);
+    }
+
+    String downloadBase(HttpServletRequest request) {
+        return ExternalBaseUrlResolver.resolve(request, settings.publicBaseUrl()) + DOWNLOAD_PATH;
+    }
+
+    static List<AgentBinary> binaries(String base, String agentId, String allowedCidrs,
+                                      String publicKey, boolean force) {
+        return List.of(
+                binary(base, "linux", "amd64", "znm-agent-linux-amd64", agentId, allowedCidrs, publicKey, force),
+                binary(base, "linux", "arm64", "znm-agent-linux-arm64", agentId, allowedCidrs, publicKey, force),
+                binary(base, "darwin", "amd64", "znm-agent-darwin-amd64", agentId, allowedCidrs, publicKey, force),
+                binary(base, "darwin", "arm64", "znm-agent-darwin-arm64", agentId, allowedCidrs, publicKey, force),
+                binary(base, "windows", "amd64", "znm-agent-windows-amd64.exe", agentId, allowedCidrs, publicKey, force));
+    }
+
+    private static AgentBinary binary(String base, String os, String arch, String fileName,
+                                      String agentId, String allowedCidrs, String publicKey, boolean force) {
+        String url = base + fileName;
+        return new AgentBinary(os, arch, fileName, url,
+                installCommand(url, os, agentId, allowedCidrs, publicKey, force));
+    }
+
+    private static String installCommand(String url, String os, String agentId,
+                                         String allowedCidrs, String publicKey, boolean force) {
+        String forceArg = force ? " --force" : "";
+        if ("windows".equals(os)) {
+            return "curl.exe -fsSL -o znm-agent.exe \"" + url + "\""
+                    + " && .\\znm-agent.exe init --agent-id " + windowsQuote(agentId)
+                    + " --allow " + windowsQuote(allowedCidrs)
+                    + " --platform-public-key " + windowsQuote(publicKey) + forceArg
+                    + " && .\\znm-agent.exe install && .\\znm-agent.exe start";
+        }
+        String start = "darwin".equals(os)
+                ? "sudo launchctl kickstart -k system/com.coolxer.znm-agent"
+                : "sudo ./znm-agent start";
+        return "curl -fsSL -o znm-agent \"" + url + "\""
+                + " && chmod +x znm-agent"
+                + " && sudo ./znm-agent init --agent-id " + shellQuote(agentId)
+                + " --allow " + shellQuote(allowedCidrs)
+                + " --platform-public-key " + shellQuote(publicKey) + forceArg
+                + " && sudo ./znm-agent install && " + start;
+    }
+
+    private static String shellQuote(String value) {
+        String raw = value == null ? "" : value;
+        return "'" + raw.replace("'", "'\\''") + "'";
+    }
+
+    private static String windowsQuote(String value) {
+        String raw = value == null ? "" : value;
+        return "\"" + raw.replace("\"", "\"\"") + "\"";
     }
 
     private String configTemplate() {
@@ -86,25 +123,6 @@ public class AgentManifestService {
                   cert_file: ""
                   key_file: ""
                 """;
-    }
-
-    private String externalBase(HttpServletRequest request) {
-        String proto = request.getHeader("X-Forwarded-Proto");
-        if (proto == null || proto.isBlank()) {
-            proto = request.getScheme();
-        }
-        String host = request.getHeader("X-Forwarded-Host");
-        if (host == null || host.isBlank()) {
-            host = request.getHeader("Host");
-        }
-        if (host == null || host.isBlank()) {
-            host = request.getServerName();
-            int port = request.getServerPort();
-            if ((port != 80 && "http".equalsIgnoreCase(proto)) || (port != 443 && "https".equalsIgnoreCase(proto))) {
-                host = host + ":" + port;
-            }
-        }
-        return proto + "://" + host;
     }
 
 }

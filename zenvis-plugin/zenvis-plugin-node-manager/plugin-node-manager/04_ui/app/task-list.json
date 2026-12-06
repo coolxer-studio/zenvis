@@ -1,459 +1,970 @@
 {
   "type": "page",
-  "title": "周期任务中心",
-  "subTitle": "创建 Cron 周期任务（COMMAND/SCRIPT），支持启停、立即执行一次；即时批量操作请使用“节点终端”操作台。",
+  "title": "任务中心",
+  "subTitle": "统一管理周期任务、一次性定时任务与执行记录，支持命令、脚本和文件下发；任务文件随任务定义长期保留。",
   "body": [
     {
-      "type": "alert",
-      "level": "info",
-      "showIcon": true,
-      "body": "周期任务创建时快照目标节点，新增/删除节点后需重新编辑保存任务。执行实例在提交时生成并复用任务状态机，可通过“执行记录”查看每个目标的 stdout/stderr。"
-    },
-    {
-      "type": "crud",
-      "name": "nm-task-crud",
-      "className": "mt-3",
-      "api": {
-        "method": "get",
-        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks",
-        "adaptor": "var d=payload&&payload.data?payload.data:{},items=Array.isArray(d.items)?d.items:[];return {status:0,msg:'',data:{rows:items,total:Number(d.total||0)}};"
-      },
-      "defaultParams": {
-        "page": 1,
-        "per_page": 20
-      },
-      "filter": {
-        "body": [
-          {
-            "type": "select",
-            "name": "status",
-            "label": "状态",
-            "clearable": true,
-            "options": [
-              {
-                "label": "已启用",
-                "value": "ENABLED"
-              },
-              {
-                "label": "已停用",
-                "value": "DISABLED"
-              },
-              {
-                "label": "等待执行",
-                "value": "PENDING"
-              },
-              {
-                "label": "执行中",
-                "value": "RUNNING"
-              },
-              {
-                "label": "成功",
-                "value": "SUCCESS"
-              },
-              {
-                "label": "部分成功",
-                "value": "PARTIAL_SUCCESS"
-              },
-              {
-                "label": "失败",
-                "value": "FAILED"
-              },
-              {
-                "label": "超时",
-                "value": "TIMEOUT"
-              },
-              {
-                "label": "已取消",
-                "value": "CANCELED"
-              }
-            ]
-          },
-          {
-            "type": "input-text",
-            "name": "keyword",
-            "label": "关键字",
-            "clearable": true
-          }
-        ],
-        "actions": [
-          {
-            "type": "reset",
-            "label": "重置"
-          },
-          {
-            "type": "submit",
-            "label": "查询",
-            "level": "primary"
-          }
-        ]
-      },
-      "headerToolbar": [
+      "type": "tabs",
+      "tabs": [
         {
-          "type": "button",
-          "label": "新建周期任务",
-          "icon": "fa-solid fa-plus",
-          "level": "primary",
-          "actionType": "dialog",
-          "dialog": {
-            "title": "新建周期任务",
-            "size": "xl",
-            "body": {
-              "type": "form",
-              "mode": "horizontal",
-              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/create",
-              "reload": "nm-task-crud",
-              "body": [
-                {
-                  "type": "input-text",
-                  "name": "name",
-                  "label": "任务名称",
-                  "required": true
-                },
-                {
-                  "type": "textarea",
-                  "name": "cron_expr",
-                  "label": "Cron 表达式",
-                  "required": true,
-                  "minRows": 2,
-                  "placeholder": "Cron 表达式（例如 0 */5 * * * ?）",
-                  "description": "Spring Cron 表达式，秒 分 时 日 月 周。创建后按 next_run_time 每秒扫描触发。"
-                },
-                {
-                  "type": "switch",
-                  "name": "schedule_enabled",
-                  "label": "创建后启用",
-                  "value": true
-                },
-                {
-                  "type": "select",
-                  "name": "task_type",
-                  "label": "任务类型",
-                  "value": "COMMAND",
-                  "required": true,
-                  "options": [
-                    {
-                      "label": "命令",
-                      "value": "COMMAND"
-                    },
-                    {
-                      "label": "脚本",
-                      "value": "SCRIPT"
-                    }
-                  ]
-                },
-                {
-                  "type": "select",
-                  "name": "target_type",
-                  "label": "目标类型",
-                  "value": "NODES",
-                  "required": true,
-                  "options": [
-                    {
-                      "label": "指定节点",
-                      "value": "NODES"
-                    },
-                    {
-                      "label": "分组（含后代）",
-                      "value": "GROUP"
-                    },
-                    {
-                      "label": "标签",
-                      "value": "TAG"
-                    },
-                    {
-                      "label": "全部启用节点",
-                      "value": "ALL"
-                    }
-                  ]
-                },
-                {
-                  "type": "select",
-                  "name": "target_ids",
-                  "label": "目标 ID",
-                  "multiple": true,
-                  "clearable": true,
-                  "visibleOn": "${target_type !== 'ALL'}",
-                  "source": {
-                    "method": "get",
-                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/options"
+          "title": "任务定义",
+          "body": [
+            {
+              "type": "crud",
+              "name": "nm-task-definitions",
+              "syncLocation": false,
+              "api": {
+                "method": "get",
+                "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/definitions",
+                "adaptor": "var d=payload&&payload.data?payload.data:{},items=Array.isArray(d.items)?d.items:[];function n(v){var x=Number(v);return isFinite(x)?x:0;}function b(v){var x=n(v);if(!x)return '-';var u=['B','KB','MB','GB','TB'],i=0;while(x>=1024&&i<u.length-1){x=x/1024;i++;}return (i===0?x.toFixed(0):x.toFixed(1))+' '+u[i];}function t(v){if(!v)return '-';var x=new Date(v);return isNaN(x.getTime())?'-':x.toLocaleString();}items=items.map(function(x){x=Object.assign({},x);x.schedule_text=x.schedule_mode==='ONCE'?t(x.scheduled_time):(x.cron_expr||'-');x.next_text=t(x.next_run_time);x.last_text=t(x.last_run_time);x.create_text=t(x.create_time);x.file_text=x.file&&x.file.file_name?x.file.file_name+' ('+b(x.file.size)+')':'-';return x;});return {status:0,msg:'',data:{rows:items,total:n(d.total)}};"
+              },
+              "defaultParams": {
+                "page": 1,
+                "per_page": 20
+              },
+              "filter": {
+                "body": [
+                  {
+                    "type": "select",
+                    "name": "status",
+                    "label": "状态",
+                    "clearable": true,
+                    "options": [
+                      {
+                        "label": "已启用",
+                        "value": "ENABLED"
+                      },
+                      {
+                        "label": "已停用",
+                        "value": "DISABLED"
+                      },
+                      {
+                        "label": "等待执行",
+                        "value": "SCHEDULED"
+                      },
+                      {
+                        "label": "已完成",
+                        "value": "COMPLETED"
+                      }
+                    ]
                   },
-                  "labelField": "name",
-                  "valueField": "id",
-                  "description": "NODES 填节点 ID；GROUP 填分组 ID；TAG 填标签 ID"
+                  {
+                    "type": "select",
+                    "name": "task_type",
+                    "label": "类型",
+                    "clearable": true,
+                    "options": [
+                      {
+                        "label": "命令",
+                        "value": "COMMAND"
+                      },
+                      {
+                        "label": "脚本",
+                        "value": "SCRIPT"
+                      },
+                      {
+                        "label": "文件下发",
+                        "value": "FILE_DISTRIBUTION"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "input-text",
+                    "name": "keyword",
+                    "label": "关键字",
+                    "clearable": true,
+                    "placeholder": "任务名称或 UID"
+                  }
+                ],
+                "actions": [
+                  {
+                    "type": "reset",
+                    "label": "重置"
+                  },
+                  {
+                    "type": "submit",
+                    "label": "查询",
+                    "level": "primary"
+                  }
+                ]
+              },
+              "headerToolbar": [
+                {
+                  "type": "button",
+                  "label": "创建任务",
+                  "icon": "fa-solid fa-plus",
+                  "level": "primary",
+                  "actionType": "dialog",
+                  "dialog": {
+                    "title": "创建任务",
+                    "size": "xl",
+                    "body": {
+                      "type": "form",
+                      "mode": "horizontal",
+                      "labelWidth": 130,
+                      "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/create",
+                      "reload": "nm-task-definitions",
+                      "submitText": "创建任务",
+                      "body": [
+                        {
+                          "type": "input-text",
+                          "name": "name",
+                          "label": "任务名称",
+                          "required": true,
+                          "placeholder": "例如：每日巡检"
+                        },
+                        {
+                          "type": "select",
+                          "name": "task_type",
+                          "label": "任务类型",
+                          "value": "COMMAND",
+                          "required": true,
+                          "options": [
+                            {
+                              "label": "命令",
+                              "value": "COMMAND"
+                            },
+                            {
+                              "label": "脚本",
+                              "value": "SCRIPT"
+                            },
+                            {
+                              "label": "文件下发",
+                              "value": "FILE_DISTRIBUTION"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "select",
+                          "name": "schedule_mode",
+                          "label": "调度方式",
+                          "value": "CRON",
+                          "required": true,
+                          "options": [
+                            {
+                              "label": "周期任务（Cron）",
+                              "value": "CRON"
+                            },
+                            {
+                              "label": "定时任务（一次性）",
+                              "value": "ONCE"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "textarea",
+                          "name": "cron_expr",
+                          "label": "Cron 表达式",
+                          "required": true,
+                          "visibleOn": "${schedule_mode === 'CRON'}",
+                          "minRows": 2,
+                          "placeholder": "0 */5 * * * ?",
+                          "description": "Spring Cron：秒 分 时 日 月 周。"
+                        },
+                        {
+                          "type": "input-datetime",
+                          "name": "scheduled_time",
+                          "label": "执行时间",
+                          "required": true,
+                          "visibleOn": "${schedule_mode === 'ONCE'}",
+                          "format": "YYYY-MM-DD HH:mm:ss",
+                          "valueFormat": "YYYY-MM-DDTHH:mm:ssZ",
+                          "minDate": "now",
+                          "placeholder": "选择将来的时间点",
+                          "description": "按浏览器本地时间选择，提交时转换为带时区的时间。"
+                        },
+                        {
+                          "type": "switch",
+                          "name": "schedule_enabled",
+                          "label": "创建后启用",
+                          "value": true,
+                          "visibleOn": "${schedule_mode === 'CRON'}"
+                        },
+                        {
+                          "type": "select",
+                          "name": "target_type",
+                          "label": "目标类型",
+                          "value": "NODES",
+                          "required": true,
+                          "options": [
+                            {
+                              "label": "指定节点",
+                              "value": "NODES"
+                            },
+                            {
+                              "label": "组别",
+                              "value": "GROUP"
+                            },
+                            {
+                              "label": "标签",
+                              "value": "TAG"
+                            },
+                            {
+                              "label": "全部启用节点",
+                              "value": "ALL"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "select",
+                          "name": "node_ids",
+                          "label": "节点",
+                          "multiple": true,
+                          "clearable": true,
+                          "joinValues": false,
+                          "extractValue": true,
+                          "visibleOn": "${target_type === 'NODES'}",
+                          "source": {
+                            "method": "get",
+                            "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/options"
+                          },
+                          "labelField": "name",
+                          "valueField": "id",
+                          "required": true
+                        },
+                        {
+                          "type": "select",
+                          "name": "group_id",
+                          "label": "组别",
+                          "clearable": true,
+                          "visibleOn": "${target_type === 'GROUP'}",
+                          "source": {
+                            "method": "get",
+                            "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/groups"
+                          },
+                          "labelField": "name",
+                          "valueField": "id",
+                          "required": true
+                        },
+                        {
+                          "type": "select",
+                          "name": "tag_ids",
+                          "label": "标签",
+                          "multiple": true,
+                          "clearable": true,
+                          "joinValues": false,
+                          "extractValue": true,
+                          "visibleOn": "${target_type === 'TAG'}",
+                          "source": {
+                            "method": "get",
+                            "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tags"
+                          },
+                          "labelField": "name",
+                          "valueField": "id",
+                          "required": true,
+                          "description": "多个标签按任一命中。"
+                        },
+                        {
+                          "type": "textarea",
+                          "name": "command",
+                          "label": "命令",
+                          "required": true,
+                          "visibleOn": "${task_type === 'COMMAND'}",
+                          "minRows": 3,
+                          "placeholder": "例如：df -h"
+                        },
+                        {
+                          "type": "textarea",
+                          "name": "script_content",
+                          "label": "脚本内容",
+                          "required": true,
+                          "visibleOn": "${task_type === 'SCRIPT'}",
+                          "minRows": 8,
+                          "placeholder": "#!/bin/bash\nset -euo pipefail\n..."
+                        },
+                        {
+                          "type": "input-text",
+                          "name": "interpreter",
+                          "label": "解释器",
+                          "visibleOn": "${task_type === 'SCRIPT'}",
+                          "placeholder": "/bin/bash 或 powershell.exe"
+                        },
+                        {
+                          "type": "input-text",
+                          "name": "cwd",
+                          "label": "工作目录",
+                          "visibleOn": "${task_type === 'COMMAND' || task_type === 'SCRIPT'}",
+                          "placeholder": "可选，留空使用 Agent 默认目录"
+                        },
+                        {
+                          "type": "input-number",
+                          "name": "timeout_seconds",
+                          "label": "超时秒数",
+                          "value": 300,
+                          "min": 1,
+                          "max": 86400,
+                          "visibleOn": "${task_type === 'COMMAND' || task_type === 'SCRIPT'}"
+                        },
+                        {
+                          "type": "input-file",
+                          "name": "file_id",
+                          "label": "任务文件",
+                          "required": true,
+                          "visibleOn": "${task_type === 'FILE_DISTRIBUTION'}",
+                          "multiple": false,
+                          "useChunk": true,
+                          "chunkSize": 8388608,
+                          "concurrency": 3,
+                          "maxSize": 5368709120,
+                          "startChunkApi": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/files/chunk/start",
+                          "chunkApi": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/files/chunk/part",
+                          "finishChunkApi": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/files/chunk/complete",
+                          "description": "选择文件后自动分块上传并保存到任务文件存储；上传完成后表单值即文件 ID。"
+                        },
+                        {
+                          "type": "input-text",
+                          "name": "target_path",
+                          "label": "目标绝对路径",
+                          "required": true,
+                          "visibleOn": "${task_type === 'FILE_DISTRIBUTION'}",
+                          "placeholder": "/data/releases/app.tar.gz",
+                          "description": "必须位于 Agent security.allowed_file_roots 内。"
+                        },
+                        {
+                          "type": "select",
+                          "name": "file_mode",
+                          "label": "文件权限",
+                          "value": "0644",
+                          "visibleOn": "${task_type === 'FILE_DISTRIBUTION'}",
+                          "options": [
+                            {
+                              "label": "0644",
+                              "value": "0644"
+                            },
+                            {
+                              "label": "0600",
+                              "value": "0600"
+                            },
+                            {
+                              "label": "0755",
+                              "value": "0755"
+                            },
+                            {
+                              "label": "0700",
+                              "value": "0700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "switch",
+                          "name": "overwrite",
+                          "label": "覆盖已存在文件",
+                          "value": false,
+                          "visibleOn": "${task_type === 'FILE_DISTRIBUTION'}"
+                        }
+                      ]
+                    }
+                  }
                 },
                 {
-                  "type": "textarea",
-                  "name": "command",
-                  "label": "命令",
-                  "required": true,
-                  "visibleOn": "${task_type === 'COMMAND'}",
-                  "minRows": 3,
-                  "placeholder": "例如：df -h"
+                  "type": "button",
+                  "label": "刷新",
+                  "icon": "fa-solid fa-refresh",
+                  "actionType": "reload",
+                  "target": "nm-task-definitions"
+                }
+              ],
+              "columns": [
+                {
+                  "name": "name",
+                  "label": "任务",
+                  "type": "tpl",
+                  "tpl": "<div class='font-semibold'>${name}</div><div class='text-xs text-gray-400'>${task_uid}</div>",
+                  "minWidth": 220
                 },
                 {
-                  "type": "textarea",
-                  "name": "script_content",
-                  "label": "脚本内容",
-                  "required": true,
-                  "visibleOn": "${task_type === 'SCRIPT'}",
-                  "minRows": 8
+                  "name": "task_type",
+                  "label": "类型",
+                  "width": 90,
+                  "type": "mapping",
+                  "map": {
+                    "COMMAND": "命令",
+                    "SCRIPT": "脚本",
+                    "FILE_DISTRIBUTION": "文件下发"
+                  }
                 },
                 {
-                  "type": "input-text",
-                  "name": "interpreter",
-                  "label": "解释器",
-                  "visibleOn": "${task_type === 'SCRIPT'}",
-                  "placeholder": "/bin/bash 或 powershell.exe"
+                  "name": "schedule_mode",
+                  "label": "调度",
+                  "width": 80,
+                  "type": "mapping",
+                  "map": {
+                    "CRON": "周期",
+                    "ONCE": "定时"
+                  }
                 },
                 {
-                  "type": "input-text",
-                  "name": "cwd",
-                  "label": "工作目录"
+                  "name": "schedule_text",
+                  "label": "Cron / 执行时间",
+                  "minWidth": 170
                 },
                 {
-                  "type": "input-number",
-                  "name": "timeout_seconds",
-                  "label": "超时秒数",
-                  "value": 300
+                  "name": "status",
+                  "label": "状态",
+                  "width": 100,
+                  "type": "mapping",
+                  "map": {
+                    "ENABLED": "<span class='badge badge-success'>已启用</span>",
+                    "DISABLED": "<span class='badge badge-default'>已停用</span>",
+                    "SCHEDULED": "<span class='badge badge-info'>等待执行</span>",
+                    "COMPLETED": "<span class='badge badge-success'>已完成</span>"
+                  }
+                },
+                {
+                  "name": "next_text",
+                  "label": "下次执行",
+                  "width": 160
+                },
+                {
+                  "name": "last_text",
+                  "label": "上次执行",
+                  "width": 160
+                },
+                {
+                  "name": "last_run_status",
+                  "label": "上次结果",
+                  "width": 100,
+                  "type": "mapping",
+                  "map": {
+                    "PENDING": "等待执行",
+                    "RUNNING": "执行中",
+                    "SUCCESS": "成功",
+                    "PARTIAL_SUCCESS": "部分成功",
+                    "FAILED": "失败",
+                    "TIMEOUT": "超时",
+                    "CANCELED": "已取消",
+                    "SKIPPED": "已跳过"
+                  }
+                },
+                {
+                  "name": "total_targets",
+                  "label": "目标数",
+                  "width": 80
+                },
+                {
+                  "name": "file_text",
+                  "label": "任务文件",
+                  "minWidth": 160
+                },
+                {
+                  "name": "create_text",
+                  "label": "创建时间",
+                  "width": 160
+                },
+                {
+                  "type": "operation",
+                  "label": "操作",
+                  "width": 240,
+                  "buttons": [
+                    {
+                      "type": "button",
+                      "label": "启停",
+                      "level": "link",
+                      "visibleOn": "${schedule_mode === 'CRON' && (status === 'ENABLED' || status === 'DISABLED')}",
+                      "confirmText": "切换任务 ${name} 的启停状态？",
+                      "actionType": "ajax",
+                      "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/${id}/toggle",
+                      "reload": "nm-task-definitions"
+                    },
+                    {
+                      "type": "button",
+                      "label": "立即执行",
+                      "level": "link",
+                      "confirmText": "为任务 ${name} 立即创建一次执行记录？",
+                      "actionType": "ajax",
+                      "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/${id}/run",
+                      "reload": "nm-task-definitions"
+                    },
+                    {
+                      "type": "button",
+                      "label": "删除",
+                      "level": "link",
+                      "className": "text-danger",
+                      "confirmText": "删除任务定义 ${name}？将同时删除其执行记录和归属文件，且不可恢复。",
+                      "actionType": "ajax",
+                      "api": "delete:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/${id}",
+                      "reload": "nm-task-definitions"
+                    }
+                  ]
                 }
               ]
             }
-          }
+          ]
         },
         {
-          "type": "button",
-          "label": "文件暂存",
-          "icon": "fa-solid fa-upload",
-          "actionType": "url",
-          "args": {
-            "url": "/zenvis/html-page/com.coolxer.plugin.node.manager/node-manager/upload.html",
-            "blank": true
-          }
-        },
-        {
-          "type": "button",
-          "label": "刷新",
-          "icon": "fa-solid fa-refresh",
-          "actionType": "reload",
-          "target": "nm-task-crud"
-        }
-      ],
-      "columns": [
-        {
-          "name": "name",
-          "label": "任务",
-          "type": "tpl",
-          "tpl": "<div class='font-semibold'>${name}</div><div class='text-xs text-gray-400'>${task_uid}</div>",
-          "minWidth": 200
-        },
-        {
-          "name": "task_type",
-          "label": "类型",
-          "width": 80,
-          "type": "mapping",
-          "map": {
-            "COMMAND": "命令",
-            "SCRIPT": "脚本"
-          }
-        },
-        {
-          "name": "status",
-          "label": "状态",
-          "width": 110,
-          "type": "tpl",
-          "tpl": "${schedule_run_of_task_id ? (status === 'PENDING' ? '<span class=\"badge badge-default\">等待执行</span>' : status === 'RUNNING' ? '<span class=\"badge badge-info\">执行中</span>' : status === 'SUCCESS' ? '<span class=\"badge badge-success\">成功</span>' : status === 'PARTIAL_SUCCESS' ? '<span class=\"badge badge-warning\">部分成功</span>' : status === 'FAILED' ? '<span class=\"badge badge-danger\">失败</span>' : status === 'TIMEOUT' ? '<span class=\"badge badge-warning\">超时</span>' : status === 'CANCELED' ? '<span class=\"badge badge-default\">已取消</span>' : status) : (status === 'ENABLED' ? '<span class=\"badge badge-success\">已启用</span>' : '<span class=\"badge badge-default\">已停用</span>')}"
-        },
-        {
-          "name": "cron_expr",
-          "label": "Cron",
-          "width": 130,
-          "tpl": "${schedule_run_of_task_id ? '-' : cron_expr}"
-        },
-        {
-          "name": "schedule_run_of_task_id",
-          "label": "类型标识",
-          "width": 90,
-          "type": "tpl",
-          "tpl": "${schedule_run_of_task_id ? '<span class=\"text-xs text-gray-400\">执行实例</span>' : '<span class=\"text-xs\">定义</span>'}"
-        },
-        {
-          "name": "next_run_time",
-          "label": "下次执行",
-          "width": 150,
-          "type": "datetime"
-        },
-        {
-          "name": "last_run_time",
-          "label": "上次执行",
-          "width": 150,
-          "type": "datetime"
-        },
-        {
-          "name": "last_run_status",
-          "label": "上次结果",
-          "width": 90,
-          "tpl": "${last_run_status || '-'}"
-        },
-        {
-          "name": "total_targets",
-          "label": "目标",
-          "width": 110,
-          "type": "tpl",
-          "tpl": "${success_targets}/${total_targets} 成功，${failed_targets} 失败"
-        },
-        {
-          "name": "create_time",
-          "label": "创建时间",
-          "width": 150,
-          "type": "datetime"
-        },
-        {
-          "type": "operation",
-          "label": "操作",
-          "width": 260,
-          "buttons": [
+          "title": "执行记录",
+          "body": [
             {
-              "type": "button",
-              "label": "启停",
-              "level": "link",
-              "visibleOn": "${!schedule_run_of_task_id && status === 'ENABLED'}",
-              "confirmText": "停用周期任务 ${name}？",
-              "actionType": "ajax",
-              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/${id}/toggle",
-              "reload": "nm-task-crud"
-            },
-            {
-              "type": "button",
-              "label": "启用",
-              "level": "link",
-              "visibleOn": "${!schedule_run_of_task_id && status === 'DISABLED'}",
-              "confirmText": "启用周期任务 ${name}？",
-              "actionType": "ajax",
-              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/${id}/toggle",
-              "reload": "nm-task-crud"
-            },
-            {
-              "type": "button",
-              "label": "立即执行",
-              "level": "link",
-              "visibleOn": "${!schedule_run_of_task_id}",
-              "confirmText": "为周期任务 ${name} 立即执行一次？",
-              "actionType": "ajax",
-              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/${id}/run",
-              "reload": "nm-task-crud"
-            },
-            {
-              "type": "button",
-              "label": "取消",
-              "level": "link",
-              "visibleOn": "${schedule_run_of_task_id && (status === 'PENDING' || status === 'RUNNING')}",
-              "actionType": "ajax",
-              "confirmText": "确认取消执行实例 ${name}？",
-              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/${id}/cancel",
-              "reload": "nm-task-crud"
-            },
-            {
-              "type": "button",
-              "label": "重试失败目标",
-              "level": "link",
-              "visibleOn": "${schedule_run_of_task_id && (status === 'FAILED' || status === 'PARTIAL_SUCCESS' || status === 'TIMEOUT' || status === 'CANCELED')}",
-              "actionType": "ajax",
-              "confirmText": "将为失败/超时/取消的目标创建新实例，是否继续？",
-              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/${id}/retry",
-              "reload": "nm-task-crud"
-            },
-            {
-              "type": "button",
-              "label": "详情",
-              "level": "link",
-              "actionType": "dialog",
-              "dialog": {
-                "title": "任务详情：${name}",
-                "size": "xl",
+              "type": "crud",
+              "name": "nm-task-runs",
+              "syncLocation": false,
+              "api": {
+                "method": "get",
+                "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/runs",
+                "adaptor": "var d=payload&&payload.data?payload.data:{},items=Array.isArray(d.items)?d.items:[];function n(v){var x=Number(v);return isFinite(x)?x:0;}function b(v){var x=n(v);if(!x)return '-';var u=['B','KB','MB','GB','TB'],i=0;while(x>=1024&&i<u.length-1){x=x/1024;i++;}return (i===0?x.toFixed(0):x.toFixed(1))+' '+u[i];}function t(v){if(!v)return '-';var x=new Date(v);return isNaN(x.getTime())?'-':x.toLocaleString();}function dur(v){var ms=n(v);if(!ms)return '-';var s=Math.round(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),q=s%60,o=[];if(h)o.push(h+' 小时');if(h||m)o.push(m+' 分');o.push(q+' 秒');return o.join(' ');}items=items.map(function(x){x=Object.assign({},x);x.duration_text=dur(x.duration_ms);x.start_text=t(x.start_time);x.finish_text=t(x.finish_time);x.create_text=t(x.create_time);x.file_text=x.file&&x.file.file_name?x.file.file_name+' ('+b(x.file.size)+')':'-';return x;});return {status:0,msg:'',data:{rows:items,total:n(d.total)}};"
+              },
+              "defaultParams": {
+                "page": 1,
+                "per_page": 20
+              },
+              "filter": {
                 "body": [
                   {
-                    "type": "property",
-                    "column": 2,
-                    "items": [
+                    "type": "select",
+                    "name": "status",
+                    "label": "状态",
+                    "clearable": true,
+                    "options": [
                       {
-                        "label": "任务 ID",
-                        "content": "${task_uid}"
+                        "label": "等待执行",
+                        "value": "PENDING"
                       },
                       {
-                        "label": "状态",
-                        "content": "${status}"
+                        "label": "执行中",
+                        "value": "RUNNING"
                       },
                       {
-                        "label": "类型",
-                        "content": "${task_type}"
+                        "label": "成功",
+                        "value": "SUCCESS"
                       },
                       {
-                        "label": "Cron",
-                        "content": "${cron_expr || '-'}"
+                        "label": "部分成功",
+                        "value": "PARTIAL_SUCCESS"
                       },
                       {
-                        "label": "下次执行",
-                        "content": "${next_run_time || '-'}"
+                        "label": "失败",
+                        "value": "FAILED"
                       },
                       {
-                        "label": "上次执行",
-                        "content": "${last_run_time || '-'}"
+                        "label": "超时",
+                        "value": "TIMEOUT"
                       },
                       {
-                        "label": "上次结果",
-                        "content": "${last_run_status || '-'}"
-                      },
-                      {
-                        "label": "目标数",
-                        "content": "${total_targets}"
-                      },
-                      {
-                        "label": "创建人",
-                        "content": "${create_by}"
-                      },
-                      {
-                        "label": "重试来源",
-                        "content": "${retry_of_task_id|default:'-'}"
+                        "label": "已取消",
+                        "value": "CANCELED"
                       }
                     ]
                   },
                   {
-                    "type": "table",
-                    "source": "${targets}",
-                    "title": "目标执行记录",
-                    "columns": [
+                    "type": "select",
+                    "name": "task_type",
+                    "label": "类型",
+                    "clearable": true,
+                    "options": [
                       {
-                        "name": "node_name",
-                        "label": "节点"
+                        "label": "命令",
+                        "value": "COMMAND"
                       },
                       {
-                        "name": "status",
-                        "label": "状态"
+                        "label": "脚本",
+                        "value": "SCRIPT"
                       },
                       {
-                        "name": "agent_job_id",
-                        "label": "Agent 作业",
-                        "copyable": true
-                      },
-                      {
-                        "name": "error_summary",
-                        "label": "错误"
-                      },
-                      {
-                        "name": "result",
-                        "label": "结果",
-                        "type": "text",
-                        "width": 320
-                      },
-                      {
-                        "name": "finished_at",
-                        "label": "完成时间",
-                        "type": "datetime"
+                        "label": "文件下发",
+                        "value": "FILE_DISTRIBUTION"
                       }
                     ]
+                  },
+                  {
+                    "type": "input-text",
+                    "name": "keyword",
+                    "label": "关键字",
+                    "clearable": true,
+                    "placeholder": "任务名称或 UID"
+                  }
+                ],
+                "actions": [
+                  {
+                    "type": "reset",
+                    "label": "重置"
+                  },
+                  {
+                    "type": "submit",
+                    "label": "查询",
+                    "level": "primary"
                   }
                 ]
-              }
+              },
+              "headerToolbar": [
+                {
+                  "type": "button",
+                  "label": "刷新",
+                  "icon": "fa-solid fa-refresh",
+                  "actionType": "reload",
+                  "target": "nm-task-runs"
+                }
+              ],
+              "columns": [
+                {
+                  "name": "name",
+                  "label": "执行记录",
+                  "type": "tpl",
+                  "tpl": "<div class='font-semibold'>${name}</div><div class='text-xs text-gray-400'>${task_uid}</div>",
+                  "minWidth": 240
+                },
+                {
+                  "name": "trigger_type",
+                  "label": "触发来源",
+                  "width": 100,
+                  "type": "mapping",
+                  "map": {
+                    "CRON": "周期",
+                    "ONCE": "定时",
+                    "MANUAL": "手动",
+                    "RETRY": "重试",
+                    "TERMINAL": "终端"
+                  }
+                },
+                {
+                  "name": "task_type",
+                  "label": "类型",
+                  "width": 90,
+                  "type": "mapping",
+                  "map": {
+                    "COMMAND": "命令",
+                    "SCRIPT": "脚本",
+                    "FILE_DISTRIBUTION": "文件下发"
+                  }
+                },
+                {
+                  "name": "status",
+                  "label": "状态",
+                  "width": 100,
+                  "type": "mapping",
+                  "map": {
+                    "PENDING": "<span class='badge badge-default'>等待执行</span>",
+                    "RUNNING": "<span class='badge badge-info'>执行中</span>",
+                    "SUCCESS": "<span class='badge badge-success'>成功</span>",
+                    "PARTIAL_SUCCESS": "<span class='badge badge-warning'>部分成功</span>",
+                    "FAILED": "<span class='badge badge-danger'>失败</span>",
+                    "TIMEOUT": "<span class='badge badge-warning'>超时</span>",
+                    "CANCELED": "<span class='badge badge-default'>已取消</span>"
+                  }
+                },
+                {
+                  "name": "duration_text",
+                  "label": "耗时",
+                  "width": 120
+                },
+                {
+                  "name": "total_targets",
+                  "label": "目标",
+                  "width": 150,
+                  "type": "tpl",
+                  "tpl": "${success_targets}/${total_targets} 成功，${failed_targets} 失败"
+                },
+                {
+                  "name": "file_text",
+                  "label": "任务文件",
+                  "minWidth": 160
+                },
+                {
+                  "name": "start_text",
+                  "label": "开始时间",
+                  "width": 160
+                },
+                {
+                  "name": "finish_text",
+                  "label": "结束时间",
+                  "width": 160
+                },
+                {
+                  "type": "operation",
+                  "label": "操作",
+                  "width": 260,
+                  "buttons": [
+                    {
+                      "type": "button",
+                      "label": "详情",
+                      "level": "link",
+                      "actionType": "dialog",
+                      "dialog": {
+                        "title": "执行详情：${name}",
+                        "size": "xl",
+                        "body": {
+                          "type": "service",
+                          "api": "get:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/${id}",
+                          "adaptor": "var d=payload&&payload.data?payload.data:{};function n(v){var x=Number(v);return isFinite(x)?x:0;}function b(v){var x=n(v);if(!x)return '-';var u=['B','KB','MB','GB','TB'],i=0;while(x>=1024&&i<u.length-1){x=x/1024;i++;}return (i===0?x.toFixed(0):x.toFixed(1))+' '+u[i];}function t(v){if(!v)return '-';var x=new Date(v);return isNaN(x.getTime())?'-':x.toLocaleString();}function dur(v){var ms=n(v);if(!ms)return '-';var s=Math.round(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),q=s%60,o=[];if(h)o.push(h+' 小时');if(h||m)o.push(m+' 分');o.push(q+' 秒');return o.join(' ');}function st(s){var m={PENDING:'等待执行',RUNNING:'执行中',SUCCESS:'成功',PARTIAL_SUCCESS:'部分成功',FAILED:'失败',TIMEOUT:'超时',CANCELED:'已取消',SKIPPED:'已跳过'};return m[s]||s||'-';}function tr(s){var m={CRON:'周期',ONCE:'定时',MANUAL:'手动',RETRY:'重试',TERMINAL:'终端'};return m[s]||s||'-';}function tt(s){var m={COMMAND:'命令',SCRIPT:'脚本',FILE_DISTRIBUTION:'文件下发'};return m[s]||s||'-';}var em={RUN_CREATED:'执行创建',RUN_STARTED:'开始执行',TARGET_STARTED:'节点开始',AGENT_JOB_CREATED:'Agent 作业创建',AGENT_JOB_RUNNING:'Agent 作业运行',FILE_UPLOAD_STARTED:'文件上传开始',FILE_UPLOAD_COMPLETED:'文件上传完成',TARGET_FINISHED:'节点结束',TARGET_SKIPPED:'节点跳过',RUN_FINISHED:'执行结束',RUN_CANCEL_REQUESTED:'取消请求',RETRY_CREATED:'重试创建'};d.status_text=st(d.status);d.trigger_text=tr(d.trigger_type);d.task_type_text=tt(d.task_type);d.duration_text=dur(d.duration_ms);d.start_text=t(d.start_time);d.finish_text=t(d.finish_time);d.create_text=t(d.create_time);d.target_text=n(d.success_targets)+'/'+n(d.total_targets)+' 成功，'+n(d.failed_targets)+' 失败';d.file_text=d.file&&d.file.file_name?d.file.file_name+' ('+b(d.file.size)+')':'-';d.timeline=(d.events||[]).map(function(e){return {time:t(e.create_time),title:(em[e.event_type]||e.event_type||'事件')+(e.node_name?' · '+e.node_name:''),detail:e.message||''};});d.targets=(d.targets||[]).map(function(x){x=Object.assign({},x);x.status_text=st(x.status);x.duration_text=dur(x.duration_ms);x.finished_text=t(x.finished_at);x.exit_code=x.result&&x.result.exit_code!==undefined&&x.result.exit_code!==null?x.result.exit_code:'-';x.stdout_text=x.result&&x.result.stdout?x.result.stdout:'-';x.stderr_text=x.result&&x.result.stderr?x.result.stderr:'-';x.truncated_text=x.result&&x.result.truncated?'是':'否';x.agent_status=x.result&&x.result.agent_status?x.result.agent_status:'-';x.destination=x.result&&x.result.destination?x.result.destination:'-';x.bytes_text=x.result&&x.result.bytes!==undefined&&x.result.bytes!==null?b(x.result.bytes):'-';x.agent_upload_id=x.result&&x.result.agent_upload_id?x.result.agent_upload_id:'-';x.agent_created=t(x.result&&x.result.agent_created_at);x.agent_started=t(x.result&&x.result.agent_started_at);x.agent_finished=t(x.result&&x.result.agent_finished_at);x.file_task=d.task_type==='FILE_DISTRIBUTION';return x;});return {status:0,msg:'',data:d};",
+                          "body": [
+                            {
+                              "type": "property",
+                              "column": 3,
+                              "items": [
+                                {
+                                  "label": "执行 ID",
+                                  "content": "${task_uid}"
+                                },
+                                {
+                                  "label": "状态",
+                                  "content": "${status_text}"
+                                },
+                                {
+                                  "label": "触发来源",
+                                  "content": "${trigger_text}"
+                                },
+                                {
+                                  "label": "任务类型",
+                                  "content": "${task_type_text}"
+                                },
+                                {
+                                  "label": "耗时",
+                                  "content": "${duration_text}"
+                                },
+                                {
+                                  "label": "目标统计",
+                                  "content": "${target_text}"
+                                },
+                                {
+                                  "label": "开始时间",
+                                  "content": "${start_text}"
+                                },
+                                {
+                                  "label": "结束时间",
+                                  "content": "${finish_text}"
+                                },
+                                {
+                                  "label": "任务文件",
+                                  "content": "${file_text}"
+                                },
+                                {
+                                  "label": "创建人",
+                                  "content": "${create_by}"
+                                },
+                                {
+                                  "label": "定义 ID",
+                                  "content": "${definition_id|default:'-'}"
+                                },
+                                {
+                                  "label": "重试来源",
+                                  "content": "${retry_of_task_id|default:'-'}"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "panel",
+                              "title": "执行过程",
+                              "className": "mt-3",
+                              "visibleOn": "${timeline && timeline.length}",
+                              "body": [
+                                {
+                                  "type": "timeline",
+                                  "source": "${timeline}",
+                                  "direction": "vertical",
+                                  "mode": "right"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "table",
+                              "title": "节点执行概览",
+                              "className": "mt-3",
+                              "source": "${targets}",
+                              "columns": [
+                                {
+                                  "name": "node_name",
+                                  "label": "节点",
+                                  "minWidth": 130
+                                },
+                                {
+                                  "name": "status",
+                                  "label": "状态",
+                                  "width": 90,
+                                  "type": "mapping",
+                                  "map": {
+                                    "PENDING": "等待执行",
+                                    "RUNNING": "执行中",
+                                    "SUCCESS": "成功",
+                                    "FAILED": "失败",
+                                    "TIMEOUT": "超时",
+                                    "CANCELED": "已取消",
+                                    "SKIPPED": "已跳过"
+                                  }
+                                },
+                                {
+                                  "name": "progress_percent",
+                                  "label": "进度",
+                                  "type": "progress",
+                                  "showLabel": true,
+                                  "width": 130
+                                },
+                                {
+                                  "name": "agent_job_id",
+                                  "label": "Agent 作业",
+                                  "copyable": true,
+                                  "minWidth": 150
+                                },
+                                {
+                                  "name": "exit_code",
+                                  "label": "退出码",
+                                  "width": 80
+                                },
+                                {
+                                  "name": "duration_text",
+                                  "label": "耗时",
+                                  "width": 100
+                                },
+                                {
+                                  "name": "error_summary",
+                                  "label": "错误",
+                                  "type": "tpl",
+                                  "tpl": "<span style='word-break:break-all'>${error_summary|default:'-'}</span>",
+                                  "minWidth": 160
+                                },
+                                {
+                                  "name": "finished_text",
+                                  "label": "完成时间",
+                                  "width": 160
+                                }
+                              ]
+                            },
+                            {
+                              "type": "panel",
+                              "title": "节点执行详情",
+                              "className": "mt-3",
+                              "body": [
+                                {
+                                  "type": "each",
+                                  "source": "${targets}",
+                                  "placeholder": "暂无节点执行结果",
+                                  "items": {
+                                    "type": "panel",
+                                    "title": "${item.node_name} · ${item.status_text}",
+                                    "className": "mt-2",
+                                    "body": [
+                                  {
+                                    "type": "property",
+                                    "column": 3,
+                                    "items": [
+                                      {
+                                        "label": "状态",
+                                        "content": "${item.status_text}"
+                                      },
+                                      {
+                                        "label": "进度",
+                                        "content": "${item.progress_percent}%"
+                                      },
+                                      {
+                                        "label": "退出码",
+                                        "content": "${item.exit_code}"
+                                      },
+                                      {
+                                        "label": "耗时",
+                                        "content": "${item.duration_text}"
+                                      },
+                                      {
+                                        "label": "Agent 作业 ID",
+                                        "content": "${item.agent_job_id|default:'-'}"
+                                      },
+                                      {
+                                        "label": "Agent 状态",
+                                        "content": "${item.agent_status}"
+                                      },
+                                      {
+                                        "label": "输出是否截断",
+                                        "content": "${item.truncated_text}"
+                                      },
+                                      {
+                                        "label": "完成时间",
+                                        "content": "${item.finished_text}"
+                                      },
+                                      {
+                                        "label": "错误",
+                                        "content": "${item.error_summary|default:'-'}"
+                                      },
+                                      {
+                                        "label": "目标路径",
+                                        "content": "${item.destination}",
+                                        "visibleOn": "${item.file_task}"
+                                      },
+                                      {
+                                        "label": "下发字节数",
+                                        "content": "${item.bytes_text}",
+                                        "visibleOn": "${item.file_task}"
+                                      },
+                                      {
+                                        "label": "Agent 上传 ID",
+                                        "content": "${item.agent_upload_id}",
+                                        "visibleOn": "${item.file_task}"
+                                      },
+                                      {
+                                        "label": "Agent 创建时间",
+                                        "content": "${item.agent_created}"
+                                      },
+                                      {
+                                        "label": "Agent 开始时间",
+                                        "content": "${item.agent_started}"
+                                      },
+                                      {
+                                        "label": "Agent 完成时间",
+                                        "content": "${item.agent_finished}"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "panel",
+                                    "title": "stdout",
+                                    "className": "mt-3",
+                                    "body": [
+                                      {
+                                        "type": "tpl",
+                                        "tpl": "<pre style='max-height:320px;overflow:auto;background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;white-space:pre-wrap;word-break:break-all;font-size:12px;margin:0'>${item.stdout_text}</pre>"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "panel",
+                                    "title": "stderr",
+                                    "className": "mt-3",
+                                    "body": [
+                                      {
+                                        "type": "tpl",
+                                        "tpl": "<pre style='max-height:240px;overflow:auto;background:#1f2937;color:#fecaca;padding:12px;border-radius:6px;white-space:pre-wrap;word-break:break-all;font-size:12px;margin:0'>${item.stderr_text}</pre>"
+                                      }
+                                    ]
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "button",
+                      "label": "取消",
+                      "level": "link",
+                      "visibleOn": "${status === 'PENDING' || status === 'RUNNING'}",
+                      "confirmText": "确认取消执行记录 ${name}？",
+                      "actionType": "ajax",
+                      "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/${id}/cancel",
+                      "reload": "nm-task-runs"
+                    },
+                    {
+                      "type": "button",
+                      "label": "重试",
+                      "level": "link",
+                      "visibleOn": "${status === 'FAILED' || status === 'PARTIAL_SUCCESS' || status === 'TIMEOUT' || status === 'CANCELED'}",
+                      "confirmText": "为失败、超时、取消或跳过的目标创建新的执行记录？",
+                      "actionType": "ajax",
+                      "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/${id}/retry",
+                      "reload": "nm-task-runs"
+                    },
+                    {
+                      "type": "button",
+                      "label": "删除",
+                      "level": "link",
+                      "className": "text-danger",
+                      "visibleOn": "${status !== 'PENDING' && status !== 'RUNNING'}",
+                      "confirmText": "删除执行记录 ${name}？定义与任务文件不受影响。",
+                      "actionType": "ajax",
+                      "api": "delete:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/${id}",
+                      "reload": "nm-task-runs"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }

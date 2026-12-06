@@ -20,76 +20,34 @@
         },
         {
           "type": "panel",
-          "title": "下载",
+          "title": "下载与安装",
           "className": "mt-3",
           "body": [
             {
-              "type": "table",
-              "source": "${binaries}",
-              "columns": [
-                {
-                  "name": "os",
-                  "label": "系统"
-                },
-                {
-                  "name": "arch",
-                  "label": "架构"
-                },
-                {
-                  "name": "file_name",
-                  "label": "文件",
-                  "copyable": true
-                },
-                {
-                  "type": "operation",
-                  "label": "下载",
-                  "buttons": [
-                    {
-                      "type": "button",
-                      "label": "下载",
-                      "level": "link",
-                      "actionType": "url",
-                      "url": "${url}",
-                      "blank": true
-                    }
-                  ]
-                }
-              ]
+              "type": "tpl",
+              "className": "text-sm text-gray-600",
+              "tpl": "按目标主机选择平台，下载二进制或直接复制整行安装命令执行。安装命令会自动下载对应文件、写入节点 ID、白名单与平台公钥并注册为系统服务；命令中的 <code>&lt;节点ID&gt;</code>、<code>&lt;平台出口CIDR&gt;</code> 与 <code>&lt;公钥&gt;</code> 需替换为实际值。下载地址默认按当前访问地址自动识别；反向代理或 NAT 场景请在“节点管理 → 配置定义 → 运行参数”填写平台访问地址。"
             },
             {
-              "type": "tpl",
-              "className": "mt-2",
-              "tpl": "SHA256 校验文件：<a href='${checksums_url}' target='_blank'>${checksums_url}</a>"
-            }
-          ]
-        },
-        {
-          "type": "panel",
-          "title": "配置模板",
-          "className": "mt-3",
-          "body": [
-            {
-              "type": "tpl",
-              "tpl": "<pre class='text-xs bg-gray-50 p-3 rounded overflow-auto' style='max-height:520px'>${config_template}</pre>"
-            }
-          ]
-        },
-        {
-          "type": "panel",
-          "title": "安装命令",
-          "className": "mt-3",
-          "body": [
-            {
               "type": "table",
+              "className": "mt-2",
               "source": "${binaries}",
               "columns": [
                 {
                   "name": "os",
-                  "label": "系统"
+                  "label": "系统",
+                  "width": 90
                 },
                 {
                   "name": "arch",
-                  "label": "架构"
+                  "label": "架构",
+                  "width": 80
+                },
+                {
+                  "type": "tpl",
+                  "label": "文件 / 下载",
+                  "width": 260,
+                  "tpl": "<a href='${url}' target='_blank'>${file_name}</a>"
                 },
                 {
                   "label": "安装命令",
@@ -97,8 +55,9 @@
                   "tpl": "<code class='text-xs break-all'>${install_command}</code>"
                 },
                 {
-                  "label": "操作",
                   "type": "operation",
+                  "label": "操作",
+                  "width": 80,
                   "buttons": [
                     {
                       "type": "button",
@@ -114,7 +73,110 @@
             {
               "type": "tpl",
               "className": "mt-2",
-              "tpl": "复制整行命令到目标主机粘贴执行：自动下载对应二进制，写入白名单与平台公钥并注册为系统服务。命令中的 <code>&lt;平台出口CIDR&gt;</code> 与 <code>&lt;公钥&gt;</code> 需替换为实际值。"
+              "tpl": "SHA256 校验文件：<a href='${checksums_url}' target='_blank'>${checksums_url}</a>"
+            }
+          ]
+        },
+        {
+          "type": "panel",
+          "title": "使用说明",
+          "className": "mt-3",
+          "body": [
+            {
+              "type": "tpl",
+              "tpl": "<ol style='padding-left:20px;line-height:1.9;margin:0'><li>在平台“节点管理”创建节点，填写计划使用的 <code>agent_id</code>（例如 <code>node-01</code>）；平台会自动生成该节点的签名密钥对。</li><li>在节点详情复制 Key ID 与公钥，并确认平台访问 Agent 时使用的出口 IP/CIDR。</li><li>在目标主机执行安装命令，替换 <code>&lt;节点ID&gt;</code>、<code>&lt;平台出口CIDR&gt;</code> 与 <code>&lt;公钥&gt;</code>；<code>&lt;节点ID&gt;</code> 必须与平台节点一致。Key ID 无需单独传入，<code>init</code> 会根据公钥计算并写入配置。</li><li>启动服务后在节点页执行“测试”或“刷新”。平台默认每 30 秒拉取健康与资源指标，连续 3 次失败会将节点标记为离线。</li></ol>"
+            },
+            {
+              "type": "property",
+              "column": 2,
+              "className": "mt-2",
+              "items": [
+                {
+                  "label": "默认配置",
+                  "content": {
+                    "type": "tpl",
+                    "tpl": "Linux/macOS：<code>/etc/znm-agent/config.yaml</code><br/>Windows：<code>C:\\ProgramData\\Zenvis\\znm-agent\\config.yaml</code>"
+                  }
+                },
+                {
+                  "label": "服务控制",
+                  "content": {
+                    "type": "tpl",
+                    "tpl": "Linux/macOS：<code>sudo /usr/local/bin/znm-agent start|stop|status</code><br/>Windows：<code>sc.exe start|stop|query znm-agent</code>"
+                  }
+                },
+                {
+                  "label": "安装目录",
+                  "content": {
+                    "type": "tpl",
+                    "tpl": "Linux/macOS：<code>/usr/local/bin/znm-agent</code><br/>Windows：<code>C:\\Program Files\\Zenvis\\znm-agent\\znm-agent.exe</code>，可用 <code>--install-dir</code> 覆盖"
+                  }
+                },
+                {
+                  "label": "配置重载",
+                  "content": {
+                    "type": "tpl",
+                    "tpl": "白名单、公钥和 <code>agent_id</code> 支持 SIGHUP 重载；监听、TLS、并发与限额变更需重启服务。"
+                  }
+                },
+                {
+                  "label": "日志与状态",
+                  "content": {
+                    "type": "tpl",
+                    "tpl": "Linux：<code>journalctl -u znm-agent -f</code><br/>macOS：<code>/var/log/znm-agent.log</code>"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "tpl",
+              "className": "mt-3 font-bold",
+              "tpl": "常用命令"
+            },
+            {
+              "type": "property",
+              "column": 2,
+              "items": [
+                {
+                  "label": "znm-agent init",
+                  "content": "生成配置文件；未指定 --agent-id 时自动生成，--force 可覆盖已有配置"
+                },
+                {
+                  "label": "znm-agent install",
+                  "content": "复制二进制到固定目录，并注册为 systemd / launchd / Windows 服务"
+                },
+                {
+                  "label": "znm-agent run",
+                  "content": "前台运行，便于调试"
+                },
+                {
+                  "label": "znm-agent start / stop / status",
+                  "content": "启动、停止、查看已注册服务；未加入 PATH 时使用安装目录中的绝对路径"
+                },
+                {
+                  "label": "znm-agent uninstall",
+                  "content": "注销系统服务，保留配置文件"
+                },
+                {
+                  "label": "znm-agent keygen",
+                  "content": "手动生成签名密钥对；通常由平台自动生成"
+                },
+                {
+                  "label": "znm-agent version",
+                  "content": "查看 Agent 与协议版本"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "panel",
+          "title": "配置模板",
+          "className": "mt-3",
+          "body": [
+            {
+              "type": "tpl",
+              "tpl": "<pre class='text-xs bg-gray-50 p-3 rounded overflow-auto' style='max-height:520px'>${config_template}</pre>"
             }
           ]
         },

@@ -30,4 +30,10 @@ public class MonitorController {
     public ResponseWrap<OverviewView> overview() {
         return ResponseWrap.success(service.overview());
     }
+
+    @GetMapping("/overview/metrics")
+    public ResponseWrap<List<MetricPoint>> overviewMetrics(
+            @RequestParam(value = "hours", defaultValue = "24") int hours) {
+        return ResponseWrap.success(service.clusterMetrics(hours));
+    }
 }

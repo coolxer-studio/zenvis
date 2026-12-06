@@ -147,6 +147,8 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"os":               runtime.GOOS,
 		"arch":             runtime.GOARCH,
 		"uptime_seconds":   snapshot.UptimeSeconds,
+		"ip_address":       snapshot.IPAddress,
+		"ip_addresses":     snapshot.IPAddresses,
 		"server_time":      time.Now().UTC().Format(time.RFC3339),
 	}
 	writeEnvelope(w, http.StatusOK, 0, "", data)

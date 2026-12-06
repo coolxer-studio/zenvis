@@ -1,12 +1,11 @@
 CREATE TABLE IF NOT EXISTS t_nm_group (
     id BIGINT NOT NULL AUTO_INCREMENT,
-    parent_id BIGINT NOT NULL DEFAULT 0,
     name VARCHAR(128) NOT NULL,
     description VARCHAR(500),
-    sort_order INT NOT NULL DEFAULT 0,
     create_time DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     update_time DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-    PRIMARY KEY (id)
+    PRIMARY KEY (id),
+    UNIQUE (name)
 );
 
 CREATE TABLE IF NOT EXISTS t_nm_tag (
@@ -38,9 +37,16 @@ CREATE TABLE IF NOT EXISTS t_nm_node (
     agent_version VARCHAR(32),
     hostname VARCHAR(255),
     platform VARCHAR(128),
+    ip_address VARCHAR(64),
+    ip_addresses TEXT,
+    cpu_cores INT NOT NULL DEFAULT 0,
     uptime_seconds BIGINT NOT NULL DEFAULT 0,
     cpu_percent DOUBLE,
+    memory_total_bytes BIGINT NOT NULL DEFAULT 0,
+    memory_used_bytes BIGINT NOT NULL DEFAULT 0,
     memory_percent DOUBLE,
+    disk_total_bytes BIGINT NOT NULL DEFAULT 0,
+    disk_used_bytes BIGINT NOT NULL DEFAULT 0,
     disk_percent DOUBLE,
     create_by VARCHAR(64),
     create_time DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -60,15 +66,27 @@ CREATE TABLE IF NOT EXISTS t_nm_task (
     id BIGINT NOT NULL AUTO_INCREMENT,
     task_uid VARCHAR(64) NOT NULL,
     name VARCHAR(255) NOT NULL,
-    task_type VARCHAR(16) NOT NULL,
+    task_type VARCHAR(32) NOT NULL,
     status VARCHAR(24) NOT NULL,
+    record_type VARCHAR(16) NOT NULL DEFAULT 'DEFINITION',
+    schedule_mode VARCHAR(16),
+    scheduled_time DATETIME(3),
+    trigger_type VARCHAR(16),
     payload_json MEDIUMTEXT,
     total_targets INT NOT NULL DEFAULT 0,
     success_targets INT NOT NULL DEFAULT 0,
     failed_targets INT NOT NULL DEFAULT 0,
     create_by VARCHAR(64),
     retry_of_task_id BIGINT,
+    cron_expr VARCHAR(128),
+    schedule_enabled TINYINT(1) NOT NULL DEFAULT 0,
+    next_run_time DATETIME(3),
+    last_run_time DATETIME(3),
+    last_run_status VARCHAR(24),
+    schedule_run_of_task_id BIGINT,
+    file_id BIGINT,
     create_time DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    update_time DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     start_time DATETIME(3),
     finish_time DATETIME(3),
     PRIMARY KEY (id),
@@ -82,17 +100,29 @@ CREATE TABLE IF NOT EXISTS t_nm_task_target (
     node_uid VARCHAR(64),
     node_name VARCHAR(128),
     status VARCHAR(24) NOT NULL DEFAULT 'PENDING',
+    progress_percent INT NOT NULL DEFAULT 0,
     agent_job_id VARCHAR(128),
     error_summary VARCHAR(1000),
-    result_json TEXT,
+    result_json MEDIUMTEXT,
     started_at DATETIME(3),
     finished_at DATETIME(3),
     PRIMARY KEY (id)
 );
 
-CREATE TABLE IF NOT EXISTS t_nm_upload (
+CREATE TABLE IF NOT EXISTS t_nm_task_event (
     id BIGINT NOT NULL AUTO_INCREMENT,
-    upload_uid VARCHAR(64) NOT NULL,
+    task_id BIGINT NOT NULL,
+    target_id BIGINT,
+    event_type VARCHAR(32) NOT NULL,
+    message VARCHAR(1000),
+    detail_json MEDIUMTEXT,
+    create_time DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id)
+);
+
+CREATE TABLE IF NOT EXISTS t_nm_file (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    file_uid VARCHAR(64) NOT NULL,
     file_name VARCHAR(255) NOT NULL,
     size BIGINT NOT NULL DEFAULT 0,
     mode VARCHAR(8) NOT NULL DEFAULT '0644',
@@ -100,16 +130,17 @@ CREATE TABLE IF NOT EXISTS t_nm_upload (
     chunk_size INT NOT NULL DEFAULT 8388608,
     status VARCHAR(16) NOT NULL DEFAULT 'UPLOADING',
     object_prefix VARCHAR(512) NOT NULL,
+    owner_task_uid VARCHAR(64),
     create_by VARCHAR(64),
     create_time DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     complete_time DATETIME(3),
     PRIMARY KEY (id),
-    UNIQUE (upload_uid)
+    UNIQUE (file_uid)
 );
 
-CREATE TABLE IF NOT EXISTS t_nm_upload_part (
+CREATE TABLE IF NOT EXISTS t_nm_file_part (
     id BIGINT NOT NULL AUTO_INCREMENT,
-    upload_id BIGINT NOT NULL,
+    file_id BIGINT NOT NULL,
     part_no INT NOT NULL,
     chunk_offset BIGINT NOT NULL,
     size BIGINT NOT NULL,
@@ -117,7 +148,7 @@ CREATE TABLE IF NOT EXISTS t_nm_upload_part (
     object_key VARCHAR(620) NOT NULL,
     create_time DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
-    UNIQUE (upload_id, part_no)
+    UNIQUE (file_id, part_no)
 );
 
 CREATE TABLE IF NOT EXISTS t_nm_shell_session (
@@ -143,26 +174,27 @@ CREATE TABLE IF NOT EXISTS t_nm_setting (
     PRIMARY KEY (setting_key)
 );
 
-CREATE TABLE IF NOT EXISTS t_nm_audit (
+CREATE TABLE IF NOT EXISTS t_nm_node_credential (
     id BIGINT NOT NULL AUTO_INCREMENT,
-    action VARCHAR(64) NOT NULL,
-    target_type VARCHAR(32),
-    target_id VARCHAR(128),
-    operator_id VARCHAR(64),
-    operator_name VARCHAR(128),
-    source_ip VARCHAR(64),
-    result VARCHAR(16),
-    detail VARCHAR(1000),
+    node_id BIGINT NOT NULL,
+    key_id VARCHAR(64) NOT NULL,
+    seed_base64 VARCHAR(256) NOT NULL,
     create_time DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-    PRIMARY KEY (id)
+    update_time DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    UNIQUE (node_id),
+    UNIQUE (key_id)
 );
 
 CREATE INDEX idx_nm_node_group ON t_nm_node (group_id);
 CREATE INDEX idx_nm_node_status ON t_nm_node (status);
-CREATE INDEX idx_nm_group_parent ON t_nm_group (parent_id);
 CREATE INDEX idx_nm_task_status ON t_nm_task (status);
 CREATE INDEX idx_nm_task_create ON t_nm_task (create_time);
+CREATE INDEX idx_nm_task_record ON t_nm_task (record_type, create_time);
+CREATE INDEX idx_nm_task_due ON t_nm_task (record_type, status, next_run_time);
+CREATE INDEX idx_nm_task_file ON t_nm_task (file_id);
 CREATE INDEX idx_nm_task_target_task ON t_nm_task_target (task_id);
-CREATE INDEX idx_nm_upload_part_upload ON t_nm_upload_part (upload_id);
+CREATE INDEX idx_nm_task_event_task ON t_nm_task_event (task_id, id);
+CREATE INDEX idx_nm_file_part_file ON t_nm_file_part (file_id);
+CREATE INDEX idx_nm_file_owner ON t_nm_file (owner_task_uid);
 CREATE INDEX idx_nm_shell_status ON t_nm_shell_session (status);
-CREATE INDEX idx_nm_audit_create ON t_nm_audit (create_time);

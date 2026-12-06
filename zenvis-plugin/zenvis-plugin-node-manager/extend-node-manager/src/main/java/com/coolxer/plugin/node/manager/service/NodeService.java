@@ -2,7 +2,6 @@ package com.coolxer.plugin.node.manager.service;
 
 import com.coolxer.plugin.node.manager.api.ApiException;
 import com.coolxer.plugin.node.manager.api.PageData;
-import com.coolxer.plugin.node.manager.model.ApiModels.BulkRequest;
 import com.coolxer.plugin.node.manager.model.ApiModels.MetricPoint;
 import com.coolxer.plugin.node.manager.model.ApiModels.NodeUpsert;
 import com.coolxer.plugin.node.manager.model.ApiModels.NodeView;
@@ -13,6 +12,7 @@ import com.coolxer.plugin.node.manager.repository.GroupRepository;
 import com.coolxer.plugin.node.manager.repository.NodeRepository;
 import com.coolxer.plugin.node.manager.repository.TagRepository;
 import com.coolxer.plugin.node.manager.repository.TaskRepository;
+import com.coolxer.plugin.node.manager.util.MetricBuckets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -54,10 +54,10 @@ public class NodeService {
         this.credentials = credentials;
     }
 
-    public PageData<NodeView> list(String keyword, String status, Long groupId, Boolean enabled,
-                                   int page, int perPage) {
-        return new PageData<>(nodes.list(keyword, status, groupId, enabled, page, perPage),
-                nodes.count(keyword, status, groupId, enabled), Math.max(1, page),
+    public PageData<NodeView> list(String keyword, String status, Long groupId, List<Long> tagIds,
+                                   Boolean enabled, int page, int perPage) {
+        return new PageData<>(nodes.list(keyword, status, groupId, tagIds, enabled, page, perPage),
+                nodes.count(keyword, status, groupId, tagIds, enabled), Math.max(1, page),
                 Math.max(1, Math.min(500, perPage)));
     }
 
@@ -112,25 +112,6 @@ public class NodeService {
         return detail(id);
     }
 
-    public void bulk(BulkRequest request, AuthService.Operator operator, String sourceIp) {
-        if (request == null || request.ids() == null || request.ids().isEmpty()) {
-            throw ApiException.badRequest("ids 不能为空");
-        }
-        String action = request.action() == null ? "" : request.action().toUpperCase();
-        switch (action) {
-            case "ENABLE" -> request.ids().forEach(id -> nodes.setEnabled(id, true));
-            case "DISABLE" -> request.ids().forEach(id -> nodes.setEnabled(id, false));
-            case "DELETE" -> request.ids().forEach(nodes::delete);
-            case "MOVE" -> {
-                if (request.groupId() == null) {
-                    throw ApiException.badRequest("groupId 不能为空");
-                }
-                nodes.moveGroup(request.ids(), request.groupId());
-            }
-            default -> throw ApiException.badRequest("action 必须是 ENABLE/DISABLE/DELETE/MOVE");
-        }
-    }
-
     public OverviewView overview() {
         Map<String, Long> statusCounts = nodes.statusCounts();
         long online = statusCounts.getOrDefault("ONLINE", 0L);
@@ -138,15 +119,28 @@ public class NodeService {
         long unknown = statusCounts.getOrDefault("UNKNOWN", 0L) + statusCounts.getOrDefault("DEGRADED", 0L);
         long disabled = statusCounts.getOrDefault("DISABLED", 0L);
         return new OverviewView(nodes.total(), online, offline, unknown, disabled, groups.total(), tags.total(),
-                tasks.runningCount(), tasks.failedCount(), nodes.list(null, null, null, null, 1, 8));
+                tasks.runningCount(), tasks.failedCount(), nodes.clusterSummary(),
+                nodes.list(null, null, null, null, null, 1, 8));
     }
 
     public List<MetricPoint> metrics(long id, int hours) {
         NodeView node = detail(id);
-        int safeHours = Math.max(1, Math.min(720, hours));
+        int safeHours = MetricBuckets.clampHours(hours);
         Instant to = Instant.now();
         Instant from = to.minus(safeHours, ChronoUnit.HOURS);
-        return metrics.query(node.nodeUid(), from, to, Math.min(10000, safeHours * 120));
+        return metrics.queryAggregated(List.of(node.nodeUid()), from, to,
+                MetricBuckets.bucketMinutes(safeHours));
+    }
+
+    public List<MetricPoint> clusterMetrics(int hours) {
+        int safeHours = MetricBuckets.clampHours(hours);
+        List<String> nodeUids = nodes.enabledNodeUids();
+        if (nodeUids.isEmpty()) {
+            return List.of();
+        }
+        Instant to = Instant.now();
+        Instant from = to.minus(safeHours, ChronoUnit.HOURS);
+        return metrics.queryAggregated(nodeUids, from, to, MetricBuckets.bucketMinutes(safeHours));
     }
 
     public void poll(NodeView node) {
@@ -216,7 +210,7 @@ public class NodeService {
             throw ApiException.badRequest("agent_url 必须是合法的 http/https 地址");
         }
         if (request.groupId() != null && groups.find(request.groupId()) == null) {
-            throw ApiException.badRequest("分组不存在");
+            throw ApiException.badRequest("组别不存在");
         }
         if (request.tagIds() != null) {
             List<TagView> available = tags.list();

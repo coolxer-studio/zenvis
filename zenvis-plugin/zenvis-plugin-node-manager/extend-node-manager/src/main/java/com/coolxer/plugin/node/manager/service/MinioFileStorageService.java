@@ -19,15 +19,15 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 
 @Service
-public class MinioStagingService {
+public class MinioFileStorageService {
 
-    private static final Logger LOG = LoggerFactory.getLogger(MinioStagingService.class);
+    private static final Logger LOG = LoggerFactory.getLogger(MinioFileStorageService.class);
 
     private final ObjectProvider<MinioClient> clientProvider;
     private final SettingsService settings;
     private volatile boolean bucketChecked;
 
-    public MinioStagingService(ObjectProvider<MinioClient> clientProvider, SettingsService settings) {
+    public MinioFileStorageService(ObjectProvider<MinioClient> clientProvider, SettingsService settings) {
         this.clientProvider = clientProvider;
         this.settings = settings;
     }
@@ -48,7 +48,7 @@ public class MinioStagingService {
                     .build());
         } catch (Exception exception) {
             LOG.warn("MinIO 分块写入失败: {}", exception.getMessage());
-            throw ApiException.unavailable("文件暂存服务当前不可用");
+            throw ApiException.unavailable("任务文件存储服务当前不可用");
         }
     }
 
@@ -64,7 +64,7 @@ public class MinioStagingService {
             return output.toByteArray();
         } catch (Exception exception) {
             LOG.warn("MinIO 分块读取失败: {}", exception.getMessage());
-            throw ApiException.unavailable("文件暂存服务当前不可用");
+            throw ApiException.unavailable("任务文件存储服务当前不可用");
         }
     }
 
@@ -83,7 +83,7 @@ public class MinioStagingService {
                         .build());
             }
         } catch (Exception exception) {
-            LOG.warn("MinIO 暂存清理失败 {}: {}", prefix, exception.getMessage());
+            LOG.warn("MinIO 任务文件清理失败 {}: {}", prefix, exception.getMessage());
         }
     }
 
@@ -110,7 +110,7 @@ public class MinioStagingService {
                 }
                 bucketChecked = true;
             } catch (Exception exception) {
-                throw ApiException.unavailable("无法初始化文件暂存桶: " + exception.getMessage());
+                throw ApiException.unavailable("无法初始化任务文件桶: " + exception.getMessage());
             }
         }
     }

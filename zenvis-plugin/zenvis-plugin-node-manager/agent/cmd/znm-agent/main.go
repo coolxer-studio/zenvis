@@ -284,7 +284,7 @@ Usage:
   znm-agent init      [--config PATH] [--listen ADDR] [--agent-id ID]
                       [--platform-public-key BASE64] [--allow CIDR,...]
   znm-agent keygen    [--out FILE]
-  znm-agent install   [--config PATH] [--binary PATH]
+  znm-agent install   [--config PATH] [--binary PATH] [--install-dir DIR]
   znm-agent uninstall
   znm-agent start|stop|status
   znm-agent version`)

@@ -3,11 +3,12 @@ package com.coolxer.plugin.node.manager.controller;
 import com.coolxer.plugin.node.manager.api.ApiException;
 import com.coolxer.plugin.node.manager.api.PageData;
 import com.coolxer.plugin.node.manager.api.ResponseWrap;
-import com.coolxer.plugin.node.manager.model.ApiModels.BulkRequest;
 import com.coolxer.plugin.node.manager.model.ApiModels.IdRequest;
+import com.coolxer.plugin.node.manager.model.ApiModels.NodeDeployView;
 import com.coolxer.plugin.node.manager.model.ApiModels.NodeKeyView;
 import com.coolxer.plugin.node.manager.model.ApiModels.NodeUpsert;
 import com.coolxer.plugin.node.manager.model.ApiModels.NodeView;
+import com.coolxer.plugin.node.manager.service.AgentDeployService;
 import com.coolxer.plugin.node.manager.service.AuthService;
 import com.coolxer.plugin.node.manager.service.NodeCredentialService;
 import com.coolxer.plugin.node.manager.service.NodeService;
@@ -20,6 +21,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -29,11 +33,14 @@ public class NodeController {
     private final NodeService service;
     private final NodeCredentialService credentials;
     private final AuthService auth;
+    private final AgentDeployService deploy;
 
-    public NodeController(NodeService service, NodeCredentialService credentials, AuthService auth) {
+    public NodeController(NodeService service, NodeCredentialService credentials, AuthService auth,
+                          AgentDeployService deploy) {
         this.service = service;
         this.credentials = credentials;
         this.auth = auth;
+        this.deploy = deploy;
     }
 
     @GetMapping
@@ -43,13 +50,21 @@ public class NodeController {
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "group_id", required = false) Long groupId,
+            @RequestParam(value = "tag_ids", required = false) String tagIds,
             @RequestParam(value = "enabled", required = false) Boolean enabled) {
-        return ResponseWrap.success(service.list(keyword, status, groupId, enabled, page, perPage));
+        return ResponseWrap.success(service.list(keyword, status, groupId, parseTagIds(tagIds),
+                enabled, page, perPage));
     }
 
     @GetMapping("/{id}/key")
     public ResponseWrap<NodeKeyView> key(@PathVariable("id") long id) {
         return ResponseWrap.success(credentials.view(id));
+    }
+
+    @GetMapping("/{id}/deploy-commands")
+    public ResponseWrap<NodeDeployView> deployCommands(@PathVariable("id") long id,
+                                                       HttpServletRequest httpRequest) {
+        return ResponseWrap.success(deploy.view(id, httpRequest));
     }
 
     @PostMapping("/{id}/key/rotate")
@@ -67,7 +82,7 @@ public class NodeController {
     @GetMapping("/options")
     public ResponseWrap<java.util.List<Map<String, Object>>> options() {
         java.util.List<Map<String, Object>> result = new java.util.ArrayList<>();
-        for (NodeView node : service.list(null, null, null, true, 1, 500).items()) {
+        for (NodeView node : service.list(null, null, null, null, true, 1, 500).items()) {
             Map<String, Object> item = new java.util.LinkedHashMap<>();
             item.put("id", node.id());
             item.put("name", node.name());
@@ -126,11 +141,25 @@ public class NodeController {
                 service.refresh(request.id(), operator, auth.sourceIp(httpRequest)));
     }
 
-    @PostMapping("/bulk")
-    public ResponseWrap<Object> bulk(@RequestBody(required = false) BulkRequest request,
-                                     HttpServletRequest httpRequest) {
-        AuthService.Operator operator = auth.requireWrite(httpRequest);
-        service.bulk(request, operator, auth.sourceIp(httpRequest));
-        return ResponseWrap.success("批量操作完成", null);
+    private static List<Long> parseTagIds(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        LinkedHashSet<Long> ids = new LinkedHashSet<>();
+        for (String value : raw.split(",")) {
+            String token = value.trim();
+            if (token.isEmpty()) {
+                continue;
+            }
+            try {
+                long id = Long.parseLong(token);
+                if (id > 0) {
+                    ids.add(id);
+                }
+            } catch (NumberFormatException ignored) {
+                continue;
+            }
+        }
+        return new ArrayList<>(ids);
     }
 }

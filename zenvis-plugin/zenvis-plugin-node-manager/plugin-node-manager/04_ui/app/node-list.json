@@ -10,7 +10,7 @@
       "api": {
         "method": "get",
         "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes",
-        "adaptor": "var d=payload&&payload.data?payload.data:{},items=Array.isArray(d.items)?d.items:[];return {status:0,msg:'',data:{rows:items,total:Number(d.total||0)}};"
+        "adaptor": "var d=payload&&payload.data?payload.data:{},items=Array.isArray(d.items)?d.items:[];function num(v){var n=Number(v);return isFinite(n)?n:0;}function pct(v){return num(v).toFixed(1)+'%';}function clamp(v){return Math.max(0,Math.min(100,num(v)));}function bytes(v){var n=num(v);if(!n)return '-';var u=['B','KB','MB','GB','TB','PB'],i=0;while(n>=1024&&i<u.length-1){n=n/1024;i++;}return (i===0?n.toFixed(0):n.toFixed(1))+' '+u[i];}function uptime(v){var s=num(v);if(!s)return '-';var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),out=[];if(d)out.push(d+' 天');if(d||h)out.push(h+' 小时');out.push(m+' 分');return out.join(' ')||'-';}function color(v){var n=clamp(v);return n>=85?'#dc2626':n>=70?'#d97706':'#059669';}function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');}items=items.map(function(n){n=Object.assign({},n);n.ip_text=n.ip_address||'-';n.ip_addresses_text=(Array.isArray(n.ip_addresses)&&n.ip_addresses.length?n.ip_addresses.join('、'):'-');n.tags_text=(Array.isArray(n.tags)&&n.tags.length?n.tags.map(function(t){return t&&t.name?t.name:'';}).filter(Boolean).join('、'):'-');n.tags_html=(Array.isArray(n.tags)&&n.tags.length?n.tags.map(function(t){var c=String(t&&t.color||'').trim();c=/^#[0-9a-fA-F]{6}$/.test(c)?c:'#64748b';return '<span style=\"display:inline-flex;align-items:center;height:22px;padding:0 8px;margin:2px 4px 2px 0;border-radius:999px;border:1px solid '+c+';background:'+c+'1a;color:'+c+';font-size:12px;line-height:18px;white-space:nowrap\">'+esc(t&&t.name)+'</span>';}).join(''):'<span style=\"color:#94a3b8\">-</span>');n.uptime_text=uptime(n.uptime_seconds);n.cpu_cores_text=num(n.cpu_cores)>0?num(n.cpu_cores)+' 核':'-';n.cpu_percent_text=pct(n.cpu_percent);n.cpu_bar=clamp(n.cpu_percent).toFixed(0);n.cpu_color=color(n.cpu_percent);n.memory_text=num(n.memory_total_bytes)>0?bytes(n.memory_used_bytes)+' / '+bytes(n.memory_total_bytes):'-';n.memory_percent_text=pct(n.memory_percent);n.memory_bar=clamp(n.memory_percent).toFixed(0);n.memory_color=color(n.memory_percent);n.disk_text=num(n.disk_total_bytes)>0?bytes(n.disk_used_bytes)+' / '+bytes(n.disk_total_bytes):'-';n.disk_percent_text=pct(n.disk_percent);n.disk_bar=clamp(n.disk_percent).toFixed(0);n.disk_color=color(n.disk_percent);return n;});return {status:0,msg:'',data:{rows:items,total:Number(d.total||0)}};"
       },
       "defaultParams": {
         "page": 1,
@@ -53,6 +53,33 @@
                 "value": "DISABLED"
               }
             ]
+          },
+          {
+            "type": "select",
+            "name": "group_id",
+            "label": "组别",
+            "clearable": true,
+            "source": {
+              "method": "get",
+              "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/groups"
+            },
+            "labelField": "name",
+            "valueField": "id"
+          },
+          {
+            "type": "select",
+            "name": "tag_ids",
+            "label": "标签",
+            "multiple": true,
+            "clearable": true,
+            "joinValues": true,
+            "delimiter": ",",
+            "source": {
+              "method": "get",
+              "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tags"
+            },
+            "labelField": "name",
+            "valueField": "id"
           },
           {
             "type": "select",
@@ -141,11 +168,11 @@
                 {
                   "type": "select",
                   "name": "group_id",
-                  "label": "分组",
+                  "label": "组别",
                   "clearable": true,
                   "source": {
                     "method": "get",
-                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/groups/tree"
+                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/groups"
                   },
                   "labelField": "name",
                   "valueField": "id"
@@ -156,6 +183,8 @@
                   "label": "标签",
                   "multiple": true,
                   "clearable": true,
+                  "joinValues": false,
+                  "extractValue": true,
                   "source": {
                     "method": "get",
                     "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tags"
@@ -187,65 +216,24 @@
         },
         {
           "type": "button",
-          "label": "批量操作",
-          "icon": "fa-solid fa-layer-group",
-          "actionType": "dialog",
-          "dialog": {
-            "title": "批量启停 / 删除 / 迁移",
-            "body": {
-              "type": "form",
-              "mode": "horizontal",
-              "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/bulk",
-              "reload": "nm-node-crud",
-              "requestAdaptor": "var ids=(api.data.ids_text||'').split(',').map(function(x){return Number(String(x).trim())}).filter(function(x){return x>0});api.data={ids:ids,action:api.data.action,group_id:api.data.group_id?Number(api.data.group_id):null};return api;",
-              "body": [
-                {
-                  "type": "textarea",
-                  "name": "ids_text",
-                  "label": "节点 ID",
-                  "required": true,
-                  "placeholder": "逗号分隔，例如 1,2,3"
-                },
-                {
-                  "type": "select",
-                  "name": "action",
-                  "label": "动作",
-                  "required": true,
-                  "options": [
-                    {
-                      "label": "启用",
-                      "value": "ENABLE"
-                    },
-                    {
-                      "label": "停用",
-                      "value": "DISABLE"
-                    },
-                    {
-                      "label": "迁移分组",
-                      "value": "MOVE"
-                    },
-                    {
-                      "label": "删除",
-                      "value": "DELETE"
-                    }
-                  ]
-                },
-                {
-                  "type": "input-number",
-                  "name": "group_id",
-                  "label": "目标分组 ID",
-                  "visibleOn": "${action === 'MOVE'}"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "type": "button",
           "label": "刷新",
           "icon": "fa-solid fa-refresh",
           "actionType": "reload",
           "target": "nm-node-crud"
+        },
+        {
+          "type": "button",
+          "label": "配置定义",
+          "icon": "fa-solid fa-sliders",
+          "actionType": "dialog",
+          "dialog": {
+            "title": "配置定义",
+            "size": "xl",
+            "body": {
+              "type": "service",
+              "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.node.manager.app/get?file_name=settings.json"
+            }
+          }
         }
       ],
       "columns": [
@@ -269,30 +257,59 @@
           }
         },
         {
+          "name": "ip_address",
+          "label": "IP 地址",
+          "type": "text",
+          "copyable": true,
+          "placeholder": "-",
+          "minWidth": 150
+        },
+        {
+          "name": "uptime_text",
+          "label": "运行时间",
+          "type": "tpl",
+          "tpl": "${uptime_text}",
+          "width": 120
+        },
+        {
+          "name": "group_name",
+          "label": "组别",
+          "placeholder": "-"
+        },
+        {
+          "name": "tags",
+          "label": "标签",
+          "type": "tpl",
+          "tpl": "${tags_html|raw}",
+          "minWidth": 180
+        },
+        {
+          "name": "cpu_percent",
+          "label": "CPU",
+          "type": "tpl",
+          "tpl": "<div style='display:flex;align-items:center;justify-content:space-between;gap:8px'><span style='font-weight:600'>${cpu_percent_text}</span><span style='color:#94a3b8;font-size:12px'>${cpu_cores_text}</span></div><div style='margin-top:5px;height:6px;border-radius:999px;background:#eef2f7;overflow:hidden'><div style='width:${cpu_bar}%;height:100%;border-radius:999px;background:${cpu_color}'></div></div>",
+          "minWidth": 150
+        },
+        {
+          "name": "memory_percent",
+          "label": "内存",
+          "type": "tpl",
+          "tpl": "<div style='display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#475569'><span>${memory_text}</span><span>${memory_percent_text}</span></div><div style='margin-top:5px;height:6px;border-radius:999px;background:#eef2f7;overflow:hidden'><div style='width:${memory_bar}%;height:100%;border-radius:999px;background:${memory_color}'></div></div>",
+          "minWidth": 190
+        },
+        {
+          "name": "disk_percent",
+          "label": "磁盘",
+          "type": "tpl",
+          "tpl": "<div style='display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#475569'><span>${disk_text}</span><span>${disk_percent_text}</span></div><div style='margin-top:5px;height:6px;border-radius:999px;background:#eef2f7;overflow:hidden'><div style='width:${disk_bar}%;height:100%;border-radius:999px;background:${disk_color}'></div></div>",
+          "minWidth": 190
+        },
+        {
           "name": "agent_url",
           "label": "Agent 地址",
           "type": "text",
           "copyable": true,
           "minWidth": 200
-        },
-        {
-          "name": "group_name",
-          "label": "分组",
-          "placeholder": "-"
-        },
-        {
-          "name": "cpu_percent",
-          "label": "CPU",
-          "type": "progress",
-          "value": "${cpu_percent|default:0}",
-          "width": 120
-        },
-        {
-          "name": "memory_percent",
-          "label": "内存",
-          "type": "progress",
-          "value": "${memory_percent|default:0}",
-          "width": 120
         },
         {
           "name": "last_success_time",
@@ -346,10 +363,50 @@
                         "content": "${last_error|default:'-'}"
                       },
                       {
+                        "label": "组别",
+                        "content": "${group_name|default:'-'}"
+                      },
+                      {
                         "label": "标签",
-                        "content": "${tags}"
+                        "content": "${tags_text}"
                       }
                     ]
+                  },
+                  {
+                    "type": "panel",
+                    "title": "资源概况",
+                    "className": "mt-3",
+                    "body": {
+                      "type": "property",
+                      "column": 2,
+                      "items": [
+                        {
+                          "label": "主 IP",
+                          "content": "${ip_text}",
+                          "copyable": true
+                        },
+                        {
+                          "label": "全部网卡地址",
+                          "content": "${ip_addresses_text}"
+                        },
+                        {
+                          "label": "运行时间",
+                          "content": "${uptime_text}"
+                        },
+                        {
+                          "label": "CPU",
+                          "content": "${cpu_cores_text} · 使用率 ${cpu_percent_text}"
+                        },
+                        {
+                          "label": "内存",
+                          "content": "${memory_text} · ${memory_percent_text}"
+                        },
+                        {
+                          "label": "磁盘",
+                          "content": "${disk_text} · ${disk_percent_text}"
+                        }
+                      ]
+                    }
                   },
                   {
                     "type": "panel",
@@ -438,36 +495,246 @@
                     ]
                   },
                   {
-                    "type": "chart",
-                    "height": 360,
+                    "type": "panel",
+                    "title": "Agent 部署",
+                    "className": "mt-3",
+                    "body": {
+                      "type": "service",
+                      "name": "nm-node-deploy",
+                      "api": {
+                        "method": "get",
+                        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/${id}/deploy-commands"
+                      },
+                      "body": [
+                        {
+                          "type": "property",
+                          "column": 3,
+                          "items": [
+                            {
+                              "label": "Agent ID",
+                              "content": "${agent_id}"
+                            },
+                            {
+                              "label": "平台出口",
+                              "content": "${allowed_source_cidrs}"
+                            },
+                            {
+                              "label": "Key ID",
+                              "content": "${key_id|default:'-'}"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "alert",
+                          "level": "warning",
+                          "showIcon": true,
+                          "body": "${security_note}"
+                        },
+                        {
+                          "type": "alert",
+                          "level": "danger",
+                          "showIcon": true,
+                          "visibleOn": "${ready === false}",
+                          "body": "${warning}"
+                        },
+                        {
+                          "type": "alert",
+                          "level": "warning",
+                          "showIcon": true,
+                        "body": "复制的命令包含 --force，会覆盖目标机已有的 Agent 配置（Linux/macOS 为 /etc/znm-agent/config.yaml，Windows 为 %ProgramData%\\Zenvis\\znm-agent\\config.yaml）；Windows 需在管理员 PowerShell 7+ 或 CMD 中执行。"
+                        },
+                        {
+                          "type": "table",
+                          "visibleOn": "${ready}",
+                          "source": "${commands}",
+                          "columns": [
+                            {
+                              "name": "label",
+                              "label": "系统",
+                              "type": "tpl",
+                              "tpl": "${label}${suggested ? ' · 当前节点' : ''}"
+                            },
+                            {
+                              "name": "arch",
+                              "label": "架构"
+                            },
+                            {
+                              "name": "file_name",
+                              "label": "文件"
+                            },
+                            {
+                              "type": "operation",
+                              "label": "操作",
+                              "width": 110,
+                              "buttons": [
+                                {
+                                  "type": "button",
+                                  "label": "复制命令",
+                                  "level": "primary",
+                                  "actionType": "copy",
+                                  "content": "${install_command}"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "button",
+                          "label": "刷新命令",
+                          "level": "link",
+                          "icon": "fa-solid fa-rotate",
+                          "actionType": "reload",
+                          "target": "nm-node-deploy"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "form",
+                    "name": "nm-node-metrics-range",
+                    "wrapWithPanel": false,
+                    "mode": "inline",
+                    "data": {
+                      "metric_hours": 24
+                    },
+                    "target": "nm-node-metrics",
+                    "resetAfterSubmit": false,
+                    "body": [
+                      {
+                        "type": "select",
+                        "name": "metric_hours",
+                        "label": "趋势时间范围",
+                        "value": 24,
+                        "options": [
+                          {
+                            "label": "近 1 小时",
+                            "value": 1
+                          },
+                          {
+                            "label": "近 6 小时",
+                            "value": 6
+                          },
+                          {
+                            "label": "近 24 小时",
+                            "value": 24
+                          },
+                          {
+                            "label": "近 7 天",
+                            "value": 168
+                          }
+                        ]
+                      },
+                      {
+                        "type": "submit",
+                        "label": "刷新",
+                        "level": "primary",
+                        "icon": "fa-solid fa-rotate"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "service",
+                    "name": "nm-node-metrics",
                     "api": {
                       "method": "get",
-                      "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/${id}/metrics?hours=24",
-                      "adaptor": "var rows=payload&&payload.data?payload.data:[];var labels=[],cpu=[],mem=[],disk=[];rows.forEach(function(r){labels.push((r.collect_time||'').replace('T',' ').substring(5,16));cpu.push(r.cpu_percent);mem.push(r.memory_percent);disk.push(r.disk_percent);});return {status:0,msg:'',data:{labels:labels,series:[{name:'CPU %',type:'line',smooth:true,data:cpu},{name:'内存 %',type:'line',smooth:true,data:mem},{name:'磁盘 %',type:'line',smooth:true,data:disk}]}};"
+                      "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/${id}/metrics",
+                      "data": {
+                        "hours": "${metric_hours || 24}"
+                      },
+                      "adaptor": "var p=payload||{};if(p.status!==undefined&&p.status!==0){return {status:p.status,msg:p.msg||'指标数据不可用'};}var rows=Array.isArray(p.data)?p.data:[];function two(n){return (n<10?'0':'')+n;}function label(v){var t=new Date(v);if(isNaN(t.getTime()))return v||'';var l=new Date(t.getTime()+28800000);return two(l.getUTCMonth()+1)+'-'+two(l.getUTCDate())+' '+two(l.getUTCHours())+':'+two(l.getUTCMinutes());}function pct(v){return Math.round(Number(v||0)*10)/10;}function mb(v){return Math.round(Number(v||0)/1048576*100)/100;}var labels=rows.map(function(r){return label(r.collect_time);});var util=[{name:'CPU %',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#2563eb'},itemStyle:{color:'#2563eb'},data:rows.map(function(r){return pct(r.cpu_percent);})},{name:'内存 %',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#7c3aed'},itemStyle:{color:'#7c3aed'},data:rows.map(function(r){return pct(r.memory_percent);})},{name:'磁盘 %',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#d97706'},itemStyle:{color:'#d97706'},data:rows.map(function(r){return pct(r.disk_percent);})}];var net=[{name:'接收 MB/s',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#059669'},itemStyle:{color:'#059669'},data:rows.map(function(r){return mb(r.net_rx_rate);})},{name:'发送 MB/s',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#2563eb'},itemStyle:{color:'#2563eb'},data:rows.map(function(r){return mb(r.net_tx_rate);})}];return {status:0,msg:'',data:{labels:labels,util_series:util,net_series:net}};"
                     },
-                    "config": {
-                      "title": {
-                        "text": "近 24 小时资源使用率"
-                      },
-                      "tooltip": {
-                        "trigger": "axis"
-                      },
-                      "legend": {},
-                      "grid": {
-                        "left": 40,
-                        "right": 20,
-                        "top": 60,
-                        "bottom": 40
-                      },
-                      "xAxis": {
-                        "type": "category",
-                        "data": "${labels}"
-                      },
-                      "yAxis": {
-                        "type": "value",
-                        "max": 100
-                      },
-                      "series": "${series}"
+                    "interval": 30000,
+                    "body": {
+                      "type": "grid",
+                      "gap": "md",
+                      "columns": [
+                        {
+                          "md": 6,
+                          "body": {
+                            "type": "panel",
+                            "title": "资源利用率趋势",
+                            "body": {
+                              "type": "chart",
+                              "height": 300,
+                              "trackExpression": "${util_series}",
+                              "config": {
+                                "backgroundColor": "transparent",
+                                "tooltip": {
+                                  "trigger": "axis"
+                                },
+                                "legend": {
+                                  "top": 0
+                                },
+                                "grid": {
+                                  "left": 42,
+                                  "right": 16,
+                                  "top": 38,
+                                  "bottom": 28
+                                },
+                                "xAxis": {
+                                  "type": "category",
+                                  "boundaryGap": false,
+                                  "data": "${labels}",
+                                  "axisLabel": {
+                                    "hideOverlap": true
+                                  }
+                                },
+                                "yAxis": {
+                                  "type": "value",
+                                  "min": 0,
+                                  "max": 100,
+                                  "axisLabel": {
+                                    "formatter": "{value}%"
+                                  }
+                                },
+                                "series": "${util_series}"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "md": 6,
+                          "body": {
+                            "type": "panel",
+                            "title": "网络吞吐趋势",
+                            "body": {
+                              "type": "chart",
+                              "height": 300,
+                              "trackExpression": "${net_series}",
+                              "config": {
+                                "backgroundColor": "transparent",
+                                "tooltip": {
+                                  "trigger": "axis"
+                                },
+                                "legend": {
+                                  "top": 0
+                                },
+                                "grid": {
+                                  "left": 50,
+                                  "right": 16,
+                                  "top": 38,
+                                  "bottom": 28
+                                },
+                                "xAxis": {
+                                  "type": "category",
+                                  "boundaryGap": false,
+                                  "data": "${labels}",
+                                  "axisLabel": {
+                                    "hideOverlap": true
+                                  }
+                                },
+                                "yAxis": {
+                                  "type": "value",
+                                  "axisLabel": {
+                                    "formatter": "{value} MB/s"
+                                  }
+                                },
+                                "series": "${net_series}"
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 ]
@@ -478,10 +745,8 @@
               "label": "终端",
               "level": "link",
               "actionType": "url",
-              "args": {
-                "url": "/zenvis/html-page/com.coolxer.plugin.node.manager/node-manager/webshell.html?node_id=${id}",
-                "blank": true
-              }
+              "url": "/zenvis/html-page/com.coolxer.plugin.node.manager/node-manager/webshell.html?node_id=${id}",
+              "blank": true
             },
             {
               "type": "button",
@@ -505,7 +770,11 @@
                 "body": {
                   "type": "form",
                   "mode": "horizontal",
-                  "initApi": "get:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/${id}",
+                  "initApi": {
+                    "method": "get",
+                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/${id}",
+                    "adaptor": "var d=payload&&payload.data?payload.data:{};d.tag_ids=Array.isArray(d.tags)?d.tags.map(function(t){return t.id;}):[];return {status:0,msg:'',data:d};"
+                  },
                   "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/update",
                   "reload": "nm-node-crud",
                   "body": [
@@ -534,11 +803,26 @@
                     {
                       "type": "select",
                       "name": "group_id",
-                      "label": "分组",
+                      "label": "组别",
                       "clearable": true,
                       "source": {
                         "method": "get",
-                        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/groups/tree"
+                        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/groups"
+                      },
+                      "labelField": "name",
+                      "valueField": "id"
+                    },
+                    {
+                      "type": "select",
+                      "name": "tag_ids",
+                      "label": "标签",
+                      "multiple": true,
+                      "clearable": true,
+                      "joinValues": false,
+                      "extractValue": true,
+                      "source": {
+                        "method": "get",
+                        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tags"
                       },
                       "labelField": "name",
                       "valueField": "id"

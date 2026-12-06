@@ -54,13 +54,19 @@ public class TaskScheduler {
             List<TaskRepository.ScheduleTask> due = repository.dueSchedules(Instant.now());
             for (TaskRepository.ScheduleTask definition : due) {
                 try {
-                    Instant next = tasks.nextRun(definition.cronExpr());
-                    repository.markScheduleRan(definition.id(), next);
+                    if ("ONCE".equals(definition.scheduleMode())) {
+                        repository.markOnceScheduleRan(definition.id());
+                    } else {
+                        Instant next = tasks.nextRun(definition.cronExpr());
+                        repository.markScheduleRan(definition.id(), next);
+                    }
                     tasks.runFromSchedule(definition, AuthService.Operator.system());
                 } catch (Exception exception) {
                     repository.markLastRunStatus(definition.id(), "FAILED");
                     LOG.warn("周期任务触发失败 task={}: {}", definition.id(), exception.getMessage());
-                    tasks.scheduleNext(definition.id(), definition.cronExpr());
+                    if ("CRON".equals(definition.scheduleMode())) {
+                        tasks.scheduleNext(definition.id(), definition.cronExpr());
+                    }
                 }
             }
         } catch (Exception exception) {

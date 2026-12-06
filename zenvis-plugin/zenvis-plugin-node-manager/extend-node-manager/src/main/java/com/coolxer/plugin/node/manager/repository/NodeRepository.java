@@ -1,9 +1,11 @@
 package com.coolxer.plugin.node.manager.repository;
 
 import com.coolxer.plugin.node.manager.api.ApiException;
+import com.coolxer.plugin.node.manager.model.ApiModels.ClusterSummary;
 import com.coolxer.plugin.node.manager.model.ApiModels.NodeUpsert;
 import com.coolxer.plugin.node.manager.model.ApiModels.NodeView;
 import com.coolxer.plugin.node.manager.model.ApiModels.TagView;
+import com.coolxer.plugin.node.manager.util.JsonSupport;
 import com.coolxer.plugin.node.manager.util.TimeSupport;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataAccessException;
@@ -29,7 +31,9 @@ public class NodeRepository {
     private static final String COLUMNS = "n.id, n.node_uid, n.agent_id, n.name, n.node_type, n.agent_url, "
             + "n.group_id, g.name AS group_name, n.status, n.enabled, n.tls_skip_verify, "
             + "n.last_success_time, n.last_error, n.os, n.arch, n.agent_version, n.hostname, n.platform, "
-            + "n.uptime_seconds, n.cpu_percent, n.memory_percent, n.disk_percent, n.create_by, "
+            + "n.ip_address, n.ip_addresses, n.cpu_cores, n.uptime_seconds, n.cpu_percent, "
+            + "n.memory_total_bytes, n.memory_used_bytes, n.memory_percent, "
+            + "n.disk_total_bytes, n.disk_used_bytes, n.disk_percent, n.create_by, "
             + "n.create_time, n.update_time, c.key_id AS signing_key_id, "
             + "CASE WHEN c.key_id IS NULL THEN FALSE ELSE TRUE END AS signing_configured";
     private static final String FROM = " FROM t_nm_node n LEFT JOIN t_nm_group g ON g.id = n.group_id "
@@ -41,16 +45,18 @@ public class NodeRepository {
         this.jdbc = jdbc;
     }
 
-    public List<NodeView> list(String keyword, String status, Long groupId, Boolean enabled,
-                               int page, int perPage) {
+    public List<NodeView> list(String keyword, String status, Long groupId, List<Long> tagIds,
+                               Boolean enabled, int page, int perPage) {
         int safePage = Math.max(1, page);
         int safePerPage = Math.max(1, Math.min(500, perPage));
         String where = " WHERE (:keyword IS NULL OR n.name LIKE :keyword OR n.agent_id LIKE :keyword "
                 + "OR n.agent_url LIKE :keyword OR n.hostname LIKE :keyword) "
                 + "AND (:status IS NULL OR n.status = :status) "
                 + "AND (:groupId IS NULL OR n.group_id = :groupId) "
+                + "AND (:tagFilter = FALSE OR EXISTS (SELECT 1 FROM t_nm_node_tag nt "
+                + "WHERE nt.node_id = n.id AND nt.tag_id IN (:tagIds))) "
                 + "AND (:enabled IS NULL OR n.enabled = :enabled)";
-        MapSqlParameterSource params = params(keyword, status, groupId, enabled)
+        MapSqlParameterSource params = params(keyword, status, groupId, tagIds, enabled)
                 .addValue("limit", safePerPage)
                 .addValue("offset", (safePage - 1) * safePerPage);
         try {
@@ -62,15 +68,17 @@ public class NodeRepository {
         }
     }
 
-    public long count(String keyword, String status, Long groupId, Boolean enabled) {
+    public long count(String keyword, String status, Long groupId, List<Long> tagIds, Boolean enabled) {
         String where = " WHERE (:keyword IS NULL OR n.name LIKE :keyword OR n.agent_id LIKE :keyword "
                 + "OR n.agent_url LIKE :keyword OR n.hostname LIKE :keyword) "
                 + "AND (:status IS NULL OR n.status = :status) "
                 + "AND (:groupId IS NULL OR n.group_id = :groupId) "
+                + "AND (:tagFilter = FALSE OR EXISTS (SELECT 1 FROM t_nm_node_tag nt "
+                + "WHERE nt.node_id = n.id AND nt.tag_id IN (:tagIds))) "
                 + "AND (:enabled IS NULL OR n.enabled = :enabled)";
         try {
             Long value = jdbc.queryForObject("SELECT COUNT(*)" + FROM + where,
-                    params(keyword, status, groupId, enabled), Long.class);
+                    params(keyword, status, groupId, tagIds, enabled), Long.class);
             return value == null ? 0 : value;
         } catch (DataAccessException exception) {
             throw ApiException.unavailable("节点数据库当前不可用");
@@ -118,10 +126,6 @@ public class NodeRepository {
         }
     }
 
-    public List<NodeView> byGroupTree(long groupId) {
-        return byIds(groupNodeIds(groupId));
-    }
-
     public List<NodeView> byTag(long tagId) {
         try {
             List<Long> ids = jdbc.query("SELECT node_id FROM t_nm_node_tag WHERE tag_id = :tagId",
@@ -134,16 +138,8 @@ public class NodeRepository {
 
     public List<Long> groupNodeIds(long groupId) {
         try {
-            List<Long> groups = jdbc.query(
-                    "WITH RECURSIVE tree AS (SELECT id FROM t_nm_group WHERE id = :id "
-                            + "UNION ALL SELECT g.id FROM t_nm_group g JOIN tree t ON g.parent_id = t.id) "
-                            + "SELECT id FROM tree",
-                    new MapSqlParameterSource("id", groupId), (rs, rowNum) -> rs.getLong(1));
-            if (groups.isEmpty()) {
-                return List.of();
-            }
-            return jdbc.query("SELECT id FROM t_nm_node WHERE group_id IN (:groups)",
-                    new MapSqlParameterSource("groups", groups), (rs, rowNum) -> rs.getLong(1));
+            return jdbc.query("SELECT id FROM t_nm_node WHERE group_id = :groupId ORDER BY id",
+                    new MapSqlParameterSource("groupId", groupId), (rs, rowNum) -> rs.getLong(1));
         } catch (DataAccessException exception) {
             throw ApiException.unavailable("节点数据库当前不可用");
         }
@@ -219,35 +215,15 @@ public class NodeRepository {
         }
     }
 
-    public void setEnabled(long id, boolean enabled) {
-        try {
-            jdbc.update("UPDATE t_nm_node SET enabled = :enabled, status = IF(:enabled, status, 'DISABLED'), "
-                            + "update_time = UTC_TIMESTAMP(3) WHERE id = :id",
-                    new MapSqlParameterSource().addValue("id", id).addValue("enabled", enabled));
-        } catch (DataAccessException exception) {
-            throw ApiException.unavailable("节点数据库当前不可用");
-        }
-    }
-
-    public void moveGroup(List<Long> ids, Long groupId) {
-        if (ids == null || ids.isEmpty()) {
-            return;
-        }
-        try {
-            jdbc.update("UPDATE t_nm_node SET group_id = :groupId, update_time = UTC_TIMESTAMP(3) "
-                            + "WHERE id IN (:ids)",
-                    new MapSqlParameterSource().addValue("groupId", groupId).addValue("ids", ids));
-        } catch (DataAccessException exception) {
-            throw ApiException.unavailable("节点数据库当前不可用");
-        }
-    }
-
     public void markOnline(long id, Map<String, Object> health, Map<String, Object> metrics) {
         try {
             jdbc.update("UPDATE t_nm_node SET status = 'ONLINE', last_success_time = UTC_TIMESTAMP(3), "
                             + "last_error = NULL, os = :os, arch = :arch, agent_version = :version, "
-                            + "hostname = :hostname, platform = :platform, uptime_seconds = :uptime, "
+                            + "hostname = :hostname, platform = :platform, ip_address = :ipAddress, "
+                            + "ip_addresses = :ipAddresses, cpu_cores = :cpuCores, uptime_seconds = :uptime, "
                             + "cpu_percent = :cpu, memory_percent = :memory, disk_percent = :disk, "
+                            + "memory_total_bytes = :memoryTotal, memory_used_bytes = :memoryUsed, "
+                            + "disk_total_bytes = :diskTotal, disk_used_bytes = :diskUsed, "
                             + "update_time = UTC_TIMESTAMP(3) WHERE id = :id",
                     new MapSqlParameterSource()
                             .addValue("id", id)
@@ -256,10 +232,19 @@ public class NodeRepository {
                             .addValue("version", string(health.get("agent_version"), null))
                             .addValue("hostname", string(metrics.get("hostname"), string(health.get("hostname"), null)))
                             .addValue("platform", string(metrics.get("platform"), null))
+                            .addValue("ipAddress", string(metrics.get("ip_address"),
+                                    string(health.get("ip_address"), null)))
+                            .addValue("ipAddresses", listJson(metrics.containsKey("ip_addresses")
+                                    ? metrics.get("ip_addresses") : health.get("ip_addresses")))
+                            .addValue("cpuCores", number(metrics.get("cpu_cores")))
                             .addValue("uptime", number(metrics.get("uptime_seconds")))
                             .addValue("cpu", decimal(metrics.get("cpu_percent")))
                             .addValue("memory", decimal(metrics.get("memory_percent")))
-                            .addValue("disk", decimal(metrics.get("disk_percent"))));
+                            .addValue("disk", decimal(metrics.get("disk_percent")))
+                            .addValue("memoryTotal", number(metrics.get("memory_total_bytes")))
+                            .addValue("memoryUsed", number(metrics.get("memory_used_bytes")))
+                            .addValue("diskTotal", number(metrics.get("disk_total_bytes")))
+                            .addValue("diskUsed", number(metrics.get("disk_used_bytes"))));
         } catch (DataAccessException exception) {
             throw ApiException.unavailable("节点数据库当前不可用");
         }
@@ -313,6 +298,47 @@ public class NodeRepository {
         return value == null ? 0 : value;
     }
 
+    public List<String> enabledNodeUids() {
+        try {
+            return jdbc.query("SELECT node_uid FROM t_nm_node WHERE enabled = 1 ORDER BY id",
+                    new MapSqlParameterSource(), (rs, rowNum) -> rs.getString(1));
+        } catch (DataAccessException exception) {
+            throw ApiException.unavailable("节点数据库当前不可用");
+        }
+    }
+
+    public ClusterSummary clusterSummary() {
+        try {
+            return jdbc.queryForObject("SELECT COUNT(*) AS online_nodes, "
+                            + "COALESCE(SUM(cpu_cores), 0) AS total_cores, "
+                            + "COALESCE(AVG(cpu_percent), 0) AS avg_cpu_percent, "
+                            + "COALESCE(SUM(memory_total_bytes), 0) AS memory_total_bytes, "
+                            + "COALESCE(SUM(memory_used_bytes), 0) AS memory_used_bytes, "
+                            + "CASE WHEN SUM(memory_total_bytes) > 0 "
+                            + "THEN SUM(memory_used_bytes) * 100.0 / SUM(memory_total_bytes) ELSE 0 END AS memory_percent, "
+                            + "COALESCE(SUM(disk_total_bytes), 0) AS disk_total_bytes, "
+                            + "COALESCE(SUM(disk_used_bytes), 0) AS disk_used_bytes, "
+                            + "CASE WHEN SUM(disk_total_bytes) > 0 "
+                            + "THEN SUM(disk_used_bytes) * 100.0 / SUM(disk_total_bytes) ELSE 0 END AS disk_percent, "
+                            + "MAX(last_success_time) AS last_sample_time "
+                            + "FROM t_nm_node WHERE enabled = 1 AND status = 'ONLINE'",
+                    new MapSqlParameterSource(),
+                    (rs, rowNum) -> new ClusterSummary(
+                            rs.getLong("online_nodes"),
+                            rs.getLong("total_cores"),
+                            rs.getDouble("avg_cpu_percent"),
+                            rs.getLong("memory_total_bytes"),
+                            rs.getLong("memory_used_bytes"),
+                            rs.getDouble("memory_percent"),
+                            rs.getLong("disk_total_bytes"),
+                            rs.getLong("disk_used_bytes"),
+                            rs.getDouble("disk_percent"),
+                            TimeSupport.iso(rs, "last_sample_time")));
+        } catch (DataAccessException exception) {
+            throw ApiException.unavailable("节点数据库当前不可用");
+        }
+    }
+
     private void replaceTags(long nodeId, List<Long> tagIds) {
         try {
             jdbc.update("DELETE FROM t_nm_node_tag WHERE node_id = :nodeId",
@@ -341,8 +367,10 @@ public class NodeRepository {
         return new NodeView(node.id(), node.nodeUid(), node.agentId(), node.name(), node.nodeType(),
                 node.agentUrl(), node.groupId(), node.groupName(), node.status(), node.enabled(),
                 node.tlsSkipVerify(), node.lastSuccessTime(), node.lastError(), node.os(), node.arch(),
-                node.agentVersion(), node.hostname(), node.platform(), node.uptimeSeconds(),
-                node.cpuPercent(), node.memoryPercent(), node.diskPercent(), tags, node.createBy(),
+                node.agentVersion(), node.hostname(), node.platform(), node.ipAddress(), node.ipAddresses(),
+                node.cpuCores(), node.uptimeSeconds(), node.cpuPercent(), node.memoryTotalBytes(),
+                node.memoryUsedBytes(), node.memoryPercent(), node.diskTotalBytes(), node.diskUsedBytes(),
+                node.diskPercent(), tags, node.createBy(),
                 node.createTime(), node.updateTime(), node.signingKeyId(), node.signingConfigured());
     }
 
@@ -369,8 +397,17 @@ public class NodeRepository {
                 rs.getString("agent_version"),
                 rs.getString("hostname"),
                 rs.getString("platform"),
+                rs.getString("ip_address"),
+                stringList(rs.getString("ip_addresses")),
+                rs.getInt("cpu_cores"),
                 rs.getLong("uptime_seconds"),
-                cpu, memory, disk,
+                cpu,
+                rs.getLong("memory_total_bytes"),
+                rs.getLong("memory_used_bytes"),
+                memory,
+                rs.getLong("disk_total_bytes"),
+                rs.getLong("disk_used_bytes"),
+                disk,
                 List.of(),
                 rs.getString("create_by"),
                 TimeSupport.iso(rs, "create_time"),
@@ -379,11 +416,15 @@ public class NodeRepository {
                 rs.getBoolean("signing_configured"));
     }
 
-    private MapSqlParameterSource params(String keyword, String status, Long groupId, Boolean enabled) {
+    private MapSqlParameterSource params(String keyword, String status, Long groupId, List<Long> tagIds,
+                                         Boolean enabled) {
+        boolean hasTags = tagIds != null && !tagIds.isEmpty();
         return new MapSqlParameterSource()
                 .addValue("keyword", keyword == null || keyword.isBlank() ? null : "%" + keyword.trim() + "%")
                 .addValue("status", status == null || status.isBlank() ? null : status.trim())
                 .addValue("groupId", groupId)
+                .addValue("tagFilter", hasTags)
+                .addValue("tagIds", hasTags ? tagIds : List.of(-1L))
                 .addValue("enabled", enabled);
     }
 
@@ -410,5 +451,27 @@ public class NodeRepository {
             return null;
         }
         return value instanceof Number number ? number.doubleValue() : Double.parseDouble(String.valueOf(value));
+    }
+
+    private static List<String> stringList(String value) {
+        if (value == null || value.isBlank()) {
+            return List.of();
+        }
+        try {
+            String[] values = JsonSupport.mapper().readValue(value, String[].class);
+            return values == null ? List.of() : List.of(values);
+        } catch (Exception exception) {
+            return List.of();
+        }
+    }
+
+    private static String listJson(Object value) {
+        if (value instanceof List<?> list) {
+            return JsonSupport.write(list);
+        }
+        if (value instanceof String[] values) {
+            return JsonSupport.write(List.of(values));
+        }
+        return null;
     }
 }

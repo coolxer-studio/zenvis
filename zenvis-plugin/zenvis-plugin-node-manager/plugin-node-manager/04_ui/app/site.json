@@ -29,12 +29,6 @@
             "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.node.manager.app/get?file_name=task-list.json"
           },
           {
-            "label": "配置定义",
-            "url": "/settings",
-            "icon": "fa-solid fa-sliders",
-            "schemaApi": "get:/zenvis/api/v1/config/com.coolxer.plugin.node.manager.app/get?file_name=settings.json"
-          },
-          {
             "label": "Agent 部署",
             "url": "/deploy",
             "icon": "fa-solid fa-download",

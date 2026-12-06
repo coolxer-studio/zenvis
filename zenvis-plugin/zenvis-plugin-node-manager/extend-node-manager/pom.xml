@@ -13,7 +13,7 @@
 
     <groupId>com.coolxer.plugin</groupId>
     <artifactId>extend-node-manager</artifactId>
-    <version>1.2.0</version>
+    <version>1.0.1</version>
     <name>extend-node-manager</name>
     <description>ZenVis node manager dynamic API and agent control plane</description>
 

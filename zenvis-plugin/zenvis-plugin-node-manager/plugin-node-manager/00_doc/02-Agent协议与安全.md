@@ -6,8 +6,8 @@
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/health` | 协议版本、agent_id、版本、主机、OS、架构、uptime、服务器时间 |
-| GET | `/metrics` | CPU、内存、磁盘、负载、网络速率、进程数、uptime 等 |
+| GET | `/health` | 协议版本、agent_id、版本、主机、OS、架构、主 IP、全部网卡地址、uptime、服务器时间 |
+| GET | `/metrics` | 主 IP、全部网卡地址、CPU 核心数与利用率、内存/磁盘容量与利用率、负载、网络速率、进程数、uptime 等 |
 | POST | `/jobs` | 创建命令或脚本异步作业 |
 | GET | `/jobs/{id}` | 查询作业状态、退出码、stdout/stderr、截断标记 |
 | POST | `/jobs/{id}/cancel` | 取消作业并杀进程树 |
@@ -20,6 +20,12 @@
 | GET | `/shell/sessions/{id}/output` | 按游标长轮询输出 |
 | POST | `/shell/sessions/{id}/resize` | 调整终端行列 |
 | POST | `/shell/sessions/{id}/close` | 关闭会话 |
+
+## 地址采集
+
+- 只采集已启用、非回环、非链路本地、非组播接口地址。
+- `ip_address` 优先物理网卡 IPv4，其次物理网卡 IPv6，最后回退虚拟网卡。
+- `ip_addresses` 返回全部非回环地址，平台保存为节点最新快照；不保存历史 IP。
 
 ## 三段校验
 

@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,14 +27,24 @@ public class TaskController {
         this.auth = auth;
     }
 
-    @GetMapping("/tasks")
-    public ResponseWrap<PageData<TaskView>> list(
+    @GetMapping("/tasks/definitions")
+    public ResponseWrap<PageData<TaskView>> definitions(
             @RequestParam(value = "page", defaultValue = "1") int page,
             @RequestParam(value = "per_page", defaultValue = "20") int perPage,
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "task_type", required = false) String taskType,
             @RequestParam(value = "keyword", required = false) String keyword) {
-        return ResponseWrap.success(service.list(status, taskType, keyword, page, perPage));
+        return ResponseWrap.success(service.listDefinitions(status, taskType, keyword, page, perPage));
+    }
+
+    @GetMapping("/tasks/runs")
+    public ResponseWrap<PageData<TaskView>> runs(
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            @RequestParam(value = "per_page", defaultValue = "20") int perPage,
+            @RequestParam(value = "status", required = false) String status,
+            @RequestParam(value = "task_type", required = false) String taskType,
+            @RequestParam(value = "keyword", required = false) String keyword) {
+        return ResponseWrap.success(service.listRuns(status, taskType, keyword, page, perPage));
     }
 
     @GetMapping("/tasks/{id}")
@@ -44,7 +56,7 @@ public class TaskController {
     public ResponseWrap<TaskView> create(@RequestBody(required = false) TaskCreateRequest request,
                                          HttpServletRequest httpRequest) {
         AuthService.Operator operator = auth.requireWrite(httpRequest);
-        return ResponseWrap.success("周期任务已创建",
+        return ResponseWrap.success("任务已创建",
                 service.create(request, operator));
     }
 
@@ -74,5 +86,12 @@ public class TaskController {
         AuthService.Operator operator = auth.requireWrite(httpRequest);
         return ResponseWrap.success("重试任务已创建",
                 service.retry(id, operator));
+    }
+
+    @RequestMapping(value = "/tasks/{id}", method = RequestMethod.DELETE)
+    public ResponseWrap<Object> delete(@PathVariable("id") long id, HttpServletRequest httpRequest) {
+        AuthService.Operator operator = auth.requireWrite(httpRequest);
+        service.delete(id, operator);
+        return ResponseWrap.success("任务已删除", null);
     }
 }

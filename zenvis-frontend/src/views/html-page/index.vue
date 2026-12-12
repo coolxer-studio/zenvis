@@ -3,7 +3,7 @@
     ref="iframeRef"
     :src="iframeUrl"
     class="iframe-container"
-    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
+    :sandbox="PLUGIN_IFRAME_SANDBOX"
     referrerpolicy="no-referrer"
     @load="handleIframeLoad"
   />
@@ -12,6 +12,7 @@
 <script setup lang="ts">
 import { watch, ref } from 'vue';
 import { useRoute } from 'vue-router';
+import { PLUGIN_IFRAME_SANDBOX } from '@u/iframe';
 import { sanitizeIframeUrl } from '@u/url';
 import { usePluginUiBridge } from '@/composables/use-plugin-ui-bridge';
 

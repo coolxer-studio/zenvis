@@ -33,12 +33,16 @@ zenvis-service/*
 !zenvis-plugin/zenvis-plugin-sentinel/
 !zenvis-plugin/zenvis-plugin-tracehub/
 !zenvis-plugin/zenvis-plugin-qrsend/
+!zenvis-plugin/zenvis-plugin-meta-editor/
+!zenvis-plugin/zenvis-plugin-visual-editor/
+!zenvis-plugin/zenvis-plugin-vectum-editor/
 !zenvis-plugin/zenvis-plugin-infra-monitor/
 !zenvis-plugin/zenvis-plugin-hetwaf-2516p
 !zenvis-plugin/zenvis-plugin-secgate3600
 !zenvis-plugin/zenvis-plugin-sangfor-sta
 !zenvis-plugin/zenvis-plugin-denoise/
 !zenvis-plugin/zenvis-plugin-node-manager/
+!zenvis-plugin/zenvis-plugin-expand/
 
 !zenvis-plugin/market-plugins.json
 

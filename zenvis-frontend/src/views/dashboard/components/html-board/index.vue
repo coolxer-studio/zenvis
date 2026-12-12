@@ -4,7 +4,7 @@
     :src="iframeUrl"
     frameborder="0"
     class="dashboard-iframe"
-    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
+    :sandbox="PLUGIN_IFRAME_SANDBOX"
     referrerpolicy="no-referrer"
     @load="handleIframeLoad"
   ></iframe>
@@ -12,6 +12,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { PLUGIN_IFRAME_SANDBOX } from '@u/iframe';
 import { sanitizeIframeUrl, withBaseUrl } from '@u/url';
 import { usePluginUiBridge } from '@/composables/use-plugin-ui-bridge';
 

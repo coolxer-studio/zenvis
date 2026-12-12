@@ -1,0 +1,8 @@
+{
+  "name": "Meta 元数据编辑器",
+  "package_name": "com.coolxer.plugin.metaeditor",
+  "version": "1.0.0",
+  "description": "纯浏览器端 Meta 元数据配置工作台：导入或粘贴多个 Meta JSON，使用配置视图与飞书式可视化视图双向编辑，提供本地契约校验、安全修复、撤销重做、复制与导出。",
+  "author": "CoolXer",
+  "icon": "icon.png"
+}

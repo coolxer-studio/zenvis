@@ -1,0 +1,10 @@
+.DS_Store
+._*
+.idea/
+*.iml
+web-src/node_modules/
+web-src/dist/
+build.log
+*.log
+*.tar
+*.tar.gz

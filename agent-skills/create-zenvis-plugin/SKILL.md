@@ -120,7 +120,7 @@ When present, every listed low-code page must satisfy that contract (see Build U
 ### Use the Meta contract
 
 - Produce valid JSON with exactly the top-level arrays `entity`, `attribute`, and `operator`. Prefer one Meta file per plugin; when splitting (for example per source family), the backend recursively merges all Meta JSON files and rejects cross-file duplicates of IDs and names.
-- Use snake_case identifiers matching `[A-Za-z_][A-Za-z0-9_]*`. Allow `table_name` and `column_name` one optional database qualifier, such as `zenvis.event`.
+- Use snake_case identifiers matching `[A-Za-z_][A-Za-z0-9_]*`. Allow `table_name` and `column_name` one optional database qualifier, such as `zenvis.event`; a bare `table_name` defaults to the `zenvis` database.
 - Give every entity and attribute a stable positive integer `id`. Keep entity IDs globally unique and attribute IDs globally unique across the loaded Meta directory. Check existing plugins before allocating IDs.
 - Do not generate deprecated or invented keys such as `aggregate_link`. `search_type` is optional and only accepts `date` (day precision), `datetime` (second precision), `number`, or `string`; omit it when the default string input is sufficient. Inspect `DataEntity`, `DataAttribute`, `DataOperator`, and current Meta validation before using other fields not listed here.
 
@@ -136,7 +136,7 @@ When present, every listed low-code page must satisfy that contract (see Build U
 - Require `id`, `name`, `label`, `description`, `table_name`, and `data_source` on every entity. Use `data_source: "clickhouse"` for plugin data tables.
 - Use stable namespaced names such as `<domain>_<code>_<meaning>`. Check existing Meta and table names for collisions before choosing them.
 - Set `sort_column` to an existing physical `column_name`, normally the primary business time or record identifier. The backend rejects a sort column that is not defined by the entity.
-- Generate `auto_create` unless the plugin deliberately uses a pre-existing table. Use the current project engine convention, a non-empty physical-column `order_by` list, and:
+- Generate `auto_create` unless the plugin deliberately uses a pre-existing table. Use a safe ClickHouse engine expression such as `MergeTree()` or `ReplacingMergeTree(<version_column>)`, a non-empty physical-column `order_by` list, and:
 
 ```json
 "auto_create": {

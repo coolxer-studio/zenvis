@@ -193,7 +193,7 @@ class MetaConfigValidationServiceTest {
     }
 
     @Test
-    void wrongDatabasePrefixIsDeterministicallyNormalizedToZenvis() throws Exception {
+    void explicitDatabaseQualifierIsPreserved() throws Exception {
         ObjectNode root = validRoot("probe_event");
         ((ObjectNode) root.get("entity").get(0))
                 .put("table_name", "legacy.probe_event");
@@ -203,10 +203,52 @@ class MetaConfigValidationServiceTest {
 
         assertThat(result.passed()).isTrue();
         assertThat(result.normalizedText())
-                .contains("\"table_name\" : \"zenvis.probe_event\"");
+                .contains("\"table_name\" : \"legacy.probe_event\"");
         assertThat(result.repairs())
-                .anySatisfy(repair -> assertThat(repair.path())
+                .noneSatisfy(repair -> assertThat(repair.path())
                         .isEqualTo("$.entity[0].table_name"));
+    }
+
+    @Test
+    void bareTableNameIsPreservedAndConflictsWithItsZenvisIdentity() throws Exception {
+        ObjectNode existing = validRoot("legacy_event");
+        ((ObjectNode) existing.get("entity").get(0))
+                .put("table_name", "zenvis.shared_table");
+        Files.writeString(metaDir.resolve("legacy.json"), json(existing));
+
+        ObjectNode candidate = validRoot("probe_event");
+        ((ObjectNode) candidate.get("entity").get(0))
+                .put("table_name", "shared_table");
+        MetaConfigValidationService.ValidationResult result =
+                service.validate("probe_event.json", json(candidate));
+
+        assertThat(result.normalizedText())
+                .contains("\"table_name\" : \"shared_table\"");
+        assertThat(result.repairs())
+                .noneSatisfy(repair -> assertThat(repair.path())
+                        .isEqualTo("$.entity[0].table_name"));
+        assertThat(result.diagnostics())
+                .extracting(MetaConfigValidationService.Diagnostic::code)
+                .contains("META_CROSS_FILE_TABLE_CONFLICT");
+    }
+
+    @Test
+    void clickHouseEngineExpressionsAreAcceptedAndUnsafeFragmentsRejected() throws Exception {
+        ObjectNode root = validRoot("probe_event");
+        ObjectNode autoCreate = (ObjectNode) root.get("entity").get(0).get("auto_create");
+        autoCreate.put("engine", "MergeTree()");
+        assertThat(service.validate("probe_event.json", json(root)).passed()).isTrue();
+
+        autoCreate.put("engine", "ReplacingMergeTree(updated_at)");
+        assertThat(service.validate("probe_event.json", json(root)).passed()).isTrue();
+
+        autoCreate.put("engine", "MergeTree(); DROP TABLE probe_event");
+        MetaConfigValidationService.ValidationResult invalid =
+                service.validate("probe_event.json", json(root));
+        assertThat(invalid.passed()).isFalse();
+        assertThat(invalid.diagnostics())
+                .extracting(MetaConfigValidationService.Diagnostic::code)
+                .contains("META_ENGINE_UNSUPPORTED");
     }
 
     @Test
@@ -215,6 +257,27 @@ class MetaConfigValidationServiceTest {
         ObjectNode attribute = (ObjectNode) root.get("attribute").get(0);
         attribute.put("column_type", "Nullable(DateTime64(3))");
         attribute.remove("operators");
+
+        MetaConfigValidationService.ValidationResult result =
+                service.validate("probe_event.json", json(root));
+
+        assertThat(result.passed()).isTrue();
+        assertThat(result.normalizedText())
+                .contains("\"search_type\" : \"datetime\"")
+                .contains("\"between\"");
+    }
+
+    @Test
+    void bareDateTimeIsAcceptedForSearchAndTtl() throws Exception {
+        ObjectNode root = validRoot("probe_event");
+        ObjectNode attribute = (ObjectNode) root.get("attribute").get(0);
+        attribute.put("column_type", "DateTime");
+        attribute.remove("operators");
+        ObjectNode ttl = ((ObjectNode) root.get("entity").get(0).get("auto_create"))
+                .putObject("ttl");
+        ttl.put("column", "event_id");
+        ttl.put("expire_after", 30);
+        ttl.put("unit", "DAY");
 
         MetaConfigValidationService.ValidationResult result =
                 service.validate("probe_event.json", json(root));
@@ -296,7 +359,7 @@ class MetaConfigValidationServiceTest {
         Files.writeString(metaDir.resolve("legacy.json"), json(existing));
         ObjectNode candidate = validRoot("probe_event");
         ((ObjectNode) candidate.get("entity").get(0))
-                .put("table_name", "zenvis.shared_table");
+                .put("table_name", "shared_table");
 
         MetaConfigValidationService.ValidationResult result =
                 service.validate("probe_event.json", json(candidate));

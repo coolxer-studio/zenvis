@@ -37,6 +37,7 @@ import com.coolxer.model.system.vo.PluginVo;
 import com.coolxer.model.system.vo.PushTaskVo;
 import com.coolxer.service.core.ClickhouseSchemeService;
 import com.coolxer.service.core.MinioService;
+import com.coolxer.service.config.MetaTableNames;
 import com.coolxer.service.dih.agent.skill.SkillService;
 import com.coolxer.service.dih.mcp.McpClientService;
 import com.coolxer.service.dih.rag.PluginRagService;
@@ -1109,15 +1110,16 @@ public class PluginServiceImpl implements PluginService {
         }
         MetaData otherMeta = readRawMetaData(globalFiles);
         Set<String> otherTables = otherMeta.getEntity().stream()
-                .map(item -> item == null ? null : item.getTableName())
+                .map(item -> item == null ? null : MetaTableNames.effective(item.getTableName()))
                 .filter(StringUtils::isNotBlank)
                 .collect(java.util.stream.Collectors.toSet());
         Set<String> candidateTables = new HashSet<>();
         for (com.coolxer.model.retrieval.meta.DataEntity entity : candidateMeta.getEntity()) {
-            if (!candidateTables.add(entity.getTableName())) {
+            String tableIdentity = MetaTableNames.effective(entity.getTableName());
+            if (!candidateTables.add(tableIdentity)) {
                 throw invalidPluginPackage("候选 Meta 重复使用 ClickHouse表: " + entity.getTableName());
             }
-            if (otherTables.contains(entity.getTableName())) {
+            if (otherTables.contains(tableIdentity)) {
                 throw invalidPluginPackage("ClickHouse表已被其他 Meta 占用: " + entity.getTableName());
             }
         }

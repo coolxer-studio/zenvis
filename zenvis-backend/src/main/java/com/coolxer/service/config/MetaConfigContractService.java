@@ -149,7 +149,9 @@ public class MetaConfigContractService {
                 Schema 指纹：%s
                 1. 顶层只允许 %s 三个数组，字段名使用 snake_case。
                 2. entity 允许字段：%s；必填：%s；data_source 固定 clickhouse，
-                   table_name 固定 zenvis.<table_name>；auto_create.engine 固定 MergeTree，
+                   table_name 可写 <table_name> 或 <database>.<table_name>，省略数据库时默认 zenvis；
+                   auto_create.engine 使用安全的 ClickHouse 引擎表达式，例如 MergeTree()、
+                   ReplacingMergeTree(updated_at)，
                    order_by 至少一项且禁止 zenvis_id。
                 3. attribute 允许字段：%s；必填：%s；operators 引用顶层 operator.name。
                 4. operator 允许字段：%s；必填：%s；展示名必须使用 label，不使用 description。

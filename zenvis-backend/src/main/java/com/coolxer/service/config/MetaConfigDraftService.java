@@ -96,12 +96,13 @@ public class MetaConfigDraftService {
         }
         String tableName = firstText(draft, "tableName", "table_name");
         if (!StringUtils.hasText(tableName)) {
-            tableName = "zenvis." + entityName;
+            tableName = snake(entityName);
         } else if (tableName.contains(".")) {
+            String database = tableName.substring(0, tableName.lastIndexOf('.'));
             String physicalName = tableName.substring(tableName.lastIndexOf('.') + 1);
-            tableName = "zenvis." + snake(physicalName);
+            tableName = snake(database) + "." + snake(physicalName);
         } else {
-            tableName = "zenvis." + snake(tableName);
+            tableName = snake(tableName);
         }
 
         ObjectNode root = JacksonConfig.OBJECT_MAPPER.createObjectNode();
@@ -137,7 +138,7 @@ public class MetaConfigDraftService {
             }
         }
         ObjectNode autoCreate = entity.putObject("auto_create");
-        autoCreate.put("engine", "MergeTree");
+        autoCreate.put("engine", "MergeTree()");
         autoCreate.putArray("order_by").add(orderBy);
 
         ObjectNode operators = root.putArray("operator").addObject();

@@ -42,9 +42,9 @@
 
 1. 必须先读取 `config_tree(type="meta")` 的当前文件列表，并读取 `config_schema(type="meta", fileName="<目标文件>")`。平台可能已预执行并注入两者；仍以工具真实返回为准。
 2. 不要让模型直接拼装完整 Meta。先调用 `config_meta_draft(fileName, draft)`，只提供 `entityName`、`entityLabel`、`description`、可选 `tableName` 与 `fields`。`fields` 每项为 `{name,label,description,type,sample,operators}`，工具会确定性补齐表名、字段类型、展示类型、操作符、`auto_create` 与保留字段规则。
-3. 把 `config_meta_draft` 返回的完整 `text` 原样交给 `config_validate`。如需手写，数据库固定为 `zenvis`；表名固定为 `zenvis.<table_name>`；`data_source` 固定为 `clickhouse`。
+3. 把 `config_meta_draft` 返回的完整 `text` 原样交给 `config_validate`。如需手写，表名可写 `<table_name>` 或 `<database>.<table_name>`，省略数据库时默认 `zenvis`；显式写出的其他数据库保持不变；`data_source` 固定为 `clickhouse`。
 4. 多实体写入同一个 Meta 文件；文件名使用稳定 snake_case，并以 `.json` 结尾。
-5. 默认生成 `auto_create`，引擎使用 `MergeTree`，`order_by` 使用业务字段或 `zenvis_insert_time`，禁止使用高基数 `zenvis_id`。
+5. 默认生成 `auto_create`，引擎使用安全的 ClickHouse 表达式，默认 `MergeTree()`，也支持 `ReplacingMergeTree(<version_column>)` 等有参形式；`order_by` 使用业务字段或 `zenvis_insert_time`，禁止使用高基数 `zenvis_id`。
 6. 平台自动注入 `zenvis_id`（Nullable(UUID)）和 `zenvis_insert_time`（DateTime64(3)）。Meta、样例和后续映射均不得重复生成或写入这两个保留字段。
 7. 每个 attribute 必须包含 `entity`、`name`、`label`、`description`、`column_name`、`column_type`、`operators`；`id`、`display_selected` 可省略。不得编造缺失的业务字段。
 8. operator 使用 `name` + `label`，`id` 可省略；不得输出 `description` 代替 `label`。被 attribute 引用的 operator 必须在顶层 `operator` 数组中定义。

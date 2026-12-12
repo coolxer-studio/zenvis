@@ -52,7 +52,7 @@ public class MetaConfigValidationService {
     private static final Pattern NUMBER_TYPE =
             Pattern.compile("(?i)(?:u?int(?:8|16|32|64|128|256)|float(?:32|64)|decimal\\(\\s*\\d+\\s*,\\s*\\d+\\s*\\))");
     private static final Pattern TEMPORAL_TYPE =
-            Pattern.compile("(?i)(?:date32?|datetime(?:64)?(?:\\(\\s*\\d+\\s*\\))?)");
+            Pattern.compile("(?i)(?:date32?|datetime(?:\\([^()]*\\))?|datetime64\\([^()]*\\))");
     private static final Pattern SAFE_TYPE_TOKEN =
             Pattern.compile("[A-Za-z][A-Za-z0-9_]*(?:\\([^;\\r\\n]*\\))?");
     private static final Pattern LINK_TEMPLATE_PLACEHOLDER =
@@ -352,28 +352,13 @@ public class MetaConfigValidationService {
         String entityName = text(entity.get("name"));
         String tableName = text(entity.get("table_name"));
         if (!StringUtils.hasText(tableName) && StringUtils.hasText(entityName)) {
-            tableName = "zenvis." + entityName;
-            entity.put("table_name", tableName);
-            repairs.add(new Repair(path + ".table_name", "", tableName,
-                    "按 zenvis.<实体名> 补齐目标表"));
-        } else if (StringUtils.hasText(tableName) && !tableName.contains(".")) {
-            String qualified = "zenvis." + tableName;
-            entity.put("table_name", qualified);
-            repairs.add(new Repair(path + ".table_name", tableName, qualified,
-                    "目标表统一使用 zenvis 数据库前缀"));
-        } else if (StringUtils.hasText(tableName)) {
-            int separator = tableName.lastIndexOf('.');
-            String table = tableName.substring(separator + 1);
-            String qualified = "zenvis." + table;
-            if (StringUtils.hasText(table) && !qualified.equals(tableName)) {
-                entity.put("table_name", qualified);
-                repairs.add(new Repair(path + ".table_name", tableName, qualified,
-                        "目标表统一使用 zenvis 数据库前缀"));
-            }
+            entity.put("table_name", entityName);
+            repairs.add(new Repair(path + ".table_name", "", entityName,
+                    "按实体名补齐目标表；省略数据库时默认使用 zenvis"));
         }
         if (!entity.hasNonNull("auto_create")) {
             ObjectNode autoCreate = JacksonConfig.OBJECT_MAPPER.createObjectNode();
-            autoCreate.put("engine", "MergeTree");
+            autoCreate.put("engine", "MergeTree()");
             ArrayNode orderBy = autoCreate.putArray("order_by");
             orderBy.add(StringUtils.hasText(text(entity.get("sort_column")))
                     ? text(entity.get("sort_column")) : "zenvis_insert_time");
@@ -383,9 +368,9 @@ public class MetaConfigValidationService {
         } else if (entity.get("auto_create").isObject()) {
             ObjectNode autoCreate = (ObjectNode) entity.get("auto_create");
             if (!autoCreate.hasNonNull("engine")) {
-                autoCreate.put("engine", "MergeTree");
-                repairs.add(new Repair(path + ".auto_create.engine", "", "MergeTree",
-                        "缺少引擎时使用 MergeTree"));
+                autoCreate.put("engine", "MergeTree()");
+                repairs.add(new Repair(path + ".auto_create.engine", "", "MergeTree()",
+                        "缺少引擎时使用 MergeTree()"));
             }
             if (!autoCreate.has("order_by") || !autoCreate.get("order_by").isArray()
                     || autoCreate.get("order_by").isEmpty()) {
@@ -707,14 +692,15 @@ public class MetaConfigValidationService {
                 diagnostics.add(new Diagnostic(
                         "META_TABLE_NAME_INVALID", "ERROR", path + ".table_name",
                         "目标表名不合法：" + tableName,
-                        "使用 zenvis.<snake_case_table>。"));
+                        "使用 snake_case_table，或使用 db.snake_case_table；省略数据库时默认 zenvis。"));
             }
             if (StringUtils.hasText(name) && !entityNames.add(name)) {
                 diagnostics.add(new Diagnostic(
                         "META_DUPLICATE_ENTITY", "ERROR", path + ".name",
                         "重复实体：" + name, "每个实体只定义一次。"));
             }
-            if (StringUtils.hasText(tableName) && !tableNames.add(tableName)) {
+            if (StringUtils.hasText(tableName)
+                    && !tableNames.add(MetaTableNames.effective(tableName))) {
                 diagnostics.add(new Diagnostic(
                         "META_DUPLICATE_TABLE", "ERROR", path + ".table_name",
                         "重复目标表：" + tableName, "不同实体不能共用同一目标表。"));
@@ -880,11 +866,11 @@ public class MetaConfigValidationService {
             return;
         }
         String engine = requiredText(autoCreate, "engine", path + ".auto_create", diagnostics);
-        if (StringUtils.hasText(engine) && !"MergeTree".equalsIgnoreCase(engine)) {
+        if (StringUtils.hasText(engine) && !isSupportedEngineExpression(engine)) {
             diagnostics.add(new Diagnostic(
                     "META_ENGINE_UNSUPPORTED", "ERROR", path + ".auto_create.engine",
-                    "元数据智能体仅允许使用 MergeTree，当前为 " + engine,
-                    "将 engine 改为 MergeTree。"));
+                    "ClickHouse 引擎表达式不合法：" + engine,
+                    "使用安全、括号平衡的引擎表达式，例如 MergeTree() 或 ReplacingMergeTree(updated_at)。"));
         }
         JsonNode orderBy = autoCreate.get("order_by");
         if (orderBy == null || !orderBy.isArray() || orderBy.isEmpty()) {
@@ -1162,7 +1148,7 @@ public class MetaConfigValidationService {
         for (JsonNode entity : candidate.get("entity")) {
             String table = text(entity.get("table_name"));
             if (StringUtils.hasText(table)) {
-                candidateTables.add(table);
+                candidateTables.add(MetaTableNames.effective(table));
             }
         }
         try (Stream<Path> stream = Files.walk(metaPath)) {
@@ -1192,7 +1178,7 @@ public class MetaConfigValidationService {
                                         + " 中定义。",
                                 "复用已有实体或在现有文件中覆盖同名实体。"));
                     }
-                    if (candidateTables.contains(table)) {
+                    if (candidateTables.contains(MetaTableNames.effective(table))) {
                         diagnostics.add(new Diagnostic(
                                 "META_CROSS_FILE_TABLE_CONFLICT", "ERROR", "$.entity",
                                 "目标表 " + table + " 已被其他实体占用："
@@ -1410,13 +1396,76 @@ public class MetaConfigValidationService {
                     normalized.substring(open + 1, normalized.length() - 1));
         }
         if (Set.of("datetime64", "fixedstring", "decimal", "decimal32", "decimal64",
-                "decimal128", "decimal256", "enum8", "enum16", "datetime").contains(base)) {
+                "decimal128", "decimal256", "enum8", "enum16").contains(base)) {
             return lower.startsWith(base + "(") && normalized.endsWith(")");
+        }
+        if ("datetime".equals(base)) {
+            return open < 0 || (lower.startsWith("datetime(") && normalized.endsWith(")"));
         }
         if (Set.of("map", "tuple", "nested").contains(base)) {
             return normalized.endsWith(")") && SAFE_TYPE_TOKEN.matcher(normalized).matches();
         }
         return open < 0 && COLUMN_BASE_TYPES.contains(base);
+    }
+
+    private boolean isSupportedEngineExpression(String engine) {
+        String raw = engine == null ? "" : engine.trim();
+        if (!StringUtils.hasText(raw) || raw.length() > 512
+                || raw.chars().anyMatch(ch -> ch < 0x20 || ch == 0x7f)) {
+            return false;
+        }
+        if (raw.contains(";") || raw.contains("--") || raw.contains("/*") || raw.contains("*/")) {
+            return false;
+        }
+        int index = 0;
+        while (index < raw.length()
+                && (isAsciiLetterOrDigit(raw.charAt(index)) || raw.charAt(index) == '_')) {
+            index++;
+        }
+        if (index == 0 || !isAsciiLetter(raw.charAt(0))) {
+            return false;
+        }
+        String rest = raw.substring(index).trim();
+        if (!StringUtils.hasText(rest)) {
+            return true;
+        }
+        if (!rest.startsWith("(") || !rest.endsWith(")")) {
+            return false;
+        }
+        int depth = 0;
+        char quote = 0;
+        for (int i = 0; i < rest.length(); i++) {
+            char current = rest.charAt(i);
+            if (quote != 0) {
+                if (current == quote) {
+                    quote = 0;
+                }
+                continue;
+            }
+            if (current == '\'' || current == '"') {
+                quote = current;
+            } else if (current == '(') {
+                depth++;
+            } else if (current == ')') {
+                depth--;
+                if (depth < 0) {
+                    return false;
+                }
+            } else if (!isAsciiLetterOrDigit(current)
+                    && current != '_' && current != '.' && current != ','
+                    && !Character.isWhitespace(current)) {
+                return false;
+            }
+        }
+        return depth == 0 && quote == 0;
+    }
+
+    private boolean isAsciiLetter(char value) {
+        return (value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z');
+    }
+
+    private boolean isAsciiLetterOrDigit(char value) {
+        return isAsciiLetter(value) || (value >= '0' && value <= '9');
     }
 
     private boolean isNonNullableTemporalType(String columnType) {

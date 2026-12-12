@@ -61,12 +61,12 @@ Meta 是插件数据能力的核心契约。它同时决定检索实体、ClickH
 | `name` | 逻辑实体名，使用安全的 snake_case 标识 |
 | `label` | 面向用户的名称 |
 | `description` | 说明来源、含义和边界 |
-| `table_name` | ClickHouse 物理表名，可以按当前校验规则使用一个数据库限定符 |
+| `table_name` | ClickHouse 物理表名，可写 `<table>` 或 `<database>.<table>`；省略数据库时默认使用 `zenvis` |
 | `data_source` | 插件分析表通常为 `clickhouse` |
 | `sort_column` | 必须引用该 Entity 已定义的物理 `column_name` |
 | `auto_create` | 自动建表配置；使用已有表时可以不提供 |
 
-`auto_create` 必须包含非空引擎和排序键。排序键优先选择业务 ID 和业务时间；不要把高基数的 `zenvis_id` 作为排序键，也不要按不可靠的可选业务时间分区。
+`auto_create` 必须包含非空引擎和排序键。引擎使用安全的 ClickHouse 引擎表达式，支持 `MergeTree`、`MergeTree()`、`ReplacingMergeTree(<version_column>)` 等形式；分号、注释和换行会被拒绝。排序键优先选择业务 ID 和业务时间；不要把高基数的 `zenvis_id` 作为排序键，也不要按不可靠的可选业务时间分区。
 
 `auto_create.ttl` 是可选的表级整行过期策略：`column` 必须引用当前 Entity 中非 `Nullable` 的 `Date`、`Date32`、`DateTime` 或 `DateTime64` 物理列，`expire_after` 必须为正整数，`unit` 仅支持 `HOUR`、`DAY`、`WEEK`、`MONTH`、`YEAR`。可以使用平台内置的 `zenvis_insert_time`，无需把它重复声明为 Attribute。
 
@@ -96,7 +96,7 @@ Meta 是插件数据能力的核心契约。它同时决定检索实体、ClickH
 | `entity` | 引用已存在的 Entity `name` |
 | `name` | API、查询条件和链接占位符使用的逻辑名称 |
 | `column_name` | ClickHouse 物理列名；除兼容已有表外与 `name` 保持一致 |
-| `column_type` | 真实存储类型 |
+| `column_type` | 真实存储类型，例如 `String`、`DateTime`、`Nullable(DateTime)`、`DateTime64(3, 'Asia/Shanghai')` |
 | `retrieval_type` | 后端查询值转换提示，仅在当前查询契约需要时使用 |
 | `search_type` | 当前模型仍支持的前端输入组件提示；维护旧插件时保留，新插件不机械添加 |
 | `display_type` | 数组、JSON、日期等特殊展示提示 |

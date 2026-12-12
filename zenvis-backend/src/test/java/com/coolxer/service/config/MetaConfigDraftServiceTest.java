@@ -52,7 +52,7 @@ class MetaConfigDraftServiceTest {
 
         assertThat(expanded.passed()).isTrue();
         assertThat(expanded.entityName()).isEqualTo("user_event");
-        assertThat(expanded.tableName()).isEqualTo("zenvis.user_event");
+        assertThat(expanded.tableName()).isEqualTo("user_event");
         assertThat(expanded.text())
                 .contains("\"column_name\" : \"event_id\"")
                 .contains("\"data_source\" : \"clickhouse\"")
@@ -68,6 +68,29 @@ class MetaConfigDraftServiceTest {
         assertThat(validation.passed()).isTrue();
         assertThat(validation.diagnostics()).noneMatch(item -> "ERROR".equals(item.severity()));
         assertThat(validation.candidateDigest()).hasSize(64);
+    }
+
+    @Test
+    void draftPreservesExplicitDatabaseQualifier() {
+        MetaConfigDraftService.DraftResult expanded = draftService.draft(
+                "external_event.json",
+                """
+                        {
+                          "entityName": "externalEvent",
+                          "entityLabel": "外部事件",
+                          "description": "外部事件",
+                          "tableName": "raw.externalEvent",
+                          "fields": [
+                            {"name": "eventId", "label": "事件ID", "type": "string"}
+                          ]
+                        }
+                        """);
+
+        assertThat(expanded.passed()).isTrue();
+        assertThat(expanded.tableName()).isEqualTo("raw.external_event");
+        assertThat(expanded.text())
+                .contains("\"table_name\" : \"raw.external_event\"")
+                .contains("\"engine\" : \"MergeTree()\"");
     }
 
     @Test

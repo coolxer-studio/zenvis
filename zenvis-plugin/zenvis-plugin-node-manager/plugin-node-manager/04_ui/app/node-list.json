@@ -428,69 +428,77 @@
                         ]
                       },
                       {
-                        "type": "button",
-                        "label": "查看并复制公钥",
-                        "level": "info",
+                        "type": "flex",
                         "className": "mt-2",
-                        "actionType": "dialog",
-                        "dialog": {
-                          "title": "节点 ${name} 签名公钥",
-                          "body": [
-                            {
-                              "type": "service",
-                              "name": "nm-node-key-detail",
-                              "api": {
-                                "method": "get",
-                                "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/${id}/key"
-                              },
+                        "justify": "flex-start",
+                        "alignItems": "center",
+                        "style": {
+                          "gap": "8px"
+                        },
+                        "items": [
+                          {
+                            "type": "button",
+                            "label": "查看并复制公钥",
+                            "level": "info",
+                            "actionType": "dialog",
+                            "dialog": {
+                              "title": "节点 ${name} 签名公钥",
                               "body": [
                                 {
-                                  "type": "property",
-                                  "column": 1,
-                                  "items": [
+                                  "type": "service",
+                                  "name": "nm-node-key-detail",
+                                  "api": {
+                                    "method": "get",
+                                    "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/${id}/key"
+                                  },
+                                  "body": [
                                     {
-                                      "label": "Key ID",
-                                      "content": "${key_id}"
+                                      "type": "property",
+                                      "column": 1,
+                                      "items": [
+                                        {
+                                          "label": "Key ID",
+                                          "content": "${key_id}"
+                                        },
+                                        {
+                                          "label": "公钥",
+                                          "content": "${public_key}",
+                                          "copyable": true
+                                        },
+                                        {
+                                          "label": "协议版本",
+                                          "content": "${protocol_version}"
+                                        }
+                                      ]
                                     },
                                     {
-                                      "label": "公钥",
-                                      "content": "${public_key}",
-                                      "copyable": true
-                                    },
-                                    {
-                                      "label": "协议版本",
-                                      "content": "${protocol_version}"
+                                      "type": "alert",
+                                      "level": "info",
+                                      "showIcon": true,
+                                      "body": "将此公钥和 Key ID 写入 Agent 配置 platform_public_keys（可以是列表中的一项）后重启 Agent，新密钥才生效。"
                                     }
                                   ]
-                                },
+                                }
+                              ],
+                              "actions": [
                                 {
-                                  "type": "alert",
-                                  "level": "info",
-                                  "showIcon": true,
-                                  "body": "将此公钥和 Key ID 写入 Agent 配置 platform_public_keys（可以是列表中的一项）后重启 Agent，新密钥才生效。"
+                                  "type": "button",
+                                  "label": "关闭",
+                                  "actionType": "close"
                                 }
                               ]
                             }
-                          ],
-                          "actions": [
-                            {
-                              "type": "button",
-                              "label": "关闭",
-                              "actionType": "close"
-                            }
-                          ]
-                        }
-                      }
-                    ],
-                    "footer": [
-                      {
-                        "type": "button",
-                        "label": "重新生成密钥",
-                        "level": "danger",
-                        "confirmText": "重新生成会使该节点旧密钥立即失效；请先复制新公钥更新 Agent，再点击确认。确认重新生成？",
-                        "actionType": "ajax",
-                        "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/${id}/key/rotate",
-                        "reload": "nm-node-crud"
+                          },
+                          {
+                            "type": "button",
+                            "label": "重新生成密钥",
+                            "level": "danger",
+                            "confirmText": "重新生成会使该节点旧密钥立即失效；请先复制新公钥更新 Agent，再点击确认。确认重新生成？",
+                            "actionType": "ajax",
+                            "api": "post:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/nodes/${id}/key/rotate",
+                            "reload": "nm-node-crud"
+                          }
+                        ]
                       }
                     ]
                   },

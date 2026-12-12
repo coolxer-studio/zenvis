@@ -28,7 +28,7 @@ class MetaContractTest {
         Path plugin = Path.of("..", "plugin-node-manager");
         JsonNode index = MAPPER.readTree(plugin.resolve("index.json").toFile());
         assertEquals("com.coolxer.plugin.node.manager", index.path("package_name").asText());
-        assertEquals("1.0.1", index.path("version").asText());
+        assertEquals("1.0.0", index.path("version").asText());
         assertTrue(Files.size(plugin.resolve("icon.png")) <= 40 * 1024);
         byte[] png = Files.readAllBytes(plugin.resolve("icon.png"));
         assertEquals(256, ((png[16] & 0xff) << 24) | ((png[17] & 0xff) << 16)

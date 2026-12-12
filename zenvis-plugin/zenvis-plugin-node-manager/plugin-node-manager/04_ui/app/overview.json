@@ -4,338 +4,321 @@
   "subTitle": "平台每 30 秒主动拉取 Agent 的健康状态与资源指标；连续 3 次失败标记离线。资源水位统计在线节点，趋势按启用节点聚合。",
   "body": [
     {
+      "type": "service",
+      "name": "nm-overview",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/overview",
+        "adaptor": "var p=payload||{},d=p&&p.data?p.data:{},c=d.cluster||{};function num(v){var n=Number(v);return isFinite(n)?n:0;}function pct(v){return num(v).toFixed(1)+'%';}function clamp(v){return Math.max(0,Math.min(100,num(v)));}function bytes(v){var n=num(v);if(!n)return '-';var u=['B','KB','MB','GB','TB','PB'],i=0;while(n>=1024&&i<u.length-1){n=n/1024;i++;}return (i===0?n.toFixed(0):n.toFixed(1))+' '+u[i];}function uptime(v){var s=num(v);if(!s)return '-';var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),out=[];if(d)out.push(d+' 天');if(d||h)out.push(h+' 小时');out.push(m+' 分');return out.join(' ')||'-';}function color(v){var n=clamp(v);return n>=85?'#dc2626':n>=70?'#d97706':'#059669';}function fmtNode(n){n=Object.assign({},n);n.ip_text=n.ip_address||'-';n.ip_addresses_text=(Array.isArray(n.ip_addresses)&&n.ip_addresses.length?n.ip_addresses.join('、'):'-');n.uptime_text=uptime(n.uptime_seconds);n.cpu_cores_text=num(n.cpu_cores)>0?num(n.cpu_cores)+' 核':'-';n.cpu_percent_text=pct(n.cpu_percent);n.cpu_bar=clamp(n.cpu_percent).toFixed(0);n.cpu_color=color(n.cpu_percent);n.memory_text=num(n.memory_total_bytes)>0?bytes(n.memory_used_bytes)+' / '+bytes(n.memory_total_bytes):'-';n.memory_percent_text=pct(n.memory_percent);n.memory_bar=clamp(n.memory_percent).toFixed(0);n.memory_color=color(n.memory_percent);n.disk_text=num(n.disk_total_bytes)>0?bytes(n.disk_used_bytes)+' / '+bytes(n.disk_total_bytes):'-';n.disk_percent_text=pct(n.disk_percent);n.disk_bar=clamp(n.disk_percent).toFixed(0);n.disk_color=color(n.disk_percent);return n;}var nodes=(Array.isArray(d.recent_nodes)?d.recent_nodes:[]).map(fmtNode);var cpu=num(c.avg_cpu_percent),mem=num(c.memory_percent),disk=num(c.disk_percent);var cluster=Object.assign({},c,{total_cores_text:num(c.total_cores)+' 核',memory_text:num(c.memory_total_bytes)>0?bytes(c.memory_used_bytes)+' / '+bytes(c.memory_total_bytes):'-',memory_percent_text:pct(c.memory_percent),disk_text:num(c.disk_total_bytes)>0?bytes(c.disk_used_bytes)+' / '+bytes(c.disk_total_bytes):'-',disk_percent_text:pct(c.disk_percent),last_sample_time:c.last_sample_time||'-'});var gauge=[{type:'gauge',name:'CPU',center:['16.6%','58%'],radius:'72%',startAngle:210,endAngle:-30,min:0,max:100,splitNumber:5,axisLine:{lineStyle:{width:10,color:[[1,'#e5e7eb']]}},progress:{show:true,width:10,roundCap:true,itemStyle:{color:'#2563eb'}},pointer:{show:false},axisTick:{show:false},splitLine:{show:false},axisLabel:{show:false},detail:{valueAnimation:true,fontSize:24,fontWeight:700,offsetCenter:[0,'0%'],formatter:'{value}%'},title:{offsetCenter:[0,'64%'],fontSize:12,color:'#64748b'},data:[{value:Number(cpu.toFixed(1)),name:'CPU 平均'}]},{type:'gauge',name:'内存',center:['50%','58%'],radius:'72%',startAngle:210,endAngle:-30,min:0,max:100,splitNumber:5,axisLine:{lineStyle:{width:10,color:[[1,'#e5e7eb']]}},progress:{show:true,width:10,roundCap:true,itemStyle:{color:'#7c3aed'}},pointer:{show:false},axisTick:{show:false},splitLine:{show:false},axisLabel:{show:false},detail:{valueAnimation:true,fontSize:24,fontWeight:700,offsetCenter:[0,'0%'],formatter:'{value}%'},title:{offsetCenter:[0,'64%'],fontSize:12,color:'#64748b'},data:[{value:Number(mem.toFixed(1)),name:'内存使用率'}]},{type:'gauge',name:'磁盘',center:['83.4%','58%'],radius:'72%',startAngle:210,endAngle:-30,min:0,max:100,splitNumber:5,axisLine:{lineStyle:{width:10,color:[[1,'#e5e7eb']]}},progress:{show:true,width:10,roundCap:true,itemStyle:{color:'#d97706'}},pointer:{show:false},axisTick:{show:false},splitLine:{show:false},axisLabel:{show:false},detail:{valueAnimation:true,fontSize:24,fontWeight:700,offsetCenter:[0,'0%'],formatter:'{value}%'},title:{offsetCenter:[0,'64%'],fontSize:12,color:'#64748b'},data:[{value:Number(disk.toFixed(1)),name:'磁盘使用率'}]}];return {status:0,msg:'',data:Object.assign({},d,{recent_nodes:nodes,cluster:cluster,gauge_series:gauge})};"
+      },
+      "interval": 30000,
+      "body": [
+        {
+          "type": "grid",
+          "columns": [
+            {
+              "md": 3,
+              "body": {
+                "type": "panel",
+                "title": "节点总数",
+                "style": {
+                  "minHeight": "104px"
+                },
+                "body": "<div style='font-size:30px;font-weight:700;line-height:1.25'>${total_nodes}</div><div style='margin-top:6px;color:#64748b;font-size:12px;line-height:1.5'>在线 ${online_nodes} · 离线 ${offline_nodes}</div>"
+              }
+            },
+            {
+              "md": 3,
+              "body": {
+                "type": "panel",
+                "title": "异常节点",
+                "style": {
+                  "minHeight": "104px"
+                },
+                "body": "<div style='font-size:30px;font-weight:700;line-height:1.25;color:#d97706'>${offline_nodes + unknown_nodes}</div><div style='margin-top:6px;color:#64748b;font-size:12px;line-height:1.5'>未知/降级 ${unknown_nodes} · 停用 ${disabled_nodes}</div>"
+              }
+            },
+            {
+              "md": 3,
+              "body": {
+                "type": "panel",
+                "title": "运行中任务",
+                "style": {
+                  "minHeight": "104px"
+                },
+                "body": "<div style='font-size:30px;font-weight:700;line-height:1.25;color:#2563eb'>${running_tasks}</div><div style='margin-top:6px;color:#64748b;font-size:12px;line-height:1.5'>失败/部分成功 ${failed_tasks}</div>"
+              }
+            },
+            {
+              "md": 3,
+              "body": {
+                "type": "panel",
+                "title": "组别 / 标签",
+                "style": {
+                  "minHeight": "104px"
+                },
+                "body": "<div style='font-size:30px;font-weight:700;line-height:1.25'>${total_groups} / ${total_tags}</div><div style='margin-top:6px;color:#64748b;font-size:12px;line-height:1.5'>平铺组别与多标签</div>"
+              }
+            }
+          ]
+        },
+        {
+          "type": "panel",
+          "title": "资源水位",
+          "className": "mt-4",
+          "body": [
+            {
+              "type": "chart",
+              "height": 240,
+              "trackExpression": "${gauge_series}",
+              "config": {
+                "backgroundColor": "transparent",
+                "tooltip": {
+                  "trigger": "item"
+                },
+                "series": "${gauge_series}"
+              }
+            },
+            {
+              "type": "tpl",
+              "tpl": "<div style='display:flex;flex-wrap:wrap;gap:18px;justify-content:center;color:#475569;font-size:12px;line-height:1.6'><span>总核心 <b>${cluster.total_cores_text}</b></span><span>内存 <b>${cluster.memory_text}</b>（${cluster.memory_percent_text}）</span><span>磁盘 <b>${cluster.disk_text}</b>（${cluster.disk_percent_text}）</span><span>最近采集 <b>${cluster.last_sample_time}</b></span></div>"
+            }
+          ]
+        },
+        {
+          "type": "panel",
+          "title": "最近更新节点",
+          "className": "mt-4",
+          "body": {
+            "type": "table",
+            "source": "${recent_nodes}",
+            "columns": [
+              {
+                "name": "name",
+                "label": "节点",
+                "type": "tpl",
+                "tpl": "<div style='font-weight:600'>${name}</div><div style='font-size:12px;color:#94a3b8'>${agent_id}</div>",
+                "minWidth": 170
+              },
+              {
+                "name": "status",
+                "label": "状态",
+                "type": "mapping",
+                "map": {
+                  "ONLINE": "<span class='text-green-600'>在线</span>",
+                  "OFFLINE": "<span class='text-red-500'>离线</span>",
+                  "DEGRADED": "<span class='text-orange-500'>降级</span>",
+                  "UNKNOWN": "<span class='text-gray-400'>未知</span>",
+                  "DISABLED": "<span class='text-gray-400'>停用</span>"
+                },
+                "width": 90
+              },
+              {
+                "name": "ip_address",
+                "label": "IP 地址",
+                "type": "text",
+                "copyable": true,
+                "placeholder": "-",
+                "minWidth": 150
+              },
+              {
+                "name": "uptime_text",
+                "label": "运行时间",
+                "type": "tpl",
+                "tpl": "${uptime_text}",
+                "width": 120
+              },
+              {
+                "name": "cpu_percent",
+                "label": "CPU",
+                "type": "tpl",
+                "tpl": "<div style='display:flex;align-items:center;justify-content:space-between;gap:8px'><span style='font-weight:600'>${cpu_percent_text}</span><span style='color:#94a3b8;font-size:12px'>${cpu_cores_text}</span></div><div style='margin-top:5px;height:6px;border-radius:999px;background:#eef2f7;overflow:hidden'><div style='width:${cpu_bar}%;height:100%;border-radius:999px;background:${cpu_color}'></div></div>",
+                "minWidth": 150
+              },
+              {
+                "name": "memory_percent",
+                "label": "内存",
+                "type": "tpl",
+                "tpl": "<div style='display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#475569'><span>${memory_text}</span><span>${memory_percent_text}</span></div><div style='margin-top:5px;height:6px;border-radius:999px;background:#eef2f7;overflow:hidden'><div style='width:${memory_bar}%;height:100%;border-radius:999px;background:${memory_color}'></div></div>",
+                "minWidth": 190
+              },
+              {
+                "name": "disk_percent",
+                "label": "磁盘",
+                "type": "tpl",
+                "tpl": "<div style='display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#475569'><span>${disk_text}</span><span>${disk_percent_text}</span></div><div style='margin-top:5px;height:6px;border-radius:999px;background:#eef2f7;overflow:hidden'><div style='width:${disk_bar}%;height:100%;border-radius:999px;background:${disk_color}'></div></div>",
+                "minWidth": 190
+              },
+              {
+                "name": "agent_url",
+                "label": "Agent 地址",
+                "type": "text",
+                "copyable": true,
+                "minWidth": 200
+              },
+              {
+                "name": "last_success_time",
+                "label": "最近成功",
+                "type": "datetime",
+                "width": 170
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "type": "form",
       "name": "nm-overview-range",
       "wrapWithPanel": false,
       "data": {
         "range_hours": 24
       },
-      "target": "nm-overview,nm-overview-trends",
+      "target": "nm-overview-trends",
+      "submitOnChange": true,
       "resetAfterSubmit": false,
       "body": [
         {
-          "type": "panel",
-          "title": "监控范围",
-          "className": "mb-3",
-          "actions": [
+          "type": "flex",
+          "justify": "flex-end",
+          "alignItems": "center",
+          "className": "mb-2",
+          "items": [
             {
-              "type": "submit",
-              "label": "刷新图表",
-              "level": "primary",
-              "icon": "fa-solid fa-rotate"
-            }
-          ],
-          "body": {
-            "type": "grid",
-            "gap": "md",
-            "columns": [
-              {
-                "md": 8,
-                "body": {
-                  "type": "tpl",
-                  "tpl": "<div style='line-height:1.6;color:#64748b'>资源水位为在线节点实时快照；资源利用率与网络吞吐按启用节点在所选窗口内聚合。</div>"
-                }
+              "type": "select",
+              "name": "range_hours",
+              "label": "趋势时间范围",
+              "value": 24,
+              "style": {
+                "width": "180px"
               },
-              {
-                "md": 4,
-                "body": {
-                  "type": "select",
-                  "name": "range_hours",
-                  "label": "趋势时间范围",
-                  "value": 24,
-                  "options": [
-                    {
-                      "label": "近 1 小时",
-                      "value": 1
-                    },
-                    {
-                      "label": "近 6 小时",
-                      "value": 6
-                    },
-                    {
-                      "label": "近 24 小时",
-                      "value": 24
-                    },
-                    {
-                      "label": "近 7 天",
-                      "value": 168
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        },
-        {
-          "type": "service",
-          "name": "nm-overview",
-          "api": {
-            "method": "get",
-            "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/overview",
-            "adaptor": "var p=payload||{},d=p&&p.data?p.data:{},c=d.cluster||{};function num(v){var n=Number(v);return isFinite(n)?n:0;}function pct(v){return num(v).toFixed(1)+'%';}function clamp(v){return Math.max(0,Math.min(100,num(v)));}function bytes(v){var n=num(v);if(!n)return '-';var u=['B','KB','MB','GB','TB','PB'],i=0;while(n>=1024&&i<u.length-1){n=n/1024;i++;}return (i===0?n.toFixed(0):n.toFixed(1))+' '+u[i];}function uptime(v){var s=num(v);if(!s)return '-';var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),out=[];if(d)out.push(d+' 天');if(d||h)out.push(h+' 小时');out.push(m+' 分');return out.join(' ')||'-';}function color(v){var n=clamp(v);return n>=85?'#dc2626':n>=70?'#d97706':'#059669';}function fmtNode(n){n=Object.assign({},n);n.ip_text=n.ip_address||'-';n.ip_addresses_text=(Array.isArray(n.ip_addresses)&&n.ip_addresses.length?n.ip_addresses.join('、'):'-');n.uptime_text=uptime(n.uptime_seconds);n.cpu_cores_text=num(n.cpu_cores)>0?num(n.cpu_cores)+' 核':'-';n.cpu_percent_text=pct(n.cpu_percent);n.cpu_bar=clamp(n.cpu_percent).toFixed(0);n.cpu_color=color(n.cpu_percent);n.memory_text=num(n.memory_total_bytes)>0?bytes(n.memory_used_bytes)+' / '+bytes(n.memory_total_bytes):'-';n.memory_percent_text=pct(n.memory_percent);n.memory_bar=clamp(n.memory_percent).toFixed(0);n.memory_color=color(n.memory_percent);n.disk_text=num(n.disk_total_bytes)>0?bytes(n.disk_used_bytes)+' / '+bytes(n.disk_total_bytes):'-';n.disk_percent_text=pct(n.disk_percent);n.disk_bar=clamp(n.disk_percent).toFixed(0);n.disk_color=color(n.disk_percent);return n;}var nodes=(Array.isArray(d.recent_nodes)?d.recent_nodes:[]).map(fmtNode);var cpu=num(c.avg_cpu_percent),mem=num(c.memory_percent),disk=num(c.disk_percent);var cluster=Object.assign({},c,{total_cores_text:num(c.total_cores)+' 核',memory_text:num(c.memory_total_bytes)>0?bytes(c.memory_used_bytes)+' / '+bytes(c.memory_total_bytes):'-',memory_percent_text:pct(c.memory_percent),disk_text:num(c.disk_total_bytes)>0?bytes(c.disk_used_bytes)+' / '+bytes(c.disk_total_bytes):'-',disk_percent_text:pct(c.disk_percent),last_sample_time:c.last_sample_time||'-'});var gauge=[{type:'gauge',name:'CPU',center:['16.6%','58%'],radius:'72%',startAngle:210,endAngle:-30,min:0,max:100,splitNumber:5,axisLine:{lineStyle:{width:10,color:[[1,'#e5e7eb']]}},progress:{show:true,width:10,roundCap:true,itemStyle:{color:'#2563eb'}},pointer:{show:false},axisTick:{show:false},splitLine:{show:false},axisLabel:{show:false},detail:{valueAnimation:true,fontSize:24,fontWeight:700,offsetCenter:[0,'0%'],formatter:'{value}%'},title:{offsetCenter:[0,'64%'],fontSize:12,color:'#64748b'},data:[{value:Number(cpu.toFixed(1)),name:'CPU 平均'}]},{type:'gauge',name:'内存',center:['50%','58%'],radius:'72%',startAngle:210,endAngle:-30,min:0,max:100,splitNumber:5,axisLine:{lineStyle:{width:10,color:[[1,'#e5e7eb']]}},progress:{show:true,width:10,roundCap:true,itemStyle:{color:'#7c3aed'}},pointer:{show:false},axisTick:{show:false},splitLine:{show:false},axisLabel:{show:false},detail:{valueAnimation:true,fontSize:24,fontWeight:700,offsetCenter:[0,'0%'],formatter:'{value}%'},title:{offsetCenter:[0,'64%'],fontSize:12,color:'#64748b'},data:[{value:Number(mem.toFixed(1)),name:'内存使用率'}]},{type:'gauge',name:'磁盘',center:['83.4%','58%'],radius:'72%',startAngle:210,endAngle:-30,min:0,max:100,splitNumber:5,axisLine:{lineStyle:{width:10,color:[[1,'#e5e7eb']]}},progress:{show:true,width:10,roundCap:true,itemStyle:{color:'#d97706'}},pointer:{show:false},axisTick:{show:false},splitLine:{show:false},axisLabel:{show:false},detail:{valueAnimation:true,fontSize:24,fontWeight:700,offsetCenter:[0,'0%'],formatter:'{value}%'},title:{offsetCenter:[0,'64%'],fontSize:12,color:'#64748b'},data:[{value:Number(disk.toFixed(1)),name:'磁盘使用率'}]}];return {status:0,msg:'',data:Object.assign({},d,{recent_nodes:nodes,cluster:cluster,gauge_series:gauge})};"
-          },
-          "interval": 30000,
-          "body": [
-            {
-              "type": "grid",
-              "columns": [
+              "options": [
                 {
-                  "md": 3,
-                  "body": {
-                    "type": "panel",
-                    "title": "节点总数",
-                    "style": {
-                      "minHeight": "104px"
-                    },
-                    "body": "<div style='font-size:30px;font-weight:700;line-height:1.25'>${total_nodes}</div><div style='margin-top:6px;color:#64748b;font-size:12px;line-height:1.5'>在线 ${online_nodes} · 离线 ${offline_nodes}</div>"
-                  }
+                  "label": "近 1 小时",
+                  "value": 1
                 },
                 {
-                  "md": 3,
-                  "body": {
-                    "type": "panel",
-                    "title": "异常节点",
-                    "style": {
-                      "minHeight": "104px"
-                    },
-                    "body": "<div style='font-size:30px;font-weight:700;line-height:1.25;color:#d97706'>${offline_nodes + unknown_nodes}</div><div style='margin-top:6px;color:#64748b;font-size:12px;line-height:1.5'>未知/降级 ${unknown_nodes} · 停用 ${disabled_nodes}</div>"
-                  }
+                  "label": "近 6 小时",
+                  "value": 6
                 },
                 {
-                  "md": 3,
-                  "body": {
-                    "type": "panel",
-                    "title": "运行中任务",
-                    "style": {
-                      "minHeight": "104px"
-                    },
-                    "body": "<div style='font-size:30px;font-weight:700;line-height:1.25;color:#2563eb'>${running_tasks}</div><div style='margin-top:6px;color:#64748b;font-size:12px;line-height:1.5'>失败/部分成功 ${failed_tasks}</div>"
-                  }
+                  "label": "近 24 小时",
+                  "value": 24
                 },
                 {
-                  "md": 3,
-                  "body": {
-                    "type": "panel",
-                    "title": "组别 / 标签",
-                    "style": {
-                      "minHeight": "104px"
-                    },
-                    "body": "<div style='font-size:30px;font-weight:700;line-height:1.25'>${total_groups} / ${total_tags}</div><div style='margin-top:6px;color:#64748b;font-size:12px;line-height:1.5'>平铺组别与多标签</div>"
-                  }
+                  "label": "近 7 天",
+                  "value": 168
                 }
               ]
-            },
-            {
-              "type": "panel",
-              "title": "资源水位",
-              "className": "mt-4",
-              "body": [
-                {
-                  "type": "chart",
-                  "height": 240,
-                  "trackExpression": "${gauge_series}",
-                  "config": {
-                    "backgroundColor": "transparent",
-                    "tooltip": {
-                      "trigger": "item"
-                    },
-                    "series": "${gauge_series}"
-                  }
-                },
-                {
-                  "type": "tpl",
-                  "tpl": "<div style='display:flex;flex-wrap:wrap;gap:18px;justify-content:center;color:#475569;font-size:12px;line-height:1.6'><span>总核心 <b>${cluster.total_cores_text}</b></span><span>内存 <b>${cluster.memory_text}</b>（${cluster.memory_percent_text}）</span><span>磁盘 <b>${cluster.disk_text}</b>（${cluster.disk_percent_text}）</span><span>最近采集 <b>${cluster.last_sample_time}</b></span></div>"
-                }
-              ]
-            },
-            {
-              "type": "panel",
-              "title": "最近更新节点",
-              "className": "mt-4",
-              "body": {
-                "type": "table",
-                "source": "${recent_nodes}",
-                "columns": [
-                  {
-                    "name": "name",
-                    "label": "节点",
-                    "type": "tpl",
-                    "tpl": "<div style='font-weight:600'>${name}</div><div style='font-size:12px;color:#94a3b8'>${agent_id}</div>",
-                    "minWidth": 170
-                  },
-                  {
-                    "name": "status",
-                    "label": "状态",
-                    "type": "mapping",
-                    "map": {
-                      "ONLINE": "<span class='text-green-600'>在线</span>",
-                      "OFFLINE": "<span class='text-red-500'>离线</span>",
-                      "DEGRADED": "<span class='text-orange-500'>降级</span>",
-                      "UNKNOWN": "<span class='text-gray-400'>未知</span>",
-                      "DISABLED": "<span class='text-gray-400'>停用</span>"
-                    },
-                    "width": 90
-                  },
-                  {
-                    "name": "ip_address",
-                    "label": "IP 地址",
-                    "type": "text",
-                    "copyable": true,
-                    "placeholder": "-",
-                    "minWidth": 150
-                  },
-                  {
-                    "name": "uptime_text",
-                    "label": "运行时间",
-                    "type": "tpl",
-                    "tpl": "${uptime_text}",
-                    "width": 120
-                  },
-                  {
-                    "name": "cpu_percent",
-                    "label": "CPU",
-                    "type": "tpl",
-                    "tpl": "<div style='display:flex;align-items:center;justify-content:space-between;gap:8px'><span style='font-weight:600'>${cpu_percent_text}</span><span style='color:#94a3b8;font-size:12px'>${cpu_cores_text}</span></div><div style='margin-top:5px;height:6px;border-radius:999px;background:#eef2f7;overflow:hidden'><div style='width:${cpu_bar}%;height:100%;border-radius:999px;background:${cpu_color}'></div></div>",
-                    "minWidth": 150
-                  },
-                  {
-                    "name": "memory_percent",
-                    "label": "内存",
-                    "type": "tpl",
-                    "tpl": "<div style='display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#475569'><span>${memory_text}</span><span>${memory_percent_text}</span></div><div style='margin-top:5px;height:6px;border-radius:999px;background:#eef2f7;overflow:hidden'><div style='width:${memory_bar}%;height:100%;border-radius:999px;background:${memory_color}'></div></div>",
-                    "minWidth": 190
-                  },
-                  {
-                    "name": "disk_percent",
-                    "label": "磁盘",
-                    "type": "tpl",
-                    "tpl": "<div style='display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#475569'><span>${disk_text}</span><span>${disk_percent_text}</span></div><div style='margin-top:5px;height:6px;border-radius:999px;background:#eef2f7;overflow:hidden'><div style='width:${disk_bar}%;height:100%;border-radius:999px;background:${disk_color}'></div></div>",
-                    "minWidth": 190
-                  },
-                  {
-                    "name": "agent_url",
-                    "label": "Agent 地址",
-                    "type": "text",
-                    "copyable": true,
-                    "minWidth": 200
-                  },
-                  {
-                    "name": "last_success_time",
-                    "label": "最近成功",
-                    "type": "datetime",
-                    "width": 170
-                  }
-                ]
-              }
             }
           ]
-        },
-        {
-          "type": "service",
-          "name": "nm-overview-trends",
-          "api": {
-            "method": "get",
-            "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/overview/metrics",
-            "data": {
-              "hours": "${range_hours || 24}"
-            },
-            "adaptor": "var p=payload||{};if(p.status!==undefined&&p.status!==0){return {status:p.status,msg:p.msg||'趋势数据不可用'};}var rows=Array.isArray(p.data)?p.data:[];function two(n){return (n<10?'0':'')+n;}function label(v){var t=new Date(v);if(isNaN(t.getTime()))return v||'';var l=new Date(t.getTime()+28800000);return two(l.getUTCMonth()+1)+'-'+two(l.getUTCDate())+' '+two(l.getUTCHours())+':'+two(l.getUTCMinutes());}function pct(v){return Math.round(Number(v||0)*10)/10;}function mb(v){return Math.round(Number(v||0)/1048576*100)/100;}var labels=rows.map(function(r){return label(r.collect_time);});var util=[{name:'CPU %',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#2563eb'},itemStyle:{color:'#2563eb'},data:rows.map(function(r){return pct(r.cpu_percent);})},{name:'内存 %',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#7c3aed'},itemStyle:{color:'#7c3aed'},data:rows.map(function(r){return pct(r.memory_percent);})},{name:'磁盘 %',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#d97706'},itemStyle:{color:'#d97706'},data:rows.map(function(r){return pct(r.disk_percent);})}];var net=[{name:'接收 MB/s',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#059669'},itemStyle:{color:'#059669'},data:rows.map(function(r){return mb(r.net_rx_rate);})},{name:'发送 MB/s',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#2563eb'},itemStyle:{color:'#2563eb'},data:rows.map(function(r){return mb(r.net_tx_rate);})}];return {status:0,msg:'',data:{labels:labels,util_series:util,net_series:net,has_data:rows.length>0}};"
-          },
-          "interval": 30000,
-          "body": {
-            "type": "grid",
-            "gap": "md",
-            "columns": [
-              {
-                "md": 7,
-                "body": {
-                  "type": "panel",
-                  "title": "资源利用率趋势",
-                  "body": {
-                    "type": "chart",
-                    "height": 320,
-                    "trackExpression": "${util_series}",
-                    "config": {
-                      "backgroundColor": "transparent",
-                      "tooltip": {
-                        "trigger": "axis"
-                      },
-                      "legend": {
-                        "top": 0
-                      },
-                      "grid": {
-                        "left": 46,
-                        "right": 18,
-                        "top": 42,
-                        "bottom": 30
-                      },
-                      "xAxis": {
-                        "type": "category",
-                        "boundaryGap": false,
-                        "data": "${labels}",
-                        "axisLabel": {
-                          "hideOverlap": true
-                        }
-                      },
-                      "yAxis": {
-                        "type": "value",
-                        "min": 0,
-                        "max": 100,
-                        "axisLabel": {
-                          "formatter": "{value}%"
-                        }
-                      },
-                      "series": "${util_series}"
-                    }
-                  }
-                }
-              },
-              {
-                "md": 5,
-                "body": {
-                  "type": "panel",
-                  "title": "网络吞吐趋势",
-                  "body": {
-                    "type": "chart",
-                    "height": 320,
-                    "trackExpression": "${net_series}",
-                    "config": {
-                      "backgroundColor": "transparent",
-                      "tooltip": {
-                        "trigger": "axis"
-                      },
-                      "legend": {
-                        "top": 0
-                      },
-                      "grid": {
-                        "left": 54,
-                        "right": 18,
-                        "top": 42,
-                        "bottom": 30
-                      },
-                      "xAxis": {
-                        "type": "category",
-                        "boundaryGap": false,
-                        "data": "${labels}",
-                        "axisLabel": {
-                          "hideOverlap": true
-                        }
-                      },
-                      "yAxis": {
-                        "type": "value",
-                        "axisLabel": {
-                          "formatter": "{value} MB/s"
-                        }
-                      },
-                      "series": "${net_series}"
-                    }
-                  }
-                }
-              }
-            ]
-          }
         }
       ]
+    },
+    {
+      "type": "service",
+      "name": "nm-overview-trends",
+      "api": {
+        "method": "get",
+        "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/overview/metrics",
+        "data": {
+          "hours": "${range_hours || 24}"
+        },
+        "adaptor": "var p=payload||{};if(p.status!==undefined&&p.status!==0){return {status:p.status,msg:p.msg||'趋势数据不可用'};}var rows=Array.isArray(p.data)?p.data:[];function two(n){return (n<10?'0':'')+n;}function label(v){var t=new Date(v);if(isNaN(t.getTime()))return v||'';var l=new Date(t.getTime()+28800000);return two(l.getUTCMonth()+1)+'-'+two(l.getUTCDate())+' '+two(l.getUTCHours())+':'+two(l.getUTCMinutes());}function pct(v){return Math.round(Number(v||0)*10)/10;}function mb(v){return Math.round(Number(v||0)/1048576*100)/100;}var labels=rows.map(function(r){return label(r.collect_time);});var util=[{name:'CPU %',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#2563eb'},itemStyle:{color:'#2563eb'},data:rows.map(function(r){return pct(r.cpu_percent);})},{name:'内存 %',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#7c3aed'},itemStyle:{color:'#7c3aed'},data:rows.map(function(r){return pct(r.memory_percent);})},{name:'磁盘 %',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#d97706'},itemStyle:{color:'#d97706'},data:rows.map(function(r){return pct(r.disk_percent);})}];var net=[{name:'接收 MB/s',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#059669'},itemStyle:{color:'#059669'},data:rows.map(function(r){return mb(r.net_rx_rate);})},{name:'发送 MB/s',type:'line',smooth:true,showSymbol:false,areaStyle:{opacity:0.10},lineStyle:{width:2,color:'#2563eb'},itemStyle:{color:'#2563eb'},data:rows.map(function(r){return mb(r.net_tx_rate);})}];return {status:0,msg:'',data:{labels:labels,util_series:util,net_series:net,has_data:rows.length>0}};"
+      },
+      "interval": 30000,
+      "body": {
+        "type": "grid",
+        "gap": "md",
+        "columns": [
+          {
+            "md": 7,
+            "body": {
+              "type": "panel",
+              "title": "资源利用率趋势",
+              "body": {
+                "type": "chart",
+                "height": 320,
+                "trackExpression": "${util_series}",
+                "config": {
+                  "backgroundColor": "transparent",
+                  "tooltip": {
+                    "trigger": "axis"
+                  },
+                  "legend": {
+                    "top": 0
+                  },
+                  "grid": {
+                    "left": 46,
+                    "right": 18,
+                    "top": 42,
+                    "bottom": 30
+                  },
+                  "xAxis": {
+                    "type": "category",
+                    "boundaryGap": false,
+                    "data": "${labels}",
+                    "axisLabel": {
+                      "hideOverlap": true
+                    }
+                  },
+                  "yAxis": {
+                    "type": "value",
+                    "min": 0,
+                    "max": 100,
+                    "axisLabel": {
+                      "formatter": "{value}%"
+                    }
+                  },
+                  "series": "${util_series}"
+                }
+              }
+            }
+          },
+          {
+            "md": 5,
+            "body": {
+              "type": "panel",
+              "title": "网络吞吐趋势",
+              "body": {
+                "type": "chart",
+                "height": 320,
+                "trackExpression": "${net_series}",
+                "config": {
+                  "backgroundColor": "transparent",
+                  "tooltip": {
+                    "trigger": "axis"
+                  },
+                  "legend": {
+                    "top": 0
+                  },
+                  "grid": {
+                    "left": 54,
+                    "right": 18,
+                    "top": 42,
+                    "bottom": 30
+                  },
+                  "xAxis": {
+                    "type": "category",
+                    "boundaryGap": false,
+                    "data": "${labels}",
+                    "axisLabel": {
+                      "hideOverlap": true
+                    }
+                  },
+                  "yAxis": {
+                    "type": "value",
+                    "axisLabel": {
+                      "formatter": "{value} MB/s"
+                    }
+                  },
+                  "series": "${net_series}"
+                }
+              }
+            }
+          }
+        ]
+      }
     },
     {
       "type": "alert",

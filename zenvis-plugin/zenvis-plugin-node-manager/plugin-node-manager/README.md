@@ -7,10 +7,10 @@
 | 项目 | 内容 |
 | --- | --- |
 | 包名 | `com.coolxer.plugin.node.manager` |
-| 版本 | 1.0.1 |
+| 版本 | 1.0.0 |
 | 节点类型 | 首版仅 `HOST`，预留 `GATEWAY` / `ROUTER` / `OTHER` |
 | 菜单 | “节点管理器配置” `POLICY_CONFIG`、“节点管理器” `LOW_CODE_APP`，共享应用索引 |
-| 动态 API | `03_api/extend-node-manager-1.0.1.jar`（薄 JAR） |
+| 动态 API | `03_api/extend-node-manager-1.0.0.jar`（薄 JAR） |
 | Agent | `04_ui/html-page/node-manager/downloads/` 下 5 个平台二进制 + `SHA256SUMS` |
 
 ## 使用顺序

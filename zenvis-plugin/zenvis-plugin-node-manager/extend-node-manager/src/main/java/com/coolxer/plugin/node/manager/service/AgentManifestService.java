@@ -10,7 +10,7 @@ import java.util.List;
 @Service
 public class AgentManifestService {
 
-    private static final String VERSION = "1.0.1";
+    private static final String VERSION = "1.0.0";
     private static final String DOWNLOAD_PATH =
             "/zenvis/html-page/com.coolxer.plugin.node.manager/node-manager/downloads/";
 

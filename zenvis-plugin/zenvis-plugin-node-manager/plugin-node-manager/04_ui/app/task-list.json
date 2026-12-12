@@ -683,8 +683,11 @@
                         "size": "xl",
                         "body": {
                           "type": "service",
-                          "api": "get:/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/${id}",
-                          "adaptor": "var d=payload&&payload.data?payload.data:{};function n(v){var x=Number(v);return isFinite(x)?x:0;}function b(v){var x=n(v);if(!x)return '-';var u=['B','KB','MB','GB','TB'],i=0;while(x>=1024&&i<u.length-1){x=x/1024;i++;}return (i===0?x.toFixed(0):x.toFixed(1))+' '+u[i];}function t(v){if(!v)return '-';var x=new Date(v);return isNaN(x.getTime())?'-':x.toLocaleString();}function dur(v){var ms=n(v);if(!ms)return '-';var s=Math.round(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),q=s%60,o=[];if(h)o.push(h+' 小时');if(h||m)o.push(m+' 分');o.push(q+' 秒');return o.join(' ');}function st(s){var m={PENDING:'等待执行',RUNNING:'执行中',SUCCESS:'成功',PARTIAL_SUCCESS:'部分成功',FAILED:'失败',TIMEOUT:'超时',CANCELED:'已取消',SKIPPED:'已跳过'};return m[s]||s||'-';}function tr(s){var m={CRON:'周期',ONCE:'定时',MANUAL:'手动',RETRY:'重试',TERMINAL:'终端'};return m[s]||s||'-';}function tt(s){var m={COMMAND:'命令',SCRIPT:'脚本',FILE_DISTRIBUTION:'文件下发'};return m[s]||s||'-';}var em={RUN_CREATED:'执行创建',RUN_STARTED:'开始执行',TARGET_STARTED:'节点开始',AGENT_JOB_CREATED:'Agent 作业创建',AGENT_JOB_RUNNING:'Agent 作业运行',FILE_UPLOAD_STARTED:'文件上传开始',FILE_UPLOAD_COMPLETED:'文件上传完成',TARGET_FINISHED:'节点结束',TARGET_SKIPPED:'节点跳过',RUN_FINISHED:'执行结束',RUN_CANCEL_REQUESTED:'取消请求',RETRY_CREATED:'重试创建'};d.status_text=st(d.status);d.trigger_text=tr(d.trigger_type);d.task_type_text=tt(d.task_type);d.duration_text=dur(d.duration_ms);d.start_text=t(d.start_time);d.finish_text=t(d.finish_time);d.create_text=t(d.create_time);d.target_text=n(d.success_targets)+'/'+n(d.total_targets)+' 成功，'+n(d.failed_targets)+' 失败';d.file_text=d.file&&d.file.file_name?d.file.file_name+' ('+b(d.file.size)+')':'-';d.timeline=(d.events||[]).map(function(e){return {time:t(e.create_time),title:(em[e.event_type]||e.event_type||'事件')+(e.node_name?' · '+e.node_name:''),detail:e.message||''};});d.targets=(d.targets||[]).map(function(x){x=Object.assign({},x);x.status_text=st(x.status);x.duration_text=dur(x.duration_ms);x.finished_text=t(x.finished_at);x.exit_code=x.result&&x.result.exit_code!==undefined&&x.result.exit_code!==null?x.result.exit_code:'-';x.stdout_text=x.result&&x.result.stdout?x.result.stdout:'-';x.stderr_text=x.result&&x.result.stderr?x.result.stderr:'-';x.truncated_text=x.result&&x.result.truncated?'是':'否';x.agent_status=x.result&&x.result.agent_status?x.result.agent_status:'-';x.destination=x.result&&x.result.destination?x.result.destination:'-';x.bytes_text=x.result&&x.result.bytes!==undefined&&x.result.bytes!==null?b(x.result.bytes):'-';x.agent_upload_id=x.result&&x.result.agent_upload_id?x.result.agent_upload_id:'-';x.agent_created=t(x.result&&x.result.agent_created_at);x.agent_started=t(x.result&&x.result.agent_started_at);x.agent_finished=t(x.result&&x.result.agent_finished_at);x.file_task=d.task_type==='FILE_DISTRIBUTION';return x;});return {status:0,msg:'',data:d};",
+                          "api": {
+                            "method": "get",
+                            "url": "/zenvis/api/v1/plugin/com.coolxer.plugin.node.manager/tasks/${id}",
+                            "adaptor": "var d=payload&&payload.data?payload.data:{};function n(v){var x=Number(v);return isFinite(x)?x:0;}function b(v){var x=n(v);if(!x)return '-';var u=['B','KB','MB','GB','TB'],i=0;while(x>=1024&&i<u.length-1){x=x/1024;i++;}return (i===0?x.toFixed(0):x.toFixed(1))+' '+u[i];}function t(v){if(!v)return '-';var x=new Date(v);return isNaN(x.getTime())?'-':x.toLocaleString();}function dur(v){var ms=n(v);if(!ms)return '-';var s=Math.round(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),q=s%60,o=[];if(h)o.push(h+' 小时');if(h||m)o.push(m+' 分');o.push(q+' 秒');return o.join(' ');}function st(s){var m={PENDING:'等待执行',RUNNING:'执行中',SUCCESS:'成功',PARTIAL_SUCCESS:'部分成功',FAILED:'失败',TIMEOUT:'超时',CANCELED:'已取消',SKIPPED:'已跳过'};return m[s]||s||'-';}function tr(s){var m={CRON:'周期',ONCE:'定时',MANUAL:'手动',RETRY:'重试',TERMINAL:'终端'};return m[s]||s||'-';}function tt(s){var m={COMMAND:'命令',SCRIPT:'脚本',FILE_DISTRIBUTION:'文件下发'};return m[s]||s||'-';}var em={RUN_CREATED:'执行创建',RUN_STARTED:'开始执行',TARGET_STARTED:'节点开始',AGENT_JOB_CREATED:'Agent 作业创建',AGENT_JOB_RUNNING:'Agent 作业运行',FILE_UPLOAD_STARTED:'文件上传开始',FILE_UPLOAD_COMPLETED:'文件上传完成',TARGET_FINISHED:'节点结束',TARGET_SKIPPED:'节点跳过',RUN_FINISHED:'执行结束',RUN_CANCEL_REQUESTED:'取消请求',RETRY_CREATED:'重试创建'};function tx(v){return v===undefined||v===null||v===''?'-':String(v);}function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');}d.status_text=st(d.status);d.trigger_text=tr(d.trigger_type);d.task_type_text=tt(d.task_type);d.duration_text=dur(d.duration_ms);d.start_text=t(d.start_time);d.finish_text=t(d.finish_time);d.create_text=t(d.create_time);d.target_text=n(d.success_targets)+'/'+n(d.total_targets)+' 成功，'+n(d.failed_targets)+' 失败';d.file_text=d.file&&d.file.file_name?d.file.file_name+' ('+b(d.file.size)+')':'-';var pl=d.payload||{};d.command_text=tx(pl.command);d.command_html=esc(d.command_text);d.script_text=tx(pl.script_content);d.script_html=esc(d.script_text);d.interpreter_text=tx(pl.interpreter);d.args_text=Array.isArray(pl.args)&&pl.args.length?pl.args.join(' '):'-';d.cwd_text=tx(pl.cwd);d.timeout_text=pl.timeout_seconds!==undefined&&pl.timeout_seconds!==null?n(pl.timeout_seconds)+' 秒':'-';d.env_text=pl.env&&typeof pl.env==='object'&&Object.keys(pl.env).length?Object.keys(pl.env).map(function(k){return k+'='+pl.env[k];}).join('；'):'-';d.file_name_text=d.file&&d.file.file_name?d.file.file_name:'-';d.file_size_text=b(d.file&&d.file.size);d.target_path_text=tx(pl.target_path);d.file_mode_text=tx(pl.file_mode);d.overwrite_text=pl.overwrite?'是':'否';d.timeline=(d.events||[]).map(function(e){return {time:t(e.create_time),title:(em[e.event_type]||e.event_type||'事件')+(e.node_name?' · '+e.node_name:''),detail:e.message||''};});d.targets=(d.targets||[]).map(function(x){x=Object.assign({},x);x.status_text=st(x.status);x.duration_text=dur(x.duration_ms);x.finished_text=t(x.finished_at);x.exit_code=x.result&&x.result.exit_code!==undefined&&x.result.exit_code!==null?x.result.exit_code:'-';x.stdout_text=x.result&&x.result.stdout?x.result.stdout:'-';x.stderr_text=x.result&&x.result.stderr?x.result.stderr:'-';x.truncated_text=x.result&&x.result.truncated?'是':'否';x.agent_status=x.result&&x.result.agent_status?x.result.agent_status:'-';x.destination=x.result&&x.result.destination?x.result.destination:'-';x.bytes_text=x.result&&x.result.bytes!==undefined&&x.result.bytes!==null?b(x.result.bytes):'-';x.agent_upload_id=x.result&&x.result.agent_upload_id?x.result.agent_upload_id:'-';x.agent_created=t(x.result&&x.result.agent_created_at);x.agent_started=t(x.result&&x.result.agent_started_at);x.agent_finished=t(x.result&&x.result.agent_finished_at);x.file_task=d.task_type==='FILE_DISTRIBUTION';return x;});return {status:0,msg:'',data:d};"
+                          },
                           "body": [
                             {
                               "type": "property",
@@ -737,6 +740,100 @@
                                 {
                                   "label": "重试来源",
                                   "content": "${retry_of_task_id|default:'-'}"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "panel",
+                              "title": "任务内容",
+                              "className": "mt-3",
+                              "body": [
+                                {
+                                  "type": "tpl",
+                                  "visibleOn": "${task_type === 'COMMAND'}",
+                                  "tpl": "<div style='margin-bottom:6px;color:#64748b;font-size:12px'>命令</div><pre style='max-height:180px;overflow:auto;background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;white-space:pre-wrap;word-break:break-all;font-size:12px;margin:0'>${command_html}</pre>"
+                                },
+                                {
+                                  "type": "property",
+                                  "column": 2,
+                                  "visibleOn": "${task_type === 'COMMAND'}",
+                                  "items": [
+                                    {
+                                      "label": "参数",
+                                      "content": "${args_text}"
+                                    },
+                                    {
+                                      "label": "工作目录",
+                                      "content": "${cwd_text}"
+                                    },
+                                    {
+                                      "label": "超时",
+                                      "content": "${timeout_text}"
+                                    },
+                                    {
+                                      "label": "环境变量",
+                                      "content": "${env_text}"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "tpl",
+                                  "visibleOn": "${task_type === 'SCRIPT'}",
+                                  "tpl": "<div style='margin-bottom:6px;color:#64748b;font-size:12px'>脚本内容</div><pre style='max-height:320px;overflow:auto;background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;white-space:pre-wrap;word-break:break-all;font-size:12px;margin:0'>${script_html}</pre>"
+                                },
+                                {
+                                  "type": "property",
+                                  "column": 2,
+                                  "visibleOn": "${task_type === 'SCRIPT'}",
+                                  "items": [
+                                    {
+                                      "label": "解释器",
+                                      "content": "${interpreter_text}"
+                                    },
+                                    {
+                                      "label": "参数",
+                                      "content": "${args_text}"
+                                    },
+                                    {
+                                      "label": "工作目录",
+                                      "content": "${cwd_text}"
+                                    },
+                                    {
+                                      "label": "超时",
+                                      "content": "${timeout_text}"
+                                    },
+                                    {
+                                      "label": "环境变量",
+                                      "content": "${env_text}"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "property",
+                                  "column": 2,
+                                  "visibleOn": "${task_type === 'FILE_DISTRIBUTION'}",
+                                  "items": [
+                                    {
+                                      "label": "文件名",
+                                      "content": "${file_name_text}"
+                                    },
+                                    {
+                                      "label": "文件大小",
+                                      "content": "${file_size_text}"
+                                    },
+                                    {
+                                      "label": "目标路径",
+                                      "content": "${target_path_text}"
+                                    },
+                                    {
+                                      "label": "文件权限",
+                                      "content": "${file_mode_text}"
+                                    },
+                                    {
+                                      "label": "覆盖已存在",
+                                      "content": "${overwrite_text}"
+                                    }
+                                  ]
                                 }
                               ]
                             },

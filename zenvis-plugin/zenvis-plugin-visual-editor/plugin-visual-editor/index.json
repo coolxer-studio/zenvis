@@ -1,0 +1,8 @@
+{
+  "name": "可视化编辑器",
+  "package_name": "com.coolxer.plugin.visualeditor",
+  "version": "1.0.0",
+  "description": "纯浏览器端可视化页面编辑器：通过拖拽组件搭建页面，在线预览、复制、导入和导出页面 JSON，修改内容自动保存在浏览器本地，适合快速制作与调整 AMIS 页面配置。",
+  "author": "CoolXer",
+  "icon": "icon.png"
+}

@@ -1,0 +1,7 @@
+[
+  {
+    "name": "数据推送编辑器",
+    "type": "HTML_PAGE",
+    "params": "/zenvis/html-page/com.coolxer.plugin.vectum.editor/vector-config-builder/index.html"
+  }
+]

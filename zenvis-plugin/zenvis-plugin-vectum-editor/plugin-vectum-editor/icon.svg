@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#12294d"/>
+      <stop offset="1" stop-color="#071326"/>
+    </linearGradient>
+    <linearGradient id="flow" x1="168" y1="256" x2="344" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="0.5" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="source" x1="80" y1="200" x2="160" y2="312" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1d4f7a"/>
+      <stop offset="1" stop-color="#0d2744"/>
+    </linearGradient>
+    <linearGradient id="transform" x1="216" y1="200" x2="296" y2="312" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#493178"/>
+      <stop offset="1" stop-color="#21183f"/>
+    </linearGradient>
+    <linearGradient id="sink" x1="352" y1="200" x2="432" y2="312" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#17614f"/>
+      <stop offset="1" stop-color="#0b2f2a"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#020817" flood-opacity="0.55"/>
+    </filter>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <g opacity="0.22" stroke="#5b8bc7" stroke-width="2">
+    <path d="M64 128h384M64 192h384M64 256h384M64 320h384M64 384h384"/>
+    <path d="M128 64v384M192 64v384M256 64v384M320 64v384M384 64v384"/>
+  </g>
+  <g filter="url(#shadow)">
+    <path d="M168 256h176" stroke="#243d63" stroke-width="28" stroke-linecap="round"/>
+    <path d="M168 256h176" stroke="url(#flow)" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="208" cy="256" r="8" fill="#e0f2fe"/>
+    <circle cx="256" cy="256" r="8" fill="#ede9fe"/>
+    <circle cx="304" cy="256" r="8" fill="#d1fae5"/>
+    <rect x="72" y="196" width="96" height="120" rx="24" fill="url(#source)" stroke="#38bdf8" stroke-width="8"/>
+    <rect x="208" y="196" width="96" height="120" rx="24" fill="url(#transform)" stroke="#a78bfa" stroke-width="8"/>
+    <rect x="344" y="196" width="96" height="120" rx="24" fill="url(#sink)" stroke="#34d399" stroke-width="8"/>
+  </g>
+  <g filter="url(#glow)">
+    <ellipse cx="120" cy="228" rx="28" ry="12" fill="#7dd3fc"/>
+    <path d="M92 228v36c0 7 12.5 12 28 12s28-5 28-12v-36" fill="none" stroke="#7dd3fc" stroke-width="10"/>
+    <path d="M92 246c0 7 12.5 12 28 12s28-5 28-12" fill="none" stroke="#bae6fd" stroke-width="7" opacity="0.8"/>
+    <path d="M256 214l-26 46h22l-8 38 34-54h-23l10-30z" fill="#ddd6fe" stroke="#a78bfa" stroke-width="5" stroke-linejoin="round"/>
+    <rect x="374" y="222" width="36" height="28" rx="6" fill="none" stroke="#6ee7b7" stroke-width="9"/>
+    <path d="M366 266h52M418 266l-15-14M418 266l-15 14" fill="none" stroke="#6ee7b7" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M384 286v14h24" fill="none" stroke="#d1fae5" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+  </g>
+</svg>

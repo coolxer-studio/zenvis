@@ -1,0 +1,8 @@
+{
+  "name": "数据推送可视化编辑器",
+  "package_name": "com.coolxer.plugin.vectum.editor",
+  "version": "1.0.0",
+  "description": "纯浏览器端的数据推送（Vectum/Vector）配置可视化编辑器，支持数据源、转换和输出端画布编排，YAML/JSON/TOML 代码编辑、导入导出与本地 schema 校验，配置不上传平台。",
+  "author": "CoolXer",
+  "icon": "icon.png"
+}

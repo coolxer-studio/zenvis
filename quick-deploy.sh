@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 
 readonly DEFAULT_REPO_URL="https://gitee.com/coolxer-studio/zenvis.git"
-readonly DEFAULT_REPO_BRANCH="main"
+readonly DEFAULT_REPO_BRANCH="feature/1.1.6.alpha"
 readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-}")" && pwd -P)"
 
 REPO_URL="${ZENVIS_REPO_URL:-$DEFAULT_REPO_URL}"

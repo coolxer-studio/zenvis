@@ -6,7 +6,8 @@
 
 - `create-zenvis-plugin`：根据数据字典或集成规范创建、更新、校验和打包 ZenVis 插件；
 - `vectum-data-integration`：处理 Vector 数据接入、配置与校验；
-- `zenvis-issue-workflow`：按需归纳 GitHub / Gitee issue，人工审核后再逐个修复、提交、推送并关闭。
+- `zenvis-issue-workflow`：按需归纳 GitHub / Gitee issue，人工审核后再逐个修复、提交、推送并关闭；
+- `zenvis-content-distribution`：生成和审核文章，更新官网文档并创建公众号草稿。
 
 它不属于 ZenVis 后端运行时插件，也不会被后端插件安装器或 `deploy/open_config/skill_config` 自动扫描：
 
@@ -31,6 +32,17 @@ agent-skills/
 │   ├── SKILL.md
 │   ├── agents/
 │   └── references/
+├── zenvis-content-distribution/
+│   ├── SKILL.md
+│   ├── agents/
+│   │   └── openai.yaml
+│   ├── references/
+│   │   ├── article-playbook.md
+│   │   └── wechat-draft.md
+│   ├── scripts/
+│   │   └── zenvis_content_distribution.py
+│   └── tests/
+│       └── test_zenvis_content_distribution.py
 └── zenvis-issue-workflow/
     ├── SKILL.md
     ├── agents/
@@ -45,10 +57,13 @@ agent-skills/
 - `agents/openai.yaml`：客户端展示名称、简短说明和默认提示词。
 - `scripts/zenvis_issue.py`：该 Skill 的实现脚本，使用 Python 3 标准库。
 - `tests/test_zenvis_issue.py`：该 Skill 的自动化测试，随 Skill 一起维护。
+- `scripts/zenvis_content_distribution.py`：文章计划、官网部署和公众号草稿脚本，使用 Python 3 标准库。
 
 技能内容以 Markdown 和 YAML 为主。`zenvis-issue-workflow` 的脚本和测试全部位于技能目录内，不再依赖根仓库 `scripts/`；其他技能按自身说明执行校验。技能质量依赖于说明完整性、引用路径有效性，以及与当前后端、前端和插件代码的一致性。
 
 `zenvis-issue-workflow` 的报告阶段只读取 issue 和仓库上下文；只有维护者明确授权修复后，才按最终编辑版报告逐个 issue 修改代码。修改和测试完成后默认只输出提交命令；只有明确授权提交时才创建本地 commit，推送需要单独授权。流程、凭据和故障恢复见 [Issue 归纳与修复工作流](/07-开发指南/issue-workflow.md)。
+
+`zenvis-content-distribution` 支持已有稿件、主题或提纲、以及版本发布说明三种素材来源。文章统一写入 `doc/11-文章分享/`，图片写入对应 `assets/<slug>/`。`prepare` 只生成本地计划和 HTML 预览；官网部署与公众号草稿分别要求确认码，公众号只调用草稿接口，不执行群发或直接发布。
 
 ## 上下游关系
 
@@ -80,6 +95,7 @@ zenvis-plugin 根插件目录或 zenvis-plugin-* 子工作树
 - `references/` 下的文档必须被 `SKILL.md` 引用，避免出现本地独有的孤立文件。
 - 修改前先检查根工作树及目标插件独立工作树的 `git status`，避免把其他项目的未提交内容带入交付。
 - 技能引用当前仓库路径时使用可追踪的项目相对路径，不引用个人绝对路径、临时目录或真实凭据。
+- 内容分发依赖 `doc_server` 的免密钥 SSH 配置；公众号发布需要在 `.zenvis/.env` 或进程环境中提供 `ZENVIS_WECHAT_APPID` 和 `ZENVIS_WECHAT_APPSECRET`，并在微信公众平台配置 API IP 白名单。仓库不得保存真实值。
 
 ## 开发与维护流程
 
@@ -133,6 +149,14 @@ interface:
 
 `default_prompt` 中的技能名必须与 front matter 的 `name` 一致。
 
+### 5. 内容分发的发布边界
+
+- 文章、配图、索引和侧边栏必须先完成本地编辑和审核，再生成发布计划。
+- `prepare` 不访问 SSH 或微信 API，只写入被忽略的 `.zenvis/publishing/<slug>/` 状态和预览。
+- 官网部署使用 `scp -r doc doc_server:/usr/share/zenvis-page`，不删除远端多余文件；部署后必须验证远端文章和站点 HTTP 状态。
+- 公众号只调用稳定 token、素材上传和 `draft/add`，不调用群发或发布接口。文章、元数据或图片变化会使旧确认失效。
+- 任何真实 AppSecret、access token、客户敏感内容或未脱敏日志都不得进入文章、预览、计划、测试和提交。
+
 ## 核心工作流
 
 ### 契约矩阵
@@ -180,6 +204,14 @@ interface:
 5. 技能要求解析所有 JSON/YAML，并检查实体、Vector、UI 和菜单的标识对齐。
 6. 技能要求执行目标插件 API 测试、Vector 校验和归档检查，不把静态检查描述为真实环境联调。
 7. 不在技能中加入真实凭据、客户敏感数据或仅适用于单一插件的临时值。
+
+内容分发技能的自动化验证：
+
+```bash
+python3 -m unittest discover -s agent-skills/zenvis-content-distribution/tests -v
+```
+
+静态检查还应覆盖 `SKILL.md` front matter、`agents/openai.yaml`、Markdown 代码块和本地引用；真实 `scp`、公众号 API 与图片生成需要在获得明确授权后另行验证。
 
 ## 扩展点
 

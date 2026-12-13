@@ -103,5 +103,6 @@
     - [工单工具](/08-API参考/MCPtool/工单工具.md)
     - [权限审批与运行约束](/08-API参考/MCPtool/权限审批与运行约束.md)
 
+- [文章分享](/11-文章分享/README.md)
 - [Issue 报告](/09-issue-reports/README.md)
 - [版本发布](/10-版本发布/README.md)

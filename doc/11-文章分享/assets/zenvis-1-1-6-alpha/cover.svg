@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="400" viewBox="0 0 940 400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#081225"/>
+      <stop offset="0.52" stop-color="#15233a"/>
+      <stop offset="1" stop-color="#0b1830"/>
+    </linearGradient>
+    <radialGradient id="glowBlue" cx="0.68" cy="0.44" r="0.58">
+      <stop offset="0" stop-color="#2f5ee5" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#2f5ee5" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#2f5ee5" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowTeal" cx="0.82" cy="0.7" r="0.42">
+      <stop offset="0" stop-color="#0f9fa3" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#0f9fa3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f5ee5" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#0f9fa3" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="panelLight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7ea0ff" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#2f5ee5" stop-opacity="0.1"/>
+    </linearGradient>
+    <linearGradient id="stream" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2f5ee5" stop-opacity="0"/>
+      <stop offset="0.45" stop-color="#5b86ff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#0f9fa3" stop-opacity="0.1"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#ffffff" stroke-opacity="0.04" stroke-width="1"/>
+    </pattern>
+    <filter id="soft" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#020814" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <rect width="940" height="400" fill="url(#bg)"/>
+  <rect width="940" height="400" fill="url(#grid)"/>
+  <rect width="940" height="400" fill="url(#glowBlue)"/>
+  <rect width="940" height="400" fill="url(#glowTeal)"/>
+
+  <g fill="none" stroke="#2f5ee5" stroke-opacity="0.16">
+    <circle cx="250" cy="205" r="126" stroke-width="1"/>
+    <circle cx="250" cy="205" r="188" stroke-width="1"/>
+    <circle cx="250" cy="205" r="252" stroke-width="1"/>
+  </g>
+  <ellipse cx="188" cy="320" rx="250" ry="80" fill="#0f9fa3" opacity="0.06" filter="url(#soft)"/>
+  <path d="M-20 336 C 120 246, 252 360, 430 250" fill="none" stroke="url(#stream)" stroke-width="1.4" stroke-dasharray="3 8"/>
+  <path d="M-20 76 C 132 146, 240 54, 410 120" fill="none" stroke="url(#stream)" stroke-width="1.2" stroke-dasharray="3 9" opacity="0.7"/>
+
+  <g filter="url(#shadow)">
+    <rect x="612" y="126" width="218" height="154" rx="26" fill="url(#panel)" stroke="#6f92ff" stroke-opacity="0.45"/>
+    <rect x="634" y="108" width="176" height="126" rx="22" fill="#0f9fa3" opacity="0.1" stroke="#0f9fa3" stroke-opacity="0.32"/>
+    <rect x="654" y="148" width="146" height="112" rx="18" fill="url(#panelLight)" stroke="#9bb4ff" stroke-opacity="0.5"/>
+    <rect x="676" y="170" width="66" height="8" rx="4" fill="#c9d6ff" opacity="0.85"/>
+    <rect x="676" y="188" width="98" height="8" rx="4" fill="#8ea9ff" opacity="0.55"/>
+    <rect x="676" y="206" width="52" height="8" rx="4" fill="#22c7c4" opacity="0.9"/>
+    <circle cx="772" cy="174" r="6" fill="#22c7c4"/>
+    <circle cx="772" cy="206" r="4" fill="#7ea0ff" opacity="0.8"/>
+    <rect x="676" y="232" width="108" height="6" rx="3" fill="#ffffff" opacity="0.16"/>
+  </g>
+
+  <g fill="none" stroke="#5b86ff" stroke-opacity="0.45" stroke-width="1.3">
+    <path d="M512 96 C 566 96, 582 142, 624 154"/>
+    <path d="M850 116 C 812 116, 802 144, 786 166"/>
+    <path d="M876 276 C 828 270, 824 236, 808 220"/>
+    <path d="M556 310 C 596 310, 612 270, 640 248"/>
+    <path d="M748 78 C 748 112, 738 128, 728 144"/>
+  </g>
+  <g fill="#22c7c4">
+    <circle cx="512" cy="96" r="3"/>
+    <circle cx="850" cy="116" r="3"/>
+    <circle cx="876" cy="276" r="2.5"/>
+    <circle cx="556" cy="310" r="2.5"/>
+    <circle cx="748" cy="78" r="2"/>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="486" y="68" width="54" height="54" rx="16" fill="#2f5ee5" opacity="0.28" stroke="#7ea0ff" stroke-opacity="0.55"/>
+    <circle cx="513" cy="95" r="10" fill="none" stroke="#a9beff" stroke-width="2" opacity="0.9"/>
+    <circle cx="513" cy="95" r="3" fill="#22c7c4"/>
+
+    <rect x="824" y="88" width="62" height="62" rx="18" fill="#0f9fa3" opacity="0.22" stroke="#39d3d0" stroke-opacity="0.45"/>
+    <rect x="842" y="106" width="26" height="7" rx="3.5" fill="#b9f2f0" opacity="0.8"/>
+    <rect x="842" y="121" width="18" height="7" rx="3.5" fill="#5ce0dd" opacity="0.8"/>
+    <circle cx="868" cy="124" r="4" fill="#2f5ee5"/>
+
+    <rect x="852" y="252" width="48" height="48" rx="14" fill="#2f5ee5" opacity="0.22" stroke="#7ea0ff" stroke-opacity="0.5"/>
+    <path d="M864 276 H888 M876 264 V288" stroke="#c9d6ff" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+
+    <rect x="530" y="286" width="44" height="44" rx="13" fill="#0f9fa3" opacity="0.2" stroke="#39d3d0" stroke-opacity="0.4"/>
+    <circle cx="552" cy="308" r="7" fill="none" stroke="#b9f2f0" stroke-width="2" opacity="0.85"/>
+
+    <rect x="728" y="58" width="36" height="36" rx="11" fill="#2f5ee5" opacity="0.2" stroke="#7ea0ff" stroke-opacity="0.45"/>
+    <circle cx="746" cy="76" r="4" fill="#22c7c4"/>
+  </g>
+
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.08">
+    <circle cx="692" cy="202" r="152" stroke-width="1"/>
+    <circle cx="692" cy="202" r="196" stroke-width="1" stroke-dasharray="2 8"/>
+  </g>
+  <path d="M900 0 C 812 72, 828 168, 940 196" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1.2"/>
+  <path d="M0 0 L 250 0 L 120 400 L 0 400 Z" fill="#ffffff" opacity="0.015"/>
+</svg>

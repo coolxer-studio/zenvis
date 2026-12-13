@@ -1,0 +1,5 @@
+interface:
+  display_name: "ZenVis 内容分发"
+  short_description: "生成和审核各类分享文章，部署官网文档并创建公众号草稿"
+  default_prompt: "使用 $zenvis-content-distribution 根据我提供的主题或稿件生成文章，经我确认后更新官网并创建公众号草稿。"
+

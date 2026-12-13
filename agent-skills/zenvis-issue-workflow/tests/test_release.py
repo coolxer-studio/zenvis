@@ -45,12 +45,37 @@ def run_git(root, *args, check=True):
 def write_release_fixture(root: Path, version: str = "1.1.5.alpha") -> None:
     branch = f"feature/{version}"
     files = {
+        ".gitignore": "/.zenvis/\n/deploy/offline/\n",
+        "LICENSE": "Apache License 2.0\n",
         "deploy/.env.example": f"ARCH=amd64\nZENVIS_VERSION={version}\nVECTUM_VERSION=1.0.2\n",
-        "zenvis-backend/build.sh": f'#!/bin/bash\nIMAGE_TAG="{version}"\n',
-        "zenvis-frontend/build.sh": f'#!/bin/bash\nIMAGE_TAG="{version}"\n',
+        "deploy/docker-compose.yml": "services:\n  backend:\n    image: zenvis-backend\n",
+        "deploy/config/zenvis-backend/config/application.properties": "zenvis.version=${ZENVIS_VERSION}\n",
+        "deploy/open_config/menu_config/index.json": '{"menus": []}\n',
+        "zenvis-backend/build.sh": (
+            "#!/bin/bash\n"
+            'IMAGE_TAG="${ZENVIS_VERSION:-1.0.0}"\n'
+        ),
+        "zenvis-frontend/build.sh": (
+            "#!/bin/bash\n"
+            'IMAGE_TAG="${ZENVIS_VERSION:-1.0.0}"\n'
+        ),
+        "zenvis-backend/pom.xml": (
+            "<project>\n"
+            "    <artifactId>zenvis-backend</artifactId>\n"
+            f"    <version>{version}</version>\n"
+            "</project>\n"
+        ),
+        "zenvis-frontend/package.json": (
+            "{\n"
+            '  "name": "zenvis-frontend",\n'
+            f'  "version": "{version}",\n'
+            '  "private": true\n'
+            "}\n"
+        ),
         "zenvis-backend/src/main/java/com/coolxer/component/DataInitiator.java": (
             "class DataInitiator {\n"
-            f'    void init() {{ systemInfo.setProductVersion("{version}"); }}\n'
+            "    String productVersion;\n"
+            "    void init() { systemInfo.setProductVersion(productVersion); }\n"
             "}\n"
         ),
         "doc/_coverpage.md": f"# ZenVis\n# 配置驱动的数据分析框架 <small>{version}</small>\n",
@@ -63,6 +88,7 @@ def write_release_fixture(root: Path, version: str = "1.1.5.alpha") -> None:
             "#!/usr/bin/env bash\n"
             f'readonly DEFAULT_REPO_BRANCH="{branch}"\n'
         ),
+        "zenvisctl": "#!/usr/bin/env bash\n",
         "doc/02-安装部署与升级/快速开始.md": (
             "```bash\n"
             f"curl -fsSL https://gitee.com/coolxer-studio/zenvis/raw/{branch}/quick-deploy.sh | bash\n"
@@ -81,7 +107,6 @@ def write_release_fixture(root: Path, version: str = "1.1.5.alpha") -> None:
             "- [开发指南](/07-开发指南/README.md)\n"
             "- [Issue 报告](/09-issue-reports/README.md)\n"
         ),
-        ".gitignore": "/.zenvis/\n",
     }
     for relative, content in files.items():
         path = root / relative
@@ -233,6 +258,19 @@ class VersionTargetTests(ReleaseGitTestCase):
         self.assertNotIn("1.1.5.alpha", combined)
         self.assertIn("feature/1.1.6.alpha", combined)
         self.assertNotIn("feature/1.1.5.alpha", combined)
+        backend_build = (
+            self.root / "zenvis-backend/build.sh"
+        ).read_text(encoding="utf-8")
+        frontend_build = (
+            self.root / "zenvis-frontend/build.sh"
+        ).read_text(encoding="utf-8")
+        initiator = (
+            self.root
+            / "zenvis-backend/src/main/java/com/coolxer/component/DataInitiator.java"
+        ).read_text(encoding="utf-8")
+        self.assertIn('${ZENVIS_VERSION:-1.0.0}', backend_build)
+        self.assertIn('${ZENVIS_VERSION:-1.0.0}', frontend_build)
+        self.assertIn("setProductVersion(productVersion)", initiator)
         upgrade = (
             self.root / "doc/02-安装部署与升级/升级与回滚.md"
         ).read_text(encoding="utf-8")
@@ -255,8 +293,8 @@ class VersionTargetTests(ReleaseGitTestCase):
         self.assertNotIn("git switch -c main", upgrade)
 
     def test_missing_pattern_fails_instead_of_silently_skipping(self):
-        path = self.root / "zenvis-frontend/build.sh"
-        path.write_text("#!/bin/bash\n", encoding="utf-8")
+        path = self.root / "doc/_coverpage.md"
+        path.write_text("# ZenVis\n", encoding="utf-8")
         before = (self.root / "README.md").read_text(encoding="utf-8")
         with self.assertRaises(zi.IssueWorkflowError):
             zi.apply_version_targets(self.root, "1.1.6.alpha", "main")
@@ -328,6 +366,9 @@ class ReleasePrepareTests(ReleaseGitTestCase):
         payload = json.loads(json.dumps(result, ensure_ascii=False))
         self.assertEqual(payload["version"], "1.1.5.alpha")
         self.assertIn("deploy/.env.example", payload["files"])
+        self.assertEqual(payload["version_branch"], "feature/1.1.5.alpha")
+        self.assertIn("quick-deploy.sh", payload["prune_files"])
+        self.assertIn("PUSH_IMAGE=true", payload["image_commands"][0])
 
     def test_prepare_refuses_tracked_output_path(self):
         args = zi.build_parser().parse_args(
@@ -356,6 +397,19 @@ class ReleaseExecuteTests(ReleaseGitTestCase):
         )
         return path
 
+    def image_builder(self, ok=True):
+        def build(root, tag, commit):
+            return {
+                "ok": ok,
+                "commit": commit,
+                "scripts": {
+                    script: {"ok": ok}
+                    for script in zi.RELEASE_IMAGE_SCRIPTS
+                },
+            }
+
+        return build
+
     def test_execute_commits_tags_pushes_and_publishes(self):
         self.tag_current("1.1.5.alpha")
         notes = self.prepare_notes()
@@ -367,13 +421,17 @@ class ReleaseExecuteTests(ReleaseGitTestCase):
                 str(self.root),
                 "release",
                 "--execute",
+                "--confirm",
+                "1.1.6.alpha",
                 "--notes",
                 str(notes),
                 "--no-fetch",
             ]
         )
         output = StringIO()
-        with self.clients_patch(clients), redirect_stdout(output):
+        with self.clients_patch(clients), mock.patch.object(
+            zi, "build_release_images_from_commit", side_effect=self.image_builder()
+        ), redirect_stdout(output):
             self.assertEqual(args.func(args), 0)
         message = run_git(self.root, "log", "-1", "--format=%B").stdout
         self.assertIn("chore(release): 发布 1.1.6.alpha", message)
@@ -383,6 +441,33 @@ class ReleaseExecuteTests(ReleaseGitTestCase):
         )
         tag_message = run_git(self.root, "tag", "-l", "-n99", "1.1.6.alpha").stdout
         self.assertIn("自动化发布", tag_message)
+        prune_commit = run_git(
+            self.root, "rev-parse", "1.1.6.alpha^{commit}"
+        ).stdout.strip()
+        branch_commit = run_git(
+            self.root, "rev-parse", "refs/heads/feature/1.1.6.alpha"
+        ).stdout.strip()
+        self.assertEqual(prune_commit, branch_commit)
+        self.assertEqual(
+            run_git(self.root, "rev-parse", f"{prune_commit}^").stdout.strip(),
+            run_git(self.root, "rev-parse", "HEAD").stdout.strip(),
+        )
+        pruned_files = set(
+            run_git(
+                self.root,
+                "-c",
+                "core.quotepath=false",
+                "ls-tree",
+                "-r",
+                "--name-only",
+                prune_commit,
+            ).stdout.splitlines()
+        )
+        self.assertIn("quick-deploy.sh", pruned_files)
+        self.assertIn("zenvisctl", pruned_files)
+        self.assertIn("deploy/docker-compose.yml", pruned_files)
+        self.assertNotIn("zenvis-backend/pom.xml", pruned_files)
+        self.assertNotIn("doc/_coverpage.md", pruned_files)
         self.assertTrue((self.root / zi.RELEASE_DOC_ROOT / "1.1.6.alpha.md").is_file())
         self.assertIn(
             "1.1.6.alpha",
@@ -400,11 +485,19 @@ class ReleaseExecuteTests(ReleaseGitTestCase):
             self.origin, "rev-parse", "refs/tags/1.1.6.alpha"
         ).stdout.strip()
         self.assertTrue(remote_tag)
+        self.assertTrue(
+            run_git(
+                self.origin, "rev-parse", "refs/heads/feature/1.1.6.alpha"
+            ).stdout.strip()
+        )
         self.assertEqual(clients["gitee"].created[0]["prerelease"], True)
         self.assertEqual(clients["github"].created[0]["prerelease"], True)
         state = zi.read_release_state(self.root, "1.1.6.alpha")
         self.assertEqual(state["git"]["pushed"], True)
         self.assertEqual(state["platforms"]["gitee"]["status"], "created")
+        self.assertEqual(state["release_commit"], run_git(self.root, "rev-parse", "HEAD").stdout.strip())
+        self.assertEqual(state["prune_commit"], prune_commit)
+        self.assertTrue(state["images"]["ok"])
         committed = set(
             run_git(
                 self.root,
@@ -421,6 +514,11 @@ class ReleaseExecuteTests(ReleaseGitTestCase):
         self.assertNotIn(".zenvis/releases/1.1.6.alpha.md", committed)
         self.assertIn("doc/10-版本发布/1.1.6.alpha.md", committed)
         self.assertIn("deploy/.env.example", committed)
+        self.assertNotIn("zenvis-backend/build.sh", committed)
+        self.assertNotIn(
+            "zenvis-backend/src/main/java/com/coolxer/component/DataInitiator.java",
+            committed,
+        )
 
     def test_execute_requires_reviewed_notes(self):
         self.tag_current("1.1.5.alpha")
@@ -432,6 +530,7 @@ class ReleaseExecuteTests(ReleaseGitTestCase):
                 notes_value=None,
                 fetch=False,
                 preview=False,
+                confirm="1.1.6.alpha",
             )
         self.assertEqual(run_git(self.root, "rev-parse", "HEAD").stdout, before)
 
@@ -452,6 +551,7 @@ class ReleaseExecuteTests(ReleaseGitTestCase):
                     notes_value=str(notes),
                     fetch=False,
                     preview=False,
+                    confirm="1.1.6.alpha",
                 )
         self.assertEqual(run_git(self.root, "rev-parse", "HEAD").stdout, before)
 
@@ -469,6 +569,7 @@ class ReleaseExecuteTests(ReleaseGitTestCase):
                     notes_value=str(notes),
                     fetch=False,
                     preview=False,
+                    confirm="1.1.6.alpha",
                 )
         self.assertEqual(run_git(self.root, "rev-parse", "HEAD").stdout, before)
 
@@ -485,6 +586,7 @@ class ReleaseExecuteTests(ReleaseGitTestCase):
                     notes_value=str(notes),
                     fetch=False,
                     preview=False,
+                    confirm="1.1.6.alpha",
                 )
         self.assertFalse((self.root / zi.RELEASE_DOC_ROOT / "1.1.6.alpha.md").exists())
 
@@ -502,6 +604,7 @@ class ReleaseExecuteTests(ReleaseGitTestCase):
                     notes_value=str(notes),
                     fetch=False,
                     preview=False,
+                    confirm="1.1.6.alpha",
                 )
         self.assertEqual(run_git(self.root, "rev-parse", "HEAD").stdout, before)
 
@@ -530,11 +633,172 @@ class ReleaseExecuteTests(ReleaseGitTestCase):
                     notes_value=str(notes),
                     fetch=False,
                     preview=True,
+                    confirm="1.1.6.alpha",
                 )
                 factory.assert_not_called()
         self.assertTrue(result["preview"])
         self.assertEqual(run_git(self.root, "rev-parse", "HEAD").stdout, before)
         self.assertFalse((self.root / zi.RELEASE_DOC_ROOT / "1.1.6.alpha.md").exists())
+
+    def test_execute_requires_matching_confirm(self):
+        self.tag_current("1.1.5.alpha")
+        notes = self.prepare_notes()
+        clients = self.clients()
+        before = run_git(self.root, "rev-parse", "HEAD").stdout
+        with self.clients_patch(clients):
+            with self.assertRaises(zi.IssueWorkflowError):
+                zi.execute_release(
+                    self.root,
+                    version_value=None,
+                    notes_value=str(notes),
+                    fetch=False,
+                    preview=False,
+                    confirm="9.9.9.alpha",
+                    image_builder=self.image_builder(),
+                )
+        self.assertEqual(run_git(self.root, "rev-parse", "HEAD").stdout, before)
+
+    def test_execute_preserves_untracked_and_ignored_files(self):
+        self.tag_current("1.1.5.alpha")
+        notes = self.prepare_notes()
+        untracked = self.root / "keep-me.txt"
+        untracked.write_text("untracked\n", encoding="utf-8")
+        ignored = self.root / "deploy/offline/keep-me.bin"
+        ignored.parent.mkdir(parents=True, exist_ok=True)
+        ignored.write_text("ignored\n", encoding="utf-8")
+        clients = self.clients()
+        with self.clients_patch(clients), redirect_stdout(StringIO()):
+            result = zi.execute_release(
+                self.root,
+                version_value=None,
+                notes_value=str(notes),
+                fetch=False,
+                preview=False,
+                confirm="1.1.6.alpha",
+                image_builder=self.image_builder(),
+            )
+        self.assertTrue(result["ok"])
+        self.assertEqual(untracked.read_text(encoding="utf-8"), "untracked\n")
+        self.assertEqual(ignored.read_text(encoding="utf-8"), "ignored\n")
+        self.assertEqual(
+            run_git(self.root, "branch", "--show-current").stdout.strip(),
+            "main",
+        )
+
+    def test_image_failure_does_not_rollback_source_release(self):
+        self.tag_current("1.1.5.alpha")
+        notes = self.prepare_notes()
+        clients = self.clients()
+        with self.clients_patch(clients), redirect_stdout(
+            StringIO()
+        ), redirect_stderr(StringIO()):
+            result = zi.execute_release(
+                self.root,
+                version_value=None,
+                notes_value=str(notes),
+                fetch=False,
+                preview=False,
+                confirm="1.1.6.alpha",
+                image_builder=self.image_builder(ok=False),
+            )
+        self.assertTrue(result["ok"])
+        self.assertFalse(result["images"]["ok"])
+        self.assertEqual(
+            run_git(self.root, "cat-file", "-t", "1.1.6.alpha").stdout.strip(),
+            "tag",
+        )
+        self.assertTrue(
+            run_git(
+                self.root, "rev-parse", "refs/heads/feature/1.1.6.alpha"
+            ).stdout.strip()
+        )
+        self.assertEqual(len(clients["gitee"].created), 1)
+        state = zi.read_release_state(self.root, "1.1.6.alpha")
+        self.assertFalse(state["images"]["ok"])
+
+    def test_release_images_uses_release_commit_without_git_changes(self):
+        self.tag_current("1.1.5.alpha")
+        notes = self.prepare_notes()
+        clients = self.clients()
+        with self.clients_patch(clients), redirect_stdout(StringIO()):
+            zi.execute_release(
+                self.root,
+                version_value=None,
+                notes_value=str(notes),
+                fetch=False,
+                preview=False,
+                confirm="1.1.6.alpha",
+                image_builder=self.image_builder(ok=False),
+            )
+        state = zi.read_release_state(self.root, "1.1.6.alpha")
+        release_commit = state["release_commit"]
+        head_before = run_git(self.root, "rev-parse", "HEAD").stdout
+        branch_before = run_git(
+            self.root, "rev-parse", "refs/heads/feature/1.1.6.alpha"
+        ).stdout
+        calls = []
+
+        def runner(root, script, tag):
+            calls.append((script, tag, str(root)))
+            return 0, ""
+
+        result = zi.build_release_images_from_commit(
+            self.root,
+            "1.1.6.alpha",
+            release_commit,
+            runner=runner,
+        )
+        self.assertTrue(result["ok"])
+        self.assertEqual(
+            [call[0] for call in calls], list(zi.RELEASE_IMAGE_SCRIPTS)
+        )
+        self.assertTrue(all(call[1] == "1.1.6.alpha" for call in calls))
+        self.assertEqual(run_git(self.root, "rev-parse", "HEAD").stdout, head_before)
+        self.assertEqual(
+            run_git(
+                self.root, "rev-parse", "refs/heads/feature/1.1.6.alpha"
+            ).stdout,
+            branch_before,
+        )
+
+    def test_release_images_command_retries_from_state(self):
+        self.tag_current("1.1.5.alpha")
+        notes = self.prepare_notes()
+        clients = self.clients()
+        with self.clients_patch(clients), redirect_stdout(StringIO()):
+            zi.execute_release(
+                self.root,
+                version_value=None,
+                notes_value=str(notes),
+                fetch=False,
+                preview=False,
+                confirm="1.1.6.alpha",
+                image_builder=self.image_builder(ok=False),
+            )
+        state = zi.read_release_state(self.root, "1.1.6.alpha")
+        args = zi.build_parser().parse_args(
+            [
+                "--root",
+                str(self.root),
+                "release-images",
+                "--tag",
+                "1.1.6.alpha",
+            ]
+        )
+        result = {"ok": True, "scripts": {"zenvis-backend/build.sh": {"ok": True}}}
+        with mock.patch.object(
+            zi, "build_release_images_from_commit", return_value=result
+        ) as builder, redirect_stdout(StringIO()):
+            self.assertEqual(args.func(args), 0)
+        builder.assert_called_once()
+        call_args, call_kwargs = builder.call_args
+        self.assertEqual(call_args[0].resolve(), self.root.resolve())
+        self.assertEqual(call_args[1], "1.1.6.alpha")
+        self.assertEqual(call_args[2], state["release_commit"])
+        self.assertEqual(call_kwargs, {"preview": False})
+        self.assertTrue(
+            zi.read_release_state(self.root, "1.1.6.alpha")["images"]["ok"]
+        )
 
     def clients_patch(self, clients):
         return mock.patch.object(

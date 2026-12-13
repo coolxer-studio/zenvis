@@ -3,6 +3,8 @@
 IMAGE_NAME="crpi-4pdi7kz96g4v0tg3.cn-beijing.personal.cr.aliyuncs.com/coolxer-studio/zenvis-backend"
 DATE_TAG=$(date +%Y%m%d)
 PUSH_IMAGE="${PUSH_IMAGE:-false}"
+REQUESTED_ZENVIS_VERSION="${ZENVIS_VERSION:-}"
+REQUESTED_PUSH_IMAGE="${PUSH_IMAGE:-}"
 
 # 读取 ZENVIS_VERSION：优先 deploy/.env，回退 deploy/.env.example
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -15,6 +17,8 @@ elif [ -f "$ENV_EXAMPLE" ]; then
     set -a; source "$ENV_EXAMPLE"; set +a
 fi
 
+ZENVIS_VERSION="${REQUESTED_ZENVIS_VERSION:-${ZENVIS_VERSION:-}}"
+PUSH_IMAGE="${REQUESTED_PUSH_IMAGE:-${PUSH_IMAGE:-false}}"
 IMAGE_TAG="${ZENVIS_VERSION:-1.0.0}"
 
 # 同步 pom.xml 中项目自身的 <version> 为 IMAGE_TAG

@@ -40,10 +40,11 @@ Default boundary:
 - Codex does not run `git add`, `git commit` or `git push` by default. It prints complete, copy-paste commands.
 - If the user explicitly says “由你提交”, call `commit --execute`; this performs only `git add` and `git commit`.
 - If the user explicitly says “推送”, call `push` after the commit exists. Commit authorization never implies push authorization.
-- If the user explicitly says “发布 <version> 版本”, call `release --execute`; that authorizes
-  the release commit, annotated tag, tag/branch push to Gitee `origin`, and Gitee/GitHub
-  Release creation for that version. It never authorizes unrelated commits, branch changes,
-  issue repair or issue closure.
+- If the user explicitly says “发布 <version> 版本”, call `release --execute --confirm <version>`; that authorizes
+  the release commit, creation of the pruned `feature/<version>` branch, annotated tag,
+  main/branch/tag push to Gitee `origin`, Gitee/GitHub Release creation, and the backend and
+  frontend image build/push for that version. It never authorizes unrelated commits, issue
+  repair or issue closure.
 - Never infer issue-repair authorization from report creation or report editing. Never choose an issue platform on the user's behalf.
 - Codex does not create branches, switch branches, create Git hooks or create scheduled automations.
 
@@ -204,11 +205,12 @@ changes outside the version files and release notes.
    `请审核提交清单，补充面向用户的版本重点后再执行发布。`; `--execute` rejects a draft
    that still contains it.
 3. The command updates these files during execution: `deploy/.env.example`,
-   `zenvis-backend/build.sh`, `zenvis-frontend/build.sh`, `DataInitiator.java`,
-   `doc/_coverpage.md`, `README.md`, `quick-deploy.sh`, and the two deployment guides under
-   `doc/02-安装部署与升级/`. Branch references follow the current `main` or `feature/*`
-   branch. Do not add `zenvis-frontend/package.json`, Helm values or `VECTUM_VERSION` to the
-   release change.
+   `zenvis-backend/pom.xml`, `zenvis-frontend/package.json`, `doc/_coverpage.md`,
+   `README.md`, `quick-deploy.sh`, and the two deployment guides under
+   `doc/02-安装部署与升级/`. Deployment references point to `feature/<version>`.
+   `build.sh` and `DataInitiator.java` are not version targets because they consume
+   `ZENVIS_VERSION` at build time. Do not add Helm values or `VECTUM_VERSION` to the release
+   change.
 
 ### Publish
 
@@ -217,19 +219,30 @@ After the user has reviewed the draft and explicitly authorized the release:
 ```bash
 python3 agent-skills/zenvis-issue-workflow/scripts/zenvis_issue.py release \
   --execute \
+  --confirm 1.1.6.alpha \
   --notes .zenvis/releases/1.1.6.alpha.md
 ```
 
-The command requires a clean tracked worktree, both platform tokens, an unused tag, and no
-existing Release with the same tag. It then:
+The command requires `--confirm` to match the target version, a clean tracked worktree, both
+platform tokens, an unused tag, and no existing Release with the same tag. It then:
 
 1. Writes `doc/10-版本发布/<tag>.md`, updates its index and `doc/_sidebar.md`, and updates
    all version references.
-2. Commits only the release files with `chore(release): 发布 <tag>`, creates an annotated
-   tag whose message is the reviewed notes, and pushes the current branch plus the tag to
-   Gitee `origin` in one push.
-3. Creates the Gitee Release, then waits up to 120 seconds for the GitHub mirror tag. If the
-   tag does not appear, it creates the GitHub Release against the release commit SHA.
+2. Commits only the release files on `main` with `chore(release): 发布 <tag>`.
+3. Creates `feature/<tag>` in a temporary worktree outside the repository, removes all
+   tracked files except the deployment whitelist (`.gitignore`, `README.md`, `LICENSE`,
+   `quick-deploy.sh`, `zenvisctl`, `deploy/docker-compose.yml`, `deploy/.env.example`,
+   `deploy/config/**`, `deploy/open_config/**`), commits
+   `chore(release): 裁剪 <tag> 部署包`, and points the annotated tag at that pruned commit.
+4. Pushes `main`, `feature/<tag>`, and the tag to Gitee `origin` in one push.
+5. Creates the Gitee Release, then waits up to 120 seconds for the GitHub mirror tag. If the
+   tag does not appear, it creates the GitHub Release against the pruned commit SHA.
+6. Builds and pushes the current-architecture `zenvis-backend` and `zenvis-frontend` images.
+   Image failure is reported as a warning and does not roll back the source release.
+
+The pruned branch is created and committed only in the temporary worktree. Never switch the
+main worktree, and never run `git checkout`, `git switch`, `git rm`, `git clean`, or
+`git reset --hard` in the main worktree.
 
 `.alpha`/`.beta`/`.rc` versions are marked prerelease on both platforms.
 
@@ -247,7 +260,14 @@ python3 agent-skills/zenvis-issue-workflow/scripts/zenvis_issue.py release-publi
 notes are rejected. Set `ZENVIS_ISSUE_DRY_RUN=1` to preview every release action without
 writing files or calling platform APIs.
 
-Do not build or push Docker images, update Helm values, or change `VECTUM_VERSION` as part
+If image build or push fails after the source release, retry only images:
+
+```bash
+python3 agent-skills/zenvis-issue-workflow/scripts/zenvis_issue.py release-images \
+  --tag 1.1.6.alpha
+```
+
+Do not update Helm values or change `VECTUM_VERSION` as part
 of this mode. Those remain separate deployment tasks.
 
 ## Push and recovery

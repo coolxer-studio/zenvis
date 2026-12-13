@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from difflib import SequenceMatcher
@@ -48,6 +50,23 @@ REPORT_BLOCK_RE = re.compile(
 )
 RELEASE_INDEX_MARKER = "<!-- releases:start -->"
 RELEASE_REVIEW_MARKER = "请审核提交清单，补充面向用户的版本重点后再执行发布。"
+RELEASE_BRANCH_FILES = (
+    ".gitignore",
+    "README.md",
+    "LICENSE",
+    "quick-deploy.sh",
+    "zenvisctl",
+    "deploy/docker-compose.yml",
+    "deploy/.env.example",
+)
+RELEASE_BRANCH_PREFIXES = (
+    "deploy/config/",
+    "deploy/open_config/",
+)
+RELEASE_IMAGE_SCRIPTS = (
+    "zenvis-backend/build.sh",
+    "zenvis-frontend/build.sh",
+)
 
 
 @dataclass(frozen=True)
@@ -89,16 +108,18 @@ RELEASE_TARGETS: tuple[ReleaseTarget, ...] = (
         ((r"(?m)^ZENVIS_VERSION=.*$", "ZENVIS_VERSION={version}"),),
     ),
     ReleaseTarget(
-        "zenvis-backend/build.sh",
-        ((r'(?m)^IMAGE_TAG="[^"]*"$', 'IMAGE_TAG="{version}"'),),
+        "zenvis-backend/pom.xml",
+        (
+            (
+                r"(?ms)(<artifactId>zenvis-backend</artifactId>\s*<version>)"
+                r"[^<]*(</version>)",
+                r"\g<1>{version}\g<2>",
+            ),
+        ),
     ),
     ReleaseTarget(
-        "zenvis-frontend/build.sh",
-        ((r'(?m)^IMAGE_TAG="[^"]*"$', 'IMAGE_TAG="{version}"'),),
-    ),
-    ReleaseTarget(
-        "zenvis-backend/src/main/java/com/coolxer/component/DataInitiator.java",
-        ((r'setProductVersion\("[^"]*"\)', 'setProductVersion("{version}")'),),
+        "zenvis-frontend/package.json",
+        ((r'(?m)^(  "version": ")[^"]*(")', r"\g<1>{version}\g<2>"),),
     ),
     ReleaseTarget(
         "doc/_coverpage.md",
@@ -132,7 +153,8 @@ RELEASE_TARGETS: tuple[ReleaseTarget, ...] = (
                 r"refs/heads/{branch}\g<1>{branch}",
             ),
             (
-                r"git switch -c \S+ refs/remotes/origin/\S+",
+                r"(?m)^git switch (?:-c \S+ refs/remotes/origin/\S+"
+                r"|(?!-c\b)\S+)$",
                 "git switch -c {branch} refs/remotes/origin/{branch}",
             ),
             (r"(?m)(--version )\S+", r"\g<1>{version}"),
@@ -1402,15 +1424,142 @@ def remote_tag_exists(
 
 def release_branch(root: Path) -> str:
     branch = current_branch(root)
-    if branch != "main" and not branch.startswith("feature/"):
-        raise IssueWorkflowError(
-            f"发布分支应为 main 或 feature/*，当前为 {branch}"
-        )
+    if branch != "main":
+        raise IssueWorkflowError(f"发布必须在 main 分支执行，当前为 {branch}")
     return branch
 
 
+def release_version_branch(tag: str) -> str:
+    return f"feature/{tag}"
+
+
+def local_branch_exists(root: Path, branch: str) -> bool:
+    return (
+        run_git(
+            root,
+            ["rev-parse", "-q", "--verify", f"refs/heads/{branch}"],
+            check=False,
+        ).returncode
+        == 0
+    )
+
+
+def remote_branch_exists(
+    root: Path, branch: str, *, fetch: bool = True
+) -> bool:
+    if fetch:
+        run_git(root, ["fetch", "origin", "--prune"], capture=False)
+    result = run_git(
+        root,
+        ["ls-remote", "--heads", "origin", f"refs/heads/{branch}"],
+        check=False,
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip()
+        raise IssueWorkflowError(
+            f"检查远端分支失败：{redact_sensitive(detail)}"
+        )
+    return bool(result.stdout.strip())
+
+
+def local_branch_commit(root: Path, branch: str) -> str:
+    return run_git(root, ["rev-parse", f"refs/heads/{branch}"]).stdout.strip()
+
+
+def release_prune_allowed(path: str) -> bool:
+    return path in RELEASE_BRANCH_FILES or path.startswith(
+        RELEASE_BRANCH_PREFIXES
+    )
+
+
+def tracked_files_at(root: Path, commit: str) -> list[str]:
+    output = run_git(root, ["ls-tree", "-r", "--name-only", commit]).stdout
+    return [line for line in output.splitlines() if line]
+
+
+def chunks(values: Sequence[str], size: int = 100) -> Iterable[Sequence[str]]:
+    for index in range(0, len(values), size):
+        yield values[index : index + size]
+
+
+@contextmanager
+def temporary_worktree(
+    root: Path, commit: str, *, prefix: str
+) -> Iterable[Path]:
+    root_resolved = root.resolve()
+    worktree = Path(tempfile.mkdtemp(prefix=prefix)).resolve()
+    if worktree.is_relative_to(root_resolved):
+        shutil.rmtree(worktree, ignore_errors=True)
+        raise IssueWorkflowError("临时 worktree 不能位于仓库目录内")
+    added = False
+    try:
+        run_git(
+            root,
+            ["worktree", "add", "--detach", str(worktree), commit],
+            capture=False,
+        )
+        added = True
+        yield worktree
+    finally:
+        if added:
+            run_git(
+                root,
+                ["worktree", "remove", "--force", str(worktree)],
+                check=False,
+            )
+        if worktree.exists():
+            shutil.rmtree(worktree, ignore_errors=True)
+        run_git(root, ["worktree", "prune"], check=False)
+
+
+def verify_pruned_commit(root: Path, commit: str) -> list[str]:
+    files = tracked_files_at(root, commit)
+    disallowed = [path for path in files if not release_prune_allowed(path)]
+    if disallowed:
+        raise IssueWorkflowError(
+            "版本分支包含非部署文件：\n" + "\n".join(disallowed[:20])
+        )
+    missing = [path for path in RELEASE_BRANCH_FILES if path not in files]
+    if missing:
+        raise IssueWorkflowError(
+            "版本分支缺少必要文件：\n" + "\n".join(missing)
+        )
+    return files
+
+
+def create_pruned_release_branch(
+    root: Path, tag: str, release_sha: str
+) -> tuple[str, str]:
+    branch = release_version_branch(tag)
+    with temporary_worktree(
+        root, release_sha, prefix=f"zenvis-release-{tag}-"
+    ) as worktree:
+        keep = [
+            path
+            for path in tracked_files_at(worktree, release_sha)
+            if release_prune_allowed(path)
+        ]
+        if not keep:
+            raise IssueWorkflowError("版本分支裁剪白名单为空")
+        run_git(worktree, ["rm", "-r", "--ignore-unmatch", "--", "."], capture=False)
+        for group in chunks(keep):
+            run_git(worktree, ["checkout", release_sha, "--", *group], capture=False)
+        run_git(worktree, ["add", "-A"], capture=False)
+        run_git(
+            worktree,
+            ["commit", "-m", f"chore(release): 裁剪 {tag} 部署包"],
+            capture=False,
+        )
+        prune_sha = run_git(worktree, ["rev-parse", "HEAD"]).stdout.strip()
+        verify_pruned_commit(worktree, prune_sha)
+    if local_branch_exists(root, branch):
+        raise IssueWorkflowError(f"本地已存在分支 {branch}")
+    run_git(root, ["branch", branch, prune_sha], capture=False)
+    return branch, prune_sha
+
+
 def resolve_release_version(
-    root: Path, explicit: Optional[str]
+    root: Path, explicit: Optional[str], *, allow_existing_tag: bool = False
 ) -> tuple[ReleaseVersion, ReleaseVersion, Optional[ReleaseVersion]]:
     declared = read_declared_version(root)
     tags = list_release_tags(root)
@@ -1421,7 +1570,11 @@ def resolve_release_version(
             raise IssueWorkflowError(
                 f"目标版本 {target.text} 低于当前声明版本 {declared.text}"
             )
-        if latest and target.key <= latest.key:
+        if (
+            not allow_existing_tag
+            and latest
+            and target.key <= latest.key
+        ):
             raise IssueWorkflowError(
                 f"目标版本 {target.text} 未高于最新 tag {latest.text}"
             )
@@ -1435,7 +1588,7 @@ def resolve_release_version(
         raise IssueWorkflowError(
             f"当前声明版本 {declared.text} 低于最新 tag {latest.text}"
         )
-    if local_tag_exists(root, target.text):
+    if local_tag_exists(root, target.text) and not allow_existing_tag:
         raise IssueWorkflowError(f"本地已存在 tag {target.text}")
     return target, declared, latest
 
@@ -1472,6 +1625,82 @@ def apply_version_targets(
         if updated != original:
             atomic_write(path, updated)
     return updated_files
+
+
+def run_release_image_script(
+    root: Path, script: str, tag: str
+) -> tuple[int, str]:
+    env = os.environ.copy()
+    env["PUSH_IMAGE"] = "true"
+    env["ZENVIS_VERSION"] = tag
+    result = subprocess.run(
+        ["bash", str(root / script)],
+        cwd=root,
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    output = (result.stdout or "") + (result.stderr or "")
+    return result.returncode, output
+
+
+def build_release_images(
+    root: Path,
+    tag: str,
+    *,
+    runner: Optional[Callable[[Path, str, str], tuple[int, str]]] = None,
+) -> dict[str, Any]:
+    runner = runner or run_release_image_script
+    scripts: dict[str, Any] = {}
+    for script in RELEASE_IMAGE_SCRIPTS:
+        try:
+            returncode, output = runner(root, script, tag)
+        except Exception as exc:
+            scripts[script] = {"ok": False, "error": str(exc)}
+            return {"ok": False, "scripts": scripts}
+        if output:
+            print(output, end="" if output.endswith("\n") else "\n")
+        scripts[script] = {"ok": returncode == 0}
+        if returncode != 0:
+            scripts[script]["error"] = f"退出码 {returncode}"
+            return {"ok": False, "scripts": scripts}
+    return {"ok": True, "scripts": scripts}
+
+
+def build_release_images_from_commit(
+    root: Path,
+    tag: str,
+    commit: str,
+    *,
+    runner: Optional[Callable[[Path, str, str], tuple[int, str]]] = None,
+    preview: bool = False,
+) -> dict[str, Any]:
+    if preview:
+        return {
+            "ok": True,
+            "preview": True,
+            "commit": commit,
+            "scripts": {
+                script: {"status": "would_build"}
+                for script in RELEASE_IMAGE_SCRIPTS
+            },
+        }
+    with temporary_worktree(
+        root, commit, prefix=f"zenvis-images-{tag}-"
+    ) as worktree:
+        source_modules = root / "zenvis-frontend" / "node_modules"
+        target_modules = worktree / "zenvis-frontend" / "node_modules"
+        if source_modules.is_dir() and not target_modules.exists():
+            target_modules.symlink_to(source_modules, target_is_directory=True)
+        elif not source_modules.is_dir():
+            print(
+                "[WARN] 未找到 zenvis-frontend/node_modules；"
+                "前端镜像构建可能失败。",
+                file=sys.stderr,
+            )
+        result = build_release_images(worktree, tag, runner=runner)
+    return {**result, "commit": commit}
 
 
 def release_commits(
@@ -1669,15 +1898,27 @@ def release_plan(
     notes_value: Optional[str],
     fetch: bool,
     generated_at: Optional[datetime] = None,
+    allow_existing_tag: bool = False,
 ) -> dict[str, Any]:
     if fetch:
         if not repository_remote_url(root, "origin"):
             raise IssueWorkflowError("缺少 origin remote，无法发布版本")
         run_git_sensitive(root, ["fetch", "origin", "--tags", "--prune"])
-    branch = release_branch(root)
-    version, declared, latest = resolve_release_version(root, version_value)
-    if remote_tag_exists(root, version.text, fetch=False):
+    source_branch = release_branch(root)
+    version, declared, latest = resolve_release_version(
+        root, version_value, allow_existing_tag=allow_existing_tag
+    )
+    branch = release_version_branch(version.text)
+    if (
+        not allow_existing_tag
+        and remote_tag_exists(root, version.text, fetch=False)
+    ):
         raise IssueWorkflowError(f"origin 已存在 tag {version.text}")
+    if not allow_existing_tag:
+        if local_branch_exists(root, branch):
+            raise IssueWorkflowError(f"本地已存在分支 {branch}")
+        if remote_branch_exists(root, branch, fetch=False):
+            raise IssueWorkflowError(f"origin 已存在分支 {branch}")
     generated_at = generated_at or now_local()
     notes_path = (
         Path(notes_value).expanduser()
@@ -1703,6 +1944,15 @@ def release_plan(
         "declared_version": declared.text,
         "previous_tag": latest.text if latest else "",
         "branch": branch,
+        "source_branch": source_branch,
+        "version_branch": branch,
+        "prune_files": list(RELEASE_BRANCH_FILES),
+        "prune_prefixes": list(RELEASE_BRANCH_PREFIXES),
+        "image_scripts": list(RELEASE_IMAGE_SCRIPTS),
+        "image_commands": [
+            f"PUSH_IMAGE=true ZENVIS_VERSION={version.text} bash {script}"
+            for script in RELEASE_IMAGE_SCRIPTS
+        ],
         "notes_path": str(notes_path),
         "notes": notes,
         "doc_path": doc_path.relative_to(root).as_posix(),
@@ -1710,14 +1960,58 @@ def release_plan(
         "commit_message": commit_message,
         "tag_command": (
             f"git tag -a {shlex.quote(version.text)} -F "
-            f"{shlex.quote(doc_path.relative_to(root).as_posix())}"
+            f"{shlex.quote(doc_path.relative_to(root).as_posix())} <prune-sha>"
         ),
         "push_command": (
-            f"git push origin HEAD:refs/heads/{branch} "
-            f"refs/tags/{shlex.quote(version.text)}"
+            f"git push origin <release-sha>:refs/heads/{source_branch} "
+            f"refs/heads/{branch} refs/tags/{shlex.quote(version.text)}"
         ),
         "generated_at": generated_at.isoformat(timespec="seconds"),
     }
+
+
+def remote_tag_commit(root: Path, tag: str) -> Optional[str]:
+    result = run_git(
+        root,
+        [
+            "ls-remote",
+            "--tags",
+            "origin",
+            f"refs/tags/{tag}",
+            f"refs/tags/{tag}^{{}}",
+        ],
+        check=False,
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip()
+        raise IssueWorkflowError(
+            f"检查远端 tag 失败：{redact_sensitive(detail)}"
+        )
+    peeled = ""
+    direct = ""
+    for line in result.stdout.splitlines():
+        sha, _, ref = line.partition("\t")
+        if ref.endswith("^{}"):
+            peeled = sha.strip()
+        elif ref == f"refs/tags/{tag}":
+            direct = sha.strip()
+    return peeled or direct or None
+
+
+def commit_subject(root: Path, commit: str) -> str:
+    return run_git(root, ["show", "-s", "--format=%s", commit]).stdout.strip()
+
+
+def find_release_commit(root: Path, tag: str) -> Optional[str]:
+    expected = release_commit_message(tag).strip()
+    output = run_git(
+        root, ["log", "--max-count=50", "--format=%H%x1f%s"]
+    ).stdout
+    for line in output.splitlines():
+        sha, _, subject = line.partition("\x1f")
+        if subject.strip() == expected:
+            return sha.strip()
+    return None
 
 
 def execute_release(
@@ -1727,26 +2021,40 @@ def execute_release(
     notes_value: Optional[str],
     fetch: bool,
     preview: bool,
+    confirm: Optional[str] = None,
     generated_at: Optional[datetime] = None,
     github_timeout: int = 120,
     github_interval: float = 5.0,
+    image_builder: Optional[Callable[..., dict[str, Any]]] = None,
 ) -> dict[str, Any]:
     if not notes_value:
         raise IssueWorkflowError(
             "release --execute 需要 --notes 指定已审核的发布说明；"
             "请先运行 release 生成草稿"
         )
+    plan_version = version_value
+    if not plan_version and confirm and local_tag_exists(root, confirm):
+        plan_version = confirm
     plan = release_plan(
         root,
-        version_value=version_value,
+        version_value=plan_version,
         notes_value=notes_value,
         fetch=fetch,
         generated_at=generated_at,
+        allow_existing_tag=True,
     )
+    version = parse_release_version(plan["version"])
+    if not confirm:
+        raise IssueWorkflowError(
+            "release --execute 需要 --confirm <目标版本> 进行人工确认"
+        )
+    if confirm != version.text:
+        raise IssueWorkflowError(
+            f"确认版本 {confirm} 与目标版本 {version.text} 不一致"
+        )
     if preview:
         plan["dry_run"] = True
         return {**plan, "preview": True}
-    version = parse_release_version(plan["version"])
     notes_path = Path(plan["notes_path"])
     if not notes_path.is_file():
         raise IssueWorkflowError(f"发布说明文件不存在：{notes_path}")
@@ -1772,51 +2080,123 @@ def execute_release(
                 f"{platform} 已存在 Release {version.text}"
             )
     plan["notes"] = notes
-    updated = apply_version_targets(root, version.text, plan["branch"])
     doc_path = release_doc_path(root, version.text)
-    atomic_write(doc_path, notes.rstrip() + "\n")
-    update_release_index(root, version.text, generated_at or now_local())
-    update_release_sidebar(root)
-    files = updated + [
-        doc_path.relative_to(root).as_posix(),
-        (root / RELEASE_DOC_ROOT / "README.md").relative_to(root).as_posix(),
-    ]
-    if (root / "doc" / "_sidebar.md").is_file():
-        files.append("doc/_sidebar.md")
-    run_git(root, ["add", "--", *files], capture=False)
-    run_git(
-        root,
-        ["commit", "-F", "-"],
-        capture=False,
-        text_input=release_commit_message(version.text),
-    )
-    sha = run_git(root, ["rev-parse", "HEAD"]).stdout.strip()
-    run_git(
-        root,
-        [
-            "tag",
-            "-a",
-            version.text,
-            "-F",
-            doc_path.relative_to(root).as_posix(),
-            sha,
-        ],
-        capture=False,
-    )
+    doc_relative = doc_path.relative_to(root).as_posix()
+    branch = plan["version_branch"]
+    source_branch = plan["source_branch"]
+    local_tag = local_tag_exists(root, version.text)
+    remote_tag = remote_tag_exists(root, version.text, fetch=False)
+
+    if local_tag:
+        prune_sha = run_git(
+            root, ["rev-parse", f"{version.text}^{{commit}}"]
+        ).stdout.strip()
+        verify_pruned_commit(root, prune_sha)
+        release_sha = run_git(
+            root, ["rev-parse", f"{prune_sha}^"]
+        ).stdout.strip()
+        if commit_subject(root, release_sha) != release_commit_message(
+            version.text
+        ).strip():
+            raise IssueWorkflowError(
+                f"tag {version.text} 的父提交不是发布提交，无法继续"
+            )
+        if (
+            not local_branch_exists(root, branch)
+            or local_branch_commit(root, branch) != prune_sha
+        ):
+            raise IssueWorkflowError(
+                f"本地分支 {branch} 与 tag {version.text} 不一致"
+            )
+        if not doc_path.is_file():
+            raise IssueWorkflowError(f"发布说明文件不存在：{doc_path}")
+    else:
+        expected_subject = release_commit_message(version.text).strip()
+        head_subject = run_git(
+            root, ["log", "-1", "--format=%s"]
+        ).stdout.strip()
+        if head_subject == expected_subject:
+            release_sha = run_git(root, ["rev-parse", "HEAD"]).stdout.strip()
+        else:
+            existing_commit = find_release_commit(root, version.text)
+            if existing_commit is not None:
+                raise IssueWorkflowError(
+                    f"发布提交 {existing_commit[:8]} 已存在但不是 HEAD，"
+                    "请先处理当前分支后再发布"
+                )
+            updated = apply_version_targets(root, version.text, branch)
+            atomic_write(doc_path, notes.rstrip() + "\n")
+            update_release_index(root, version.text, generated_at or now_local())
+            update_release_sidebar(root)
+            files = updated + [
+                doc_relative,
+                (root / RELEASE_DOC_ROOT / "README.md").relative_to(root).as_posix(),
+            ]
+            if (root / "doc" / "_sidebar.md").is_file():
+                files.append("doc/_sidebar.md")
+            run_git(root, ["add", "--", *files], capture=False)
+            run_git(
+                root,
+                ["commit", "-F", "-"],
+                capture=False,
+                text_input=release_commit_message(version.text),
+            )
+            release_sha = run_git(root, ["rev-parse", "HEAD"]).stdout.strip()
+
+        if local_branch_exists(root, branch):
+            prune_sha = local_branch_commit(root, branch)
+            verify_pruned_commit(root, prune_sha)
+            parent = run_git(
+                root, ["rev-parse", f"{prune_sha}^"]
+            ).stdout.strip()
+            if parent != release_sha:
+                raise IssueWorkflowError(
+                    f"本地分支 {branch} 的父提交不是发布提交"
+                )
+        else:
+            if remote_branch_exists(root, branch, fetch=False):
+                raise IssueWorkflowError(f"origin 已存在分支 {branch}")
+            _, prune_sha = create_pruned_release_branch(
+                root, version.text, release_sha
+            )
+        if not local_tag:
+            run_git(
+                root,
+                ["tag", "-a", version.text, "-F", doc_relative, prune_sha],
+                capture=False,
+            )
+
+    if remote_tag:
+        remote_commit = remote_tag_commit(root, version.text)
+        local_tag_object = run_git(
+            root, ["rev-parse", f"refs/tags/{version.text}"]
+        ).stdout.strip()
+        if remote_commit and remote_commit not in {
+            prune_sha,
+            local_tag_object,
+        }:
+            raise IssueWorkflowError(
+                f"origin 上的 tag {version.text} 与本地裁剪提交不一致"
+            )
+
     run_git_sensitive(
         root,
         [
             "push",
             "origin",
-            f"HEAD:refs/heads/{plan['branch']}",
+            f"{release_sha}:refs/heads/{source_branch}",
+            f"refs/heads/{branch}",
             f"refs/tags/{version.text}",
         ],
     )
     state = {
         "tag": version.text,
-        "commit": sha,
-        "branch": plan["branch"],
-        "notes": doc_path.relative_to(root).as_posix(),
+        "commit": prune_sha,
+        "release_commit": release_sha,
+        "prune_commit": prune_sha,
+        "branch": branch,
+        "source_branch": source_branch,
+        "notes": doc_relative,
         "git": {
             "committed": True,
             "tagged": True,
@@ -1829,16 +2209,44 @@ def execute_release(
     result = publish_release(
         root,
         tag=version.text,
-        commit=sha,
+        commit=prune_sha,
         notes=str(doc_path),
         preview=False,
         github_timeout=github_timeout,
         github_interval=github_interval,
     )
+    builder = image_builder or build_release_images_from_commit
+    try:
+        image_result = builder(root, version.text, release_sha)
+    except Exception as exc:
+        image_result = {"ok": False, "error": str(exc)}
+    state = read_release_state(root, version.text)
+    state.update(
+        {
+            "release_commit": release_sha,
+            "prune_commit": prune_sha,
+            "commit": prune_sha,
+            "branch": branch,
+            "images": image_result,
+            "updated_at": iso_now(),
+        }
+    )
+    write_release_state(root, version.text, state)
+    if not image_result.get("ok"):
+        print(
+            "[WARN] Docker 镜像构建或推送失败；源码发布已完成。"
+            "修复后执行："
+            f"python3 agent-skills/zenvis-issue-workflow/scripts/zenvis_issue.py "
+            f"release-images --tag {version.text}",
+            file=sys.stderr,
+        )
     return {
         **plan,
-        "commit": sha,
+        "commit": release_sha,
+        "release_commit": release_sha,
+        "prune_commit": prune_sha,
         "platforms": result["platforms"],
+        "images": image_result,
         "ok": result["ok"],
     }
 
@@ -2805,6 +3213,7 @@ def command_release(args: argparse.Namespace) -> int:
             notes_value=args.notes,
             fetch=not args.no_fetch,
             preview=preview,
+            confirm=args.confirm,
             github_timeout=args.github_timeout,
         )
     else:
@@ -2836,14 +3245,23 @@ def command_release(args: argparse.Namespace) -> int:
         print(f"当前声明版本：{result['declared_version']}")
         if result["previous_tag"]:
             print(f"上一版本：{result['previous_tag']}")
-        print(f"发布分支：{result['branch']}")
+        print(f"源码分支：{result['source_branch']}")
+        print(f"版本分支：{result['version_branch']}")
         print(f"说明草稿：{result['notes_path']}")
         print("将更新：")
         for path in result["files"]:
             print(f"- {path}")
+        print("版本分支将保留：")
+        for path in result["prune_files"]:
+            print(f"- {path}")
+        for prefix in result["prune_prefixes"]:
+            print(f"- {prefix}**")
         print(f"提交信息：{str(result['commit_message']).strip()}")
         print(f"创建 tag：{result['tag_command']}")
         print(f"推送：{result['push_command']}")
+        print("构建并推送镜像：")
+        for command in result["image_commands"]:
+            print(f"- {command}")
         print("平台：创建 Gitee Release；等待 GitHub 镜像后创建 GitHub Release。")
         if preview:
             print("[DRY RUN] 未写入草稿、版本文件或平台数据。")
@@ -2851,7 +3269,8 @@ def command_release(args: argparse.Namespace) -> int:
             print("审核说明后执行：")
             print(
                 "python3 agent-skills/zenvis-issue-workflow/scripts/zenvis_issue.py "
-                f"release --execute --notes {shlex.quote(str(result['notes_path']))}"
+                f"release --execute --confirm {result['version']} "
+                f"--notes {shlex.quote(str(result['notes_path']))}"
             )
         return 0
     platforms = result.get("platforms") or {}
@@ -2862,6 +3281,14 @@ def command_release(args: argparse.Namespace) -> int:
         status = item.get("status", "unknown")
         url = item.get("url", "")
         print(f"- {platform}: {status} {url}".rstrip())
+    images = result.get("images") or {}
+    print(f"- images: {'ok' if images.get('ok') else 'failed'}")
+    if not images.get("ok"):
+        print(
+            "修复镜像问题后执行："
+            "python3 agent-skills/zenvis-issue-workflow/scripts/zenvis_issue.py "
+            f"release-images --tag {result['version']}"
+        )
     return 0 if result.get("ok") else 1
 
 
@@ -2885,6 +3312,51 @@ def command_release_publish(args: argparse.Namespace) -> int:
         error = item.get("error", "")
         suffix = f"：{error}" if error else f" {url}".rstrip()
         print(f"- {platform}: {status}{suffix}")
+    return 0 if result.get("ok") else 1
+
+
+def command_release_images(args: argparse.Namespace) -> int:
+    root = resolve_root(args.root)
+    tag = args.tag
+    parse_release_version(tag)
+    if not local_tag_exists(root, tag):
+        raise IssueWorkflowError(f"本地不存在 tag {tag}")
+    state = read_release_state(root, tag)
+    commit = args.commit or str(state.get("release_commit") or "")
+    if not commit:
+        raise IssueWorkflowError(
+            "缺少发布状态中的 release_commit；请使用 --commit 指定发布提交"
+        )
+    verify = run_git(
+        root, ["rev-parse", "--verify", f"{commit}^{{commit}}"], check=False
+    )
+    if verify.returncode != 0:
+        raise IssueWorkflowError(f"发布提交不存在：{commit}")
+    commit = verify.stdout.strip()
+    result = build_release_images_from_commit(
+        root, tag, commit, preview=dry_run()
+    )
+    if not result.get("preview"):
+        state.update(
+            {
+                "tag": tag,
+                "release_commit": commit,
+                "images": result,
+                "updated_at": iso_now(),
+            }
+        )
+        write_release_state(root, tag, state)
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif result.get("preview"):
+        print(f"[DRY RUN] 将从提交 {commit[:8]} 构建镜像：{tag}")
+        for script in result["scripts"]:
+            print(f"- {script}")
+    else:
+        print(f"镜像构建与推送{'完成' if result.get('ok') else '失败'}：{tag}")
+        for script, item in result.get("scripts", {}).items():
+            status = "ok" if item.get("ok") else item.get("error", "failed")
+            print(f"- {script}: {status}")
     return 0 if result.get("ok") else 1
 
 
@@ -3008,6 +3480,10 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="实际提交、打 tag、推送并创建两个平台 Release",
     )
+    release.add_argument(
+        "--confirm",
+        help="执行发布时必须提供且与目标版本一致，用于人工确认",
+    )
     release.add_argument("--no-fetch", action="store_true", help="不拉取远端 tag")
     release.add_argument(
         "--github-timeout",
@@ -3033,6 +3509,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     publish.add_argument("--json", action="store_true", help="以 JSON 输出")
     publish.set_defaults(func=command_release_publish)
+
+    images = subparsers.add_parser(
+        "release-images",
+        help="仅构建并推送已发布版本的 Docker 镜像",
+    )
+    images.add_argument("--tag", required=True, help="版本 tag")
+    images.add_argument("--commit", help="发布提交；默认读取发布状态")
+    images.add_argument("--json", action="store_true", help="以 JSON 输出")
+    images.set_defaults(func=command_release_images)
 
     push = subparsers.add_parser(
         "push", help="推送当前分支到 Gitee 并关闭关联的 Gitee issue"

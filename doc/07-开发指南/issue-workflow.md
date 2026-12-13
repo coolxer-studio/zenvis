@@ -9,7 +9,7 @@ Gitee 是主提交仓库，代码通过已有的 Gitee-to-GitHub 自动镜像同
 
 Codex 可以分析问题、修改代码和运行测试，但默认只输出完整的提交命令，不执行 `git add`、`git commit` 或 `git push`。只有维护者明确说“由你提交”时，Codex 才执行 `commit --execute`，且只创建本地提交；推送始终需要单独授权。本工作流不安装或依赖 Git hooks。
 
-版本发布是独立授权：默认只生成版本草稿和变更计划；只有维护者明确说“发布 <version> 版本”时，才允许 `release --execute` 完成版本文件提交、annotated tag、分支与 tag 推送，以及 Gitee/GitHub Release 创建。发布授权不包含 issue 修复、普通提交或其他分支推送。
+版本发布是独立授权：默认只生成版本草稿和变更计划；只有维护者明确说“发布 <version> 版本”时，才允许 `release --execute --confirm <version>` 完成版本文件提交、裁剪版本分支、annotated tag、main/分支/tag 推送、Gitee/GitHub Release 创建以及当前架构前后端镜像推送。发布授权不包含 issue 修复、普通提交或其他无关分支推送。
 
 ## 适用范围
 
@@ -317,6 +317,7 @@ python3 agent-skills/zenvis-issue-workflow/scripts/zenvis_issue.py release
 # 审核 .zenvis/releases/<tag>.md 后发布
 python3 agent-skills/zenvis-issue-workflow/scripts/zenvis_issue.py release \
   --execute \
+  --confirm 1.1.6.alpha \
   --notes .zenvis/releases/1.1.6.alpha.md
 ```
 
@@ -329,15 +330,18 @@ python3 agent-skills/zenvis-issue-workflow/scripts/zenvis_issue.py release \
 
 草稿中的审核提示 `请审核提交清单，补充面向用户的版本重点后再执行发布。` 必须在发布前删除；脚本会拒绝仍含该提示的说明文件。
 
-`release --execute` 的写入范围固定为：`deploy/.env.example`、`zenvis-backend/build.sh`、`zenvis-frontend/build.sh`、`DataInitiator.java`、`doc/_coverpage.md`、`README.md`、`quick-deploy.sh`、`doc/02-安装部署与升级/快速开始.md`、`doc/02-安装部署与升级/升级与回滚.md`，以及 `doc/10-版本发布/<tag>.md`、索引和 `doc/_sidebar.md`。分支引用跟随当前 `main` 或 `feature/*` 分支。
+`release --execute` 的写入范围固定为：`deploy/.env.example`、`zenvis-backend/pom.xml`、`zenvis-frontend/package.json`、`doc/_coverpage.md`、`README.md`、`quick-deploy.sh`、`doc/02-安装部署与升级/快速开始.md`、`doc/02-安装部署与升级/升级与回滚.md`，以及 `doc/10-版本发布/<tag>.md`、索引和 `doc/_sidebar.md`。部署入口统一指向 `feature/<tag>`。`build.sh` 和 `DataInitiator.java` 不再作为版本替换目标，它们通过 `ZENVIS_VERSION` 获取版本。
 
 执行顺序：
 
-1. 预检工作区、两个平台 token、tag 和已有 Release；任何冲突都在改文件前失败。
-2. 更新版本文件，写入审核后的发布说明，更新索引和侧边栏。
-3. 只暂存发布文件，提交 `chore(release): 发布 <tag>`，创建同名 annotated tag。
-4. 一次推送当前分支和 tag 到 Gitee `origin`。
-5. 创建 Gitee Release；等待 GitHub 镜像 tag 最多 120 秒，超时使用 `target_commitish=<sha>` 创建。
+1. 预检 `main` 分支、工作区、两个平台 token、版本分支、tag 和已有 Release；任何冲突都在改文件前失败。
+2. 更新版本文件，写入审核后的发布说明，更新索引和侧边栏，在 main 上提交 `chore(release): 发布 <tag>`。
+3. 在仓库外的临时 worktree 中创建 `feature/<tag>`，删除全部 tracked 文件后只恢复 `.gitignore`、`README.md`、`LICENSE`、`quick-deploy.sh`、`zenvisctl`、`deploy/docker-compose.yml`、`deploy/.env.example`、`deploy/config/**` 和 `deploy/open_config/**`，提交 `chore(release): 裁剪 <tag> 部署包`。
+4. annotated tag 指向裁剪提交，一次推送 main、版本分支和 tag 到 Gitee `origin`。
+5. 创建 Gitee Release；等待 GitHub 镜像 tag 最多 120 秒，超时使用 `target_commitish=<prune-sha>` 创建。
+6. 从发布提交构建并推送当前架构的 `zenvis-backend`、`zenvis-frontend` 镜像；失败只告警，不回滚源码发布。
+
+版本分支只在仓库外的临时 worktree 中创建和裁剪；主工作区不切换分支，也不执行 `git checkout`、`git switch`、`git rm`、`git clean` 或 `git reset --hard`，未跟踪和忽略文件不会被删除。
 
 `.alpha`、`.beta`、`.rc` 版本在两个平台标记 prerelease。部分失败时写入 `.zenvis/releases/<tag>.state.json`，使用以下命令只重试平台发布：
 
@@ -350,7 +354,14 @@ python3 agent-skills/zenvis-issue-workflow/scripts/zenvis_issue.py release-publi
 
 `release-publish` 幂等：说明相同的 Release 跳过，说明不同则拒绝。`ZENVIS_ISSUE_DRY_RUN=1` 只预览，不写文件、不执行 Git、不调用平台写接口。
 
-发布模式不构建或推送 Docker 镜像，不更新 Helm values，也不修改 `VECTUM_VERSION`。
+镜像失败后只重试镜像，不重复 Git 和平台发布：
+
+```bash
+python3 agent-skills/zenvis-issue-workflow/scripts/zenvis_issue.py release-images \
+  --tag 1.1.6.alpha
+```
+
+发布模式不更新 Helm values，也不修改 `VECTUM_VERSION`。
 
 ## 关闭失败恢复
 
@@ -377,8 +388,9 @@ python3 agent-skills/zenvis-issue-workflow/scripts/zenvis_issue.py retry-close
 | `push` | 推送 Gitee `origin` 并关闭关联 Gitee issue | 是 | 是 |
 | `reconcile` | Action 不可用时，对已到达平台的提交补齐关闭 | 是 | 否 |
 | `retry-close` | 重试失败的评论或关闭 | 是 | 否 |
-| `release` | 默认生成版本草稿和变更计划；`--execute` 完成提交、tag、推送和两个平台 Release | 仅 `--execute` | 仅 `--execute` |
+| `release` | 默认生成版本草稿和变更计划；`--execute` 完成提交、裁剪版本分支、tag、推送、两个平台 Release 和镜像 | 仅 `--execute` | 仅 `--execute` |
 | `release-publish` | 只重试 Gitee/GitHub Release 创建 | 是 | 否 |
+| `release-images` | 只重试当前架构前后端镜像构建与推送 | 是 | 否 |
 
 ## 相关文件
 

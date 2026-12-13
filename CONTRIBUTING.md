@@ -53,10 +53,10 @@ python3 agent-skills/zenvis-issue-workflow/scripts/zenvis_issue.py release
 
 ```bash
 python3 agent-skills/zenvis-issue-workflow/scripts/zenvis_issue.py release \
-  --execute --notes .zenvis/releases/1.1.6.alpha.md
+  --execute --confirm 1.1.6.alpha --notes .zenvis/releases/1.1.6.alpha.md
 ```
 
-该命令会更新仓库内固定版本引用、提交发布说明、创建 annotated tag、推送当前分支与 tag，并在 Gitee 和 GitHub 创建 Release。发布说明归档在 [doc/10-版本发布](doc/10-版本发布/README.md)，详细规则见 [Issue 归纳与修复工作流](doc/07-开发指南/issue-workflow.md)。
+该命令会更新仓库内固定版本引用、提交发布说明、在仓库外的临时 worktree 中创建并裁剪 `feature/<版本>` 分支、创建指向裁剪提交的 annotated tag、推送 main/分支/tag，并在 Gitee 和 GitHub 创建 Release，最后构建并推送当前架构的前后端镜像。镜像失败不回滚源码发布，可用 `release-images --tag <版本>` 单独重试。发布说明归档在 [doc/10-版本发布](doc/10-版本发布/README.md)，详细规则见 [Issue 归纳与修复工作流](doc/07-开发指南/issue-workflow.md)。
 
 ## 开源协议
 本项目基于 [Apache License 2.0](LICENSE) 开源。

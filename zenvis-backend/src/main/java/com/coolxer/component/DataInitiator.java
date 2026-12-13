@@ -178,10 +178,12 @@ public class DataInitiator {
             menuRepository.save(new Menu().setName("数据推送服务").setType(MenuType.LOW_CODE_PAGE).setRoute(MenuType.LOW_CODE_PAGE.getRoute()).setParams("push-task").setIsEditable(false).setParentId(serviceMenu.getId()).setOrderNumber(1).setLevel(MenuLevel.LEVEL_2));
             menuRepository.save(new Menu().setName("业务应用服务").setType(MenuType.LOW_CODE_PAGE).setRoute(MenuType.LOW_CODE_PAGE.getRoute()).setParams("business-service").setIsEditable(false).setParentId(serviceMenu.getId()).setOrderNumber(2).setLevel(MenuLevel.LEVEL_2));
 
-            // 插件管理作为一级菜单
-            menuRepository.save(new Menu().setName("插件管理").setType(MenuType.LOW_CODE_PAGE).setRoute(MenuType.LOW_CODE_PAGE.getRoute()).setParams("plugin").setIsEditable(false).setParentId(0).setOrderNumber(5).setLevel(MenuLevel.LEVEL_1));
+            menuRepository.save(buildWorkOrderParentMenu(5));
 
-            Menu systemMenu = menuRepository.save(new Menu().setName("系统管理").setType(MenuType.BUILT_APP).setRoute("system").setIsEditable(false).setParentId(0).setOrderNumber(6).setLevel(MenuLevel.LEVEL_1));
+            // 插件管理作为一级菜单
+            menuRepository.save(new Menu().setName("插件管理").setType(MenuType.LOW_CODE_PAGE).setRoute(MenuType.LOW_CODE_PAGE.getRoute()).setParams("plugin").setIsEditable(false).setParentId(0).setOrderNumber(6).setLevel(MenuLevel.LEVEL_1));
+
+            Menu systemMenu = menuRepository.save(new Menu().setName("系统管理").setType(MenuType.BUILT_APP).setRoute("system").setIsEditable(false).setParentId(0).setOrderNumber(7).setLevel(MenuLevel.LEVEL_1));
             menuRepository.save(new Menu().setName("菜单管理").setType(MenuType.LOW_CODE_PAGE).setRoute(MenuType.LOW_CODE_PAGE.getRoute()).setParams("menu").setIsEditable(false).setParentId(systemMenu.getId()).setOrderNumber(1).setLevel(MenuLevel.LEVEL_2));
             menuRepository.save(new Menu().setName("看板管理").setType(MenuType.LOW_CODE_PAGE).setRoute(MenuType.LOW_CODE_PAGE.getRoute()).setParams("dashboard").setIsEditable(false).setParentId(systemMenu.getId()).setOrderNumber(2).setLevel(MenuLevel.LEVEL_2));
             menuRepository.save(new Menu().setName("Skill 管理").setType(MenuType.LOW_CODE_PAGE).setRoute(MenuType.LOW_CODE_PAGE.getRoute()).setParams("skill").setIsEditable(false).setParentId(systemMenu.getId()).setOrderNumber(3).setLevel(MenuLevel.LEVEL_2));
@@ -405,15 +407,7 @@ public class DataInitiator {
                 .findFirst()
                 .orElse(null);
         if (parent == null) {
-            parent = menuRepository.save(new Menu()
-                    .setName(WorkOrderConstants.MENU_PARENT_NAME)
-                    .setType(MenuType.BUILT_APP)
-                    .setRoute(WorkOrderConstants.MENU_PARENT_ROUTE)
-                    .setIsEditable(false)
-                    .setParentId(0)
-                    .setOrderNumber(7)
-                    .setLevel(MenuLevel.LEVEL_1)
-                    .setSource("default"));
+            parent = menuRepository.save(buildWorkOrderParentMenu(7));
             log.info("已新增内置工单管理菜单");
         }
 
@@ -443,6 +437,21 @@ public class DataInitiator {
             rolePermissionRepository.saveAll(permissions);
             log.info("已为 {} 个存量角色授予工单工作台权限", permissions.size());
         }
+    }
+
+    /**
+     * 首次初始化使用 5 放在服务管理之后；非空旧库补齐时使用 7 保持原末尾顺序。
+     */
+    private Menu buildWorkOrderParentMenu(int orderNumber) {
+        return new Menu()
+                .setName(WorkOrderConstants.MENU_PARENT_NAME)
+                .setType(MenuType.BUILT_APP)
+                .setRoute(WorkOrderConstants.MENU_PARENT_ROUTE)
+                .setIsEditable(false)
+                .setParentId(0)
+                .setOrderNumber(orderNumber)
+                .setLevel(MenuLevel.LEVEL_1)
+                .setSource("default");
     }
 
     private Menu ensureWorkOrderChild(Integer parentId,

@@ -51,7 +51,9 @@ META_KEYS = {
     "only_fans_can_comment",
 }
 
-ARTICLE_NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})-([a-z0-9][a-z0-9-]{0,59})\.md$")
+ARTICLE_NAME_RE = re.compile(
+    r'^(\d{2,})-([^\\/:*?"<>|\s]*[\u4e00-\u9fff][^\\/:*?"<>|\s]*)\.md$'
+)
 META_BLOCK_RE = re.compile(
     r"<!--\s*zenvis-wechat\s*\r?\n(.*?)\r?\n\s*-->\s*\Z", re.DOTALL
 )
@@ -401,15 +403,9 @@ def parse_article(root: Path, article_path: Path, config: RuntimeConfig) -> Arti
     match = ARTICLE_NAME_RE.fullmatch(article_path.name)
     if not match:
         raise PublishingError(
-            "文章文件名必须为 YYYY-MM-DD-<slug>.md，slug 只能包含小写字母、数字和连字符。"
+            "文章文件名必须为 NN-<中文标题>.md，标题部分需包含中文，不能包含空白或路径非法字符。"
         )
-    date_text, slug = match.groups()
-    try:
-        datetime.strptime(date_text, "%Y-%m-%d")
-    except ValueError as exc:
-        raise PublishingError(f"文章文件名日期无效：{date_text}") from exc
-    if "--" in slug or slug.startswith("-") or slug.endswith("-"):
-        raise PublishingError("slug 不能以连字符开头/结尾，也不能包含连续连字符。")
+    slug = match.group(1)
 
     meta, body = parse_metadata(raw)
     title = meta.get("title", "").strip() or first_h1(body)
@@ -470,7 +466,7 @@ def parse_article(root: Path, article_path: Path, config: RuntimeConfig) -> Arti
             inline_paths.append(image_path)
     if not inline_paths:
         raise PublishingError(
-            "文章至少需要一张正文主题图，并放在 assets/<slug>/ 目录中。"
+            "文章至少需要一张正文主题图，并放在 assets/<序号>/ 目录中。"
         )
     inline_infos = [
         image_info(path, MAX_INLINE_IMAGE_BYTES, "正文图片") for path in inline_paths
@@ -897,7 +893,7 @@ def prepare(root: Path, article_value: str) -> Tuple[Article, Dict[str, object]]
             previous_article = previous_plan.get("article")
             if previous_article and previous_article != article_relative:
                 raise PublishingError(
-                    f"slug “{article.slug}” 已被 {previous_article} 使用；请更换 slug。"
+                    f"序号 “{article.slug}” 已被 {previous_article} 使用；请更换序号。"
                 )
             previous_status = previous_plan.get("status", {})
             if isinstance(previous_status, dict):
@@ -978,8 +974,8 @@ def save_plan(root: Path, article_path: Path, plan: Dict[str, object]) -> None:
 def slug_from_article_path(article_path: Path) -> str:
     match = ARTICLE_NAME_RE.fullmatch(article_path.name)
     if not match:
-        raise PublishingError("文章文件名无效，无法确定 slug。")
-    return match.group(2)
+        raise PublishingError("文章文件名无效，无法确定序号。")
+    return match.group(1)
 
 
 def run_command(

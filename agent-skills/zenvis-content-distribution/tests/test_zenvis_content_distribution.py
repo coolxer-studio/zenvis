@@ -32,9 +32,9 @@ class RepoFixture:
     def __init__(self, root: Path):
         self.root = root
         self.article_dir = root / "doc" / "11-文章分享"
-        self.slug = "product-intro"
-        self.article_path = self.article_dir / f"2026-12-13-{self.slug}.md"
-        self.assets = self.article_dir / "assets" / self.slug
+        self.order = "01"
+        self.article_path = self.article_dir / f"{self.order}-产品介绍.md"
+        self.assets = self.article_dir / "assets" / self.order
         self.article_dir.mkdir(parents=True)
         self.assets.mkdir(parents=True)
         (root / "doc").mkdir(exist_ok=True)
@@ -60,7 +60,7 @@ class RepoFixture:
 
 ZenVis 是面向企业数据分析场景的配置化应用框架。
 
-![产品主题图](assets/{self.slug}/hero.png)
+![产品主题图](assets/{self.order}/hero.png)
 
 ## 核心能力
 
@@ -80,7 +80,7 @@ category: product
 tags: 产品介绍, 数据分析
 author: ZenVis 团队
 digest: {digest}
-cover: assets/{self.slug}/cover.png
+cover: assets/{self.order}/cover.png
 need_open_comment: 0
 only_fans_can_comment: 0
 -->
@@ -156,7 +156,26 @@ class ContentDistributionTests(unittest.TestCase):
         self.assertEqual(len(plan["site_confirm"]), 12)
         self.assertEqual(len(plan["wechat_confirm"]), 12)
         self.assertIn("产品介绍", article.preview_path.read_text(encoding="utf-8"))
-        self.assertEqual(plan["source_url"], "https://zenvis.coolxer.com/#/11-文章分享/2026-12-13-product-intro")
+        self.assertEqual(
+            plan["source_url"],
+            "https://zenvis.coolxer.com/#/11-文章分享/01-%E4%BA%A7%E5%93%81%E4%BB%8B%E7%BB%8D",
+        )
+
+    def test_article_filename_requires_number_and_chinese_title(self):
+        for name in ("02-产品 介绍.md", "2026-12-13-product-intro.md"):
+            invalid = self.repo.article_dir / name
+            invalid.write_text(self.repo.article_text(), encoding="utf-8")
+            with self.assertRaisesRegex(MODULE.PublishingError, "文章文件名必须为"):
+                MODULE.prepare(self.root, invalid.relative_to(self.root).as_posix())
+            invalid.unlink()
+
+    def test_article_assets_use_sequence_directory(self):
+        article, _ = self.prepare()
+
+        self.assertEqual(article.slug, "01")
+        self.assertEqual(
+            article.assets_dir, (self.repo.article_dir / "assets" / "01").resolve()
+        )
 
     def test_unknown_metadata_field_is_rejected(self):
         text = self.repo.article_text().replace(
@@ -181,7 +200,7 @@ class ContentDistributionTests(unittest.TestCase):
 
     def test_article_requires_an_inline_theme_image(self):
         text = self.repo.article_text().replace(
-            "![产品主题图](assets/product-intro/hero.png)\n", ""
+            "![产品主题图](assets/01/hero.png)\n", ""
         )
         self.repo.article_path.write_text(text, encoding="utf-8")
 
@@ -192,7 +211,7 @@ class ContentDistributionTests(unittest.TestCase):
         outside = self.root / "doc" / "outside.png"
         outside.write_bytes(png_bytes(160, 90))
         text = self.repo.article_text().replace(
-            "assets/product-intro/hero.png", "../outside.png"
+            "assets/01/hero.png", "../outside.png"
         )
         self.repo.article_path.write_text(text, encoding="utf-8")
 
@@ -328,7 +347,7 @@ graph TD
                 self.root
                 / ".zenvis"
                 / "publishing"
-                / self.repo.slug
+                / self.repo.order
                 / "plan.json"
             ).read_text(encoding="utf-8")
         )

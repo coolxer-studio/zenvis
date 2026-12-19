@@ -61,7 +61,7 @@ ZENVIS_DOC_BASE_URL='https://zenvis.coolxer.com'
 
 - 封面：JPG/PNG，最大 10 MB，建议 2.35:1。
 - 正文图片：JPG/PNG，单张最大 1 MB。
-- 所有 Markdown 图片必须位于 `doc/11-文章分享/assets/<slug>/`。
+- 所有 Markdown 图片必须位于 `doc/11-文章分享/assets/<序号>/`。
 - 远程图片不会自动抓取，必须先保存到文章资产目录。
 
 ## 常见错误
@@ -81,7 +81,7 @@ ZENVIS_DOC_BASE_URL='https://zenvis.coolxer.com'
 
 `prepare` 会分别为官网和公众号生成 12 字符确认码。文章、元数据或图片任一变化都会改变确认码并使旧确认失效。
 
-成功创建草稿后，`media_id` 写入 `.zenvis/publishing/<slug>/plan.json`：
+成功创建草稿后，`media_id` 写入 `.zenvis/publishing/<序号>/plan.json`：
 
 - 重复执行默认返回已有 `media_id`，不重复创建；
 - `--force-new-draft` 用于用户明确要求再建一份草稿；

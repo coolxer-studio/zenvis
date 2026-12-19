@@ -6,7 +6,7 @@
 
 稳定性方面，本次集中修复插件卸载与重装、ClickHouse 大表删除、配置管理、MinIO Bucket 访问和 Meta 校验等问题。发布工程则统一版本真源，并将发布说明、部署分支裁剪和镜像推送纳入自动化流程。
 
-![ZenVis 1.1.6.alpha 版本主题图](assets/zenvis-1-1-6-alpha/hero.jpg)
+![ZenVis 1.1.6.alpha 版本主题图](assets/12/hero.jpg)
 
 ## 版本重点
 
@@ -95,8 +95,8 @@ category: release
 tags: 版本发布, 插件生态, 平台能力
 author: ZenVis 团队
 digest: ZenVis 1.1.6.alpha 聚焦插件生态、平台能力、稳定性与发布工程，带来多项插件能力、DIH 访问控制、Vectum Vector 0.62 与关键修复。
-cover: assets/zenvis-1-1-6-alpha/cover.png
-content_source_url: https://zenvis.coolxer.com/#/11-文章分享/2026-12-13-zenvis-1-1-6-alpha
+cover: assets/12/cover.png
+content_source_url: https://zenvis.coolxer.com/#/11-文章分享/12-ZenVis1.1.6.alpha%E7%89%88%E6%9C%AC%E5%8F%91%E5%B8%83
 need_open_comment: 0
 only_fans_can_comment: 0
 -->

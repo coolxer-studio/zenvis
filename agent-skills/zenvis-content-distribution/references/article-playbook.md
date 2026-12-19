@@ -5,14 +5,15 @@
 文章统一放在：
 
 ```text
-doc/11-文章分享/YYYY-MM-DD-<slug>.md
-doc/11-文章分享/assets/<slug>/
+doc/11-文章分享/NN-<中文标题>.md
+doc/11-文章分享/assets/NN/
 ```
 
-- 日期使用文章计划发布日期。
-- `slug` 只允许小写字母、数字和连字符，长度不超过 60，例如 `zenvis-data-app-intro`。
-- 同一天同一 `slug` 不得重复。
-- 所有文章图片必须位于该文章的 `assets/<slug>/` 目录，便于官网部署和公众号上传使用同一套资源。
+- `NN` 为按发布时间升序分配的两位及以上序号（`01`、`02`…），同时作为文章稳定标识。
+- `<中文标题>` 取文章 H1，去掉 ASCII 空格，不能包含空白或路径非法字符。
+- 序号不得重复；新文章顺延取下一个序号。
+- 所有文章图片必须位于该文章的 `assets/NN/` 目录，便于官网部署和公众号上传使用同一套资源。
+- 发布日期写入 README 索引和正文，不再写入文件名。
 
 ## 分类与索引
 
@@ -31,7 +32,7 @@ doc/11-文章分享/assets/<slug>/
 
 ```markdown
 <!-- articles:start -->
-- 2026-12-13 · **版本发布** · [ZenVis 1.1.6.alpha 版本发布](2026-12-13-zenvis-1-1-6-alpha.md) · `版本发布, 插件`
+- 2026-12-13 · **版本发布** · [ZenVis 1.1.6.alpha 版本发布](12-ZenVis1.1.6.alpha版本发布.md) · `版本发布, 插件`
 <!-- articles:end -->
 ```
 
@@ -72,8 +73,8 @@ category: release
 tags: 版本发布, 插件, 平台能力
 author: ZenVis 团队
 digest: 本次发布聚焦插件生态、平台能力、稳定性与工程发布。
-cover: assets/zenvis-1-1-6-alpha/cover.png
-content_source_url: https://zenvis.coolxer.com/#/11-文章分享/2026-12-13-zenvis-1-1-6-alpha
+cover: assets/12/cover.png
+content_source_url: https://zenvis.coolxer.com/#/11-文章分享/12-ZenVis1.1.6.alpha%E7%89%88%E6%9C%AC%E5%8F%91%E5%B8%83
 need_open_comment: 0
 only_fans_can_comment: 0
 -->
@@ -88,7 +89,7 @@ only_fans_can_comment: 0
 | `tags` | 否 | 逗号分隔，写入官网索引 |
 | `author` | 否 | 默认 `ZenVis 团队`，最多 16 字 |
 | `digest` | 否 | 缺省取第一段；最多 128 字 |
-| `cover` | 是 | 相对文章目录的封面路径，必须在 `assets/<slug>/` 下 |
+| `cover` | 是 | 相对文章目录的封面路径，必须在 `assets/<序号>/` 下 |
 | `content_source_url` | 否 | 缺省指向官网文章地址 |
 | `need_open_comment` | 否 | `0` 或 `1`，默认 `0` |
 | `only_fans_can_comment` | 否 | `0` 或 `1`，默认 `0` |
@@ -105,9 +106,9 @@ only_fans_can_comment: 0
 图片保存示例：
 
 ```text
-assets/<slug>/cover.png
-assets/<slug>/hero.png
-assets/<slug>/section-plugin-ecosystem.png
+assets/<序号>/cover.png
+assets/<序号>/hero.png
+assets/<序号>/section-plugin-ecosystem.png
 ```
 
 自动生成图片时使用以下品牌色：

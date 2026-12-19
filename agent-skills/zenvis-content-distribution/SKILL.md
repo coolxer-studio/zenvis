@@ -29,7 +29,7 @@ Read the full source before writing. For technical or product claims, verify aga
 
 ## Create the Article
 
-1. Choose a date and an ASCII kebab-case slug. Use `doc/11-文章分享/YYYY-MM-DD-<slug>.md` and put every image in `doc/11-文章分享/assets/<slug>/`.
+1. Pick the next sequence number in publish order and the Chinese article title. Use `doc/11-文章分享/NN-<中文标题>.md` with no spaces in the title part, and put every image in `doc/11-文章分享/assets/<NN>/`.
 2. Read [references/article-playbook.md](references/article-playbook.md) for the article structure, hidden metadata schema, category rules, index format, and visual guidance.
 3. Write a complete article in Chinese unless the user requests another language. Use a descriptive title, a short lead, clear sections, and a practical closing or call to action.
 4. Preserve all material content. For release articles, keep all user-facing additions, fixes, optimizations, documentation, and engineering changes; remove only commit hashes and other internal noise.
@@ -46,10 +46,10 @@ Run:
 
 ```bash
 python3 agent-skills/zenvis-content-distribution/scripts/zenvis_content_distribution.py prepare \
-  --article doc/11-文章分享/YYYY-MM-DD-<slug>.md
+  --article doc/11-文章分享/NN-<中文标题>.md
 ```
 
-`prepare` validates the article, metadata, images, index, sidebar, and size limits. It writes an ignored plan and an HTML preview under `.zenvis/publishing/<slug>/`. It does not access SSH or the WeChat API.
+`prepare` validates the article, metadata, images, index, sidebar, and size limits. It writes an ignored plan and an HTML preview under `.zenvis/publishing/<NN>/`. It does not access SSH or the WeChat API.
 
 Present the user with:
 
@@ -67,7 +67,7 @@ After the user explicitly confirms the website update for the reviewed article, 
 
 ```bash
 python3 agent-skills/zenvis-content-distribution/scripts/zenvis_content_distribution.py deploy-site \
-  --article doc/11-文章分享/YYYY-MM-DD-<slug>.md \
+  --article doc/11-文章分享/NN-<中文标题>.md \
   --confirm <site_confirm>
 ```
 
@@ -79,7 +79,7 @@ After the website is verified, show the final draft title, digest, cover, and so
 
 ```bash
 python3 agent-skills/zenvis-content-distribution/scripts/zenvis_content_distribution.py create-wechat-draft \
-  --article doc/11-文章分享/YYYY-MM-DD-<slug>.md \
+  --article doc/11-文章分享/NN-<中文标题>.md \
   --confirm <wechat_confirm>
 ```
 
